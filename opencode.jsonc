@@ -1,0 +1,42 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Critter VTT worker setup — see AGENTS.md and tasks/README.md.
+  // Workhorse default for routine features (t1, t3–t7). For t2 (targets/damage) and t8 (camp),
+  // switch the session model to opencode-go/glm-5.4 (or opencode-go/qwen4-max) before starting.
+  "model": "opencode-go/deepseek-v4-pro",
+  "agents": {
+    // Cheap models for lookups and grunt work; subagents inherit the parent model otherwise.
+    "explore": { "model": "opencode-go/claude-haiku-5-5" },
+    "general": { "model": "opencode-go/minimax-m3.1-flash" },
+    "verifier": { "model": "opencode-go/claude-haiku-5-5" }
+    // checker and reviewer are defined in .opencode/agents/*.md
+  },
+  // MCP servers Critter never uses, disabled for sessions opened from this folder.
+  // NOTE: this overrides the global config for EVERY project under "Claude Projects".
+  // If a sibling project needs one, re-enable it in that project's own opencode.jsonc
+  // (closer config wins) or delete its block here. context7 stays enabled.
+  "mcp": {
+    "servers": {
+      "solidcraft": {
+        "type": "local",
+        "command": ["C:\\Program Files\\SolidCraft\\solidcraft-cli.exe", "mcp"],
+        "disabled": true
+      },
+      "netlify": {
+        "type": "local",
+        "command": ["npx", "-y", "@netlify/mcp"],
+        "disabled": true
+      },
+      "shadcn": {
+        "type": "local",
+        "command": ["npx", "shadcn@latest", "mcp"],
+        "disabled": true
+      },
+      "daytona": {
+        "type": "local",
+        "command": ["npx", "-y", "@daytonaio/daytona-mcp"],
+        "disabled": true
+      }
+    }
+  }
+}
