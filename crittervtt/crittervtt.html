@@ -848,6 +848,9 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .tgbtn.healbtn .gi{color:var(--good)}
 .tgbtn.undobtn{color:var(--accent-text);border-color:var(--accent-soft)}
 .tgbtn.tgall{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-soft)}
+.tgshead .ssel{min-width:0;max-width:150px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);color:var(--ink);font:inherit;font-size:12px}
+.tgtbtn{display:inline-flex;align-items:center;gap:5px}
+.tgtbtn .gi{width:15px;height:15px;color:var(--accent-text)}
 @media (max-width:520px){.tgsrow{gap:6px}.tgbtn{min-height:38px;padding:7px 10px;font-size:12px}}
 
 /* roller */
@@ -3203,7 +3206,7 @@ function leaveLobby() {
   S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
-  MY_TARGETS = new Set(); TARGETS.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
+  MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
   renderLog(); renderSeats(); renderCursors(); updateOwnerUI(); requestDraw(); renderChatBar(); paintHidden();
   const note = $('#chatNote'); if (note) note.hidden = true;
   clearTableLeftovers();
@@ -3222,7 +3225,7 @@ function clearTableLeftovers() {
   renderChatBar();
 }
 // playing on this computer, a new table replaces the one that was here: every piece of it goes
-const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo'];
+const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
   leaveLobby();
@@ -4127,10 +4130,11 @@ function renderChatBar() {
   lb.title = 'Characters, NPCs, items and classes: link your sheets here'; lb.setAttribute('aria-pressed', String(!$('#libWin').hidden)); lb.onclick = () => toggleLibrary();
   bar.append(lb);
   // a pip for the tokens this person is aiming at
-  if (MY_TARGETS.size) {
+  const mine = myTargets();
+  if (mine.length) {
     const tb = el('button', 'ctab tgtbtn'); tb.type = 'button'; tb.innerHTML = icon('eye-target');
-    tb.append(el('span', 'nm', `${MY_TARGETS.size} target${MY_TARGETS.size > 1 ? 's' : ''}`));
-    tb.title = `Targeting ${myTargets().map(targetName).join(', ')}. Click to stop targeting everything.`;
+    tb.append(el('span', 'nm', `${mine.length} target${mine.length > 1 ? 's' : ''}`));
+    tb.title = `Targeting ${mine.map(targetName).join(', ')}. Click to stop targeting everything.`;
     tb.onclick = () => clearTargets(); bar.append(tb);
   }
   // GM tools: only for the lobby owner and co-owners
@@ -15137,7 +15141,7 @@ function sysApply(e, n, kind) {
   const d = e.data || {}, sys = e.sys || S.rules.sys, heal = kind === 'heal';
   if (sys === 'dnd5e' || sys === 'generic' || sys === 'pf2e') {
     const max = fin(+d.hpmax) ? +d.hpmax : (fin(+d.hp) ? +d.hp : 0);
-    if (heal) { d.hp = Math.min(max, (fin(+d.hp) ? +d.hp : 0) + n); return `${max ? '' : ''}+${n} → ${d.hp}/${max}`; }
+    if (heal) { const cur = fin(+d.hp) ? +d.hp : 0, cap = fin(+d.hpmax) ? +d.hpmax : 0; if (!cap) { d.hp = cur + n; return `+${n} → ${d.hp} hit points`; } d.hp = Math.min(cap, cur + n); return `+${n} → ${d.hp}/${cap}`; }
     if (sys !== 'pf2e' && +d.hptemp > 0) { const use = Math.min(+d.hptemp, n); d.hptemp = +d.hptemp - use; n -= use; }
     const cur = Math.max(0, (fin(+d.hp) ? +d.hp : max) - n);
     d.hp = cur;
@@ -15150,9 +15154,10 @@ function sysApply(e, n, kind) {
   }
   if (sys === 'coc') {
     const max = e.kind === 'npc' ? (fin(+d.hpmax) ? +d.hpmax : (fin(+d.hp) ? +d.hp : 10)) : Math.floor(((+d.con || 50) + (+d.siz || 50)) / 10);
-    const cur = Math.max(0, (fin(+d.hp) ? +d.hp : max) - (heal ? -n : n));
+    const was = fin(+d.hp) ? +d.hp : max;
+    const cur = Math.max(0, was - (heal ? -n : n));
     d.hp = cur;
-    if (!heal && n >= Math.ceil(max / 2)) {
+    if (!heal && n >= Math.ceil(was / 2)) {
       sheetCond(e, 'majorwound', 1);
       if (cur <= 0) { sheetCond(e, 'dying', 1); return `Down — that is a major wound (half or more of their hit points in one hit).`; }
       return `−${n} → ${cur}/${max}, and that is a major wound (half or more of their hit points in one hit).`;
@@ -15161,7 +15166,7 @@ function sysApply(e, n, kind) {
     return `${heal ? '+' : '−'}${n} → ${cur}/${max}`;
   }
   if (sys === 'daggerheart') {
-    const max = Math.max(1, Math.min(20, +d.hpmax || 5));
+    const max = Math.max(1, Math.min(20, +d.hpmax || (e.kind === 'npc' ? 5 : 6)));
     let marked = Math.max(0, Math.min(max, +d.hp_marked || 0));
     let extra = 0;
     const cur = max - marked;
@@ -15178,26 +15183,34 @@ function sysApply(e, n, kind) {
     const max = e.kind === 'npc' ? (+d.healthmax || 6) : Math.min(15, (+d.v_Stamina || 1) + 3);
     if (heal) { d.health = Math.max(0, (+d.health || 0) - n); return `healed → ${max - (+d.health || 0)}/${max} health`; }
     const amt = kind === 'superficial' ? Math.ceil(n / 2) : n;
-    d.health = Math.max(0, (+d.health || 0) + amt);
-    return `${kind === 'superficial' ? 'superficial' : 'aggravated'} −${amt} → ${max - (+d.health || 0)}/${max} health`;
+    const h = Math.max(0, (+d.health || 0) + amt); d.health = h;
+    const left = Math.max(0, max - h);
+    return `${kind === 'superficial' ? 'superficial' : 'aggravated'} −${amt} → ${left}/${max} health` + (h > max ? ` — past health by ${h - max}, so incapacitated at least.` : '');
   }
   if (sys === 'shadowrun') {
     const k = kind === 'stun' ? 'stun' : 'phys', max = 8 + Math.ceil((+d.body || 3) / 2);
-    d[k] = Math.max(0, Math.min(max + 8, (+d[k] || 0) + (heal ? -n : n)));
-    return `${heal ? '+' : '−'}${n} ${kind === 'stun' ? 'stun' : 'physical'} → ${max - (+d[k] || 0)}/${max} condition`;
+    const val = Math.max(0, Math.min(max, (+d[k] || 0) + (heal ? -n : n)));
+    d[k] = val;
+    if (!heal && val >= max) { sheetCond(e, k === 'phys' ? 'dead' : 'unconscious', 1); return `${k === 'phys' ? 'physical' : 'stun'} damage past ${max} condition boxes — ${k === 'phys' ? 'dead.' : 'unconscious.'}`; }
+    return `${heal ? '+' : '−'}${n} ${k === 'stun' ? 'stun' : 'physical'} → ${max - val}/${max} condition`;
   }
   if (sys === 'savage') {
     if (heal) { d.wounds = Math.max(0, (+d.wounds || 0) - n); sheetCond(e, 'shaken', 0); return `healed → ${d.wounds}/3 wounds`; }
-    const tough = Math.max(0, +d.toughness || 2), over = n - tough;
-    if (over < 0) return `Toughness ${tough} soaks it: nothing happens.`;
-    const w = Math.floor(over / 2) + 1;
+    const derived = fin(+d.vigor) ? 2 + Math.floor(+d.vigor / 4) + (+d.armorv || 0) : 0;
+    const tough = Math.max(0, fin(+d.toughness) ? +d.toughness : derived);
+    const over = n - tough;
+    if (over <= 0) return `Toughness ${tough} soaks it: nothing happens.`;
+    const w = Math.ceil(over / 2);
     d.wounds = Math.min(3, (+d.wounds || 0) + w);
     sheetCond(e, 'shaken', 1);
     return `${w} wound${w > 1 ? 's' : ''} past Toughness ${tough}, and Shaken → ${d.wounds}/3 wounds`;
   }
   if (sys === 'blades') {
     const lvl = heal ? 0 : (n >= 3 ? 3 : n >= 2 ? 2 : 1);
-    if (heal) { d.harm1a = d.harm1b = d.harm2a = d.harm2b = d.harm3 = ''; return 'harm cleared (one level per heal)'; }
+    if (heal) {
+      for (const key of ['harm3', 'harm2b', 'harm2a', 'harm1b', 'harm1a']) { if (d[key]) { d[key] = ''; return `harm cleared one level (${key})`; } }
+      return 'no harm to clear';
+    }
     if (lvl === 3) d.harm3 = d.harm3 || 'harm 3'; else if (lvl === 2) d.harm2a = d.harm2a || 'harm 2'; else d.harm1a = d.harm1a || 'harm 1';
     return `harm ${lvl} marked on the sheet`;
   }
@@ -15220,7 +15233,7 @@ function applyTarget(shapeId, amount, kind, type) {
   if (note === null) return null;
   persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary();
   const undo = () => { e.data = before; persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary(); toast('Undone.'); };
-  UNDO_LAST.set(shapeId, { undo, ts: Date.now(), kind, n: amount });
+  UNDO_LAST.set(shapeId + ':' + meId(), { undo, ts: Date.now(), kind, n });
   pushUndo({ op: 'fn', said: `the damage on ${e.name}`, undo });
   addLog({ k: 'msg', text: `${clampStr((S.me || {}).name || 'Someone', 30)} ${kind === 'heal' ? 'heals' : 'applies'} ${note} (${clampStr(targetName(shapeId), 24)})` });
   return { note, undo };
@@ -15288,7 +15301,7 @@ function targetStrip(m) {
         row.append(btn('×2', 'upgrade', () => doApply(id, n * 2, 'damage', type)));
       }
       row.append(btn('Heal instead', 'heart-plus', () => doApply(id, n, 'heal', type), 'healbtn'));
-      const last = UNDO_LAST.get(id);
+      const last = UNDO_LAST.get(id + ':' + meId());
       if (last && Date.now() - last.ts < 10000) {
         const un = btn('Undo', 'anticlockwise-rotation', () => { last.undo(); paint(); }, 'undobtn');
         un.title = 'Put that back (within 10 seconds)'; row.append(un);
