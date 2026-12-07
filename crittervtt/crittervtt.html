@@ -201,12 +201,36 @@ button.seat:hover{border-color:var(--accent-line)}
 .condb .condn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .condb:disabled{cursor:default;opacity:.7}
 .condb.fromsheet{cursor:default;border-style:dashed}
+.condtime{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;flex:none}
+.condtime .gi{width:13px;height:13px}
+.condtime:hover{background:var(--hover);color:var(--ink)}
 .condbox .condgrid{max-width:none;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:6px}
 .condeff{display:grid;gap:4px}
 .condline{display:grid;grid-template-columns:22px auto minmax(0,1fr);gap:8px;align-items:start;font-size:13px}
 .condline .hint{font-size:12px}
 .condpick summary{cursor:pointer;margin-top:4px}
 .condgrid{max-height:min(60vh,420px);overflow:auto}
+.conddur{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:4px}
+.conddur .condic{width:16px;height:16px}.conddur .condic .gi{width:11px;height:11px}
+.durrow{display:grid;gap:7px;margin-top:8px;padding:8px 8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.durrow h4{margin:0;font-size:12px;color:var(--muted);font-weight:600}
+.durtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.durtile{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}
+.durtile .gi{width:15px;height:15px;color:var(--muted);flex:none}
+.durtile:hover{background:var(--hover)}
+.durtile[aria-pressed="true"]{border-color:var(--accent-soft);background:var(--accent-soft);color:var(--accent-text)}
+.dursub{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.dursub input{width:60px;min-height:34px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px}
+.dursub input.wide{width:92px}
+.dursub select{min-height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px}
+.turnrem{display:grid;gap:5px;margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.turnrem h4{margin:0;font-size:12px;color:var(--muted);font-weight:600}
+.remrow{display:flex;gap:8px;align-items:center;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:7px;padding:6px 8px;font-size:12.5px}
+.remrow .grow{flex:1;min-width:0}
+.remrow .hint{display:block;font-size:11.5px;margin-top:2px}
+.tcond{display:flex;gap:3px;align-items:center;flex:none}
+.tcond .condic{width:16px;height:16px}.tcond .condic .gi{width:11px;height:11px}
+@media (max-width:520px){.durtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.durtile{min-height:44px}.condb{min-height:44px}.condtime{min-height:34px}.dursub input,.dursub select{min-height:44px}.remrow{flex-wrap:wrap}}
 .aurarow{display:grid;gap:6px;padding:4px 6px;min-width:240px}
 .aurarow .slab{display:grid;gap:3px;font-size:12px;color:var(--muted)}
 .encwin{left:calc(50% - 200px);top:calc(60px + var(--sat,env(safe-area-inset-top,0px)));width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 120px))}
@@ -9428,7 +9452,7 @@ function openTokMenu(id, x, y) {
     const panelBtn = (label, sub, fill) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.append(el('small', '', sub)); b.onclick = () => { m.textContent = ''; m.append(el('div', 'sec-label', clampStr(s.name || 'Token', 30))); fill(m); }; m.append(b); };
     const csys = e ? e.sys : S.rules.sys, cs = condsOf(e, e ? null : s);
     panelBtn('Conditions', cs.length ? cs.map(([k, v]) => { const d = condOf(csys, k); return d ? d.n + (d.max && v > 1 ? ' ' + v : '') : ''; }).filter(Boolean).join(', ') : 'Mark poisoned, prone and the like', p => {
-      p.append(condPicker(csys, () => condsOf(e && ENTS.get(e.id), e ? null : S.shapes.get(id)), (k, v) => setCond(e && ENTS.get(e.id), id, k, v)));
+      p.append(condPicker(csys, () => condsOf(e && ENTS.get(e.id), e ? null : S.shapes.get(id)), (k, v, m) => setCond(e && ENTS.get(e.id), id, k, v, m), e && ENTS.get(e.id), e ? null : id));
       if (e) p.append(el('p', 'hint pophint', 'These are saved on the sheet, and its rolls take them into account.'));
     });
     panelBtn('Aura or light', s.aura ? `${s.aura.k === 'light' ? 'Light' : 'Aura'}, ${s.aura.r} squares` : 'A ring around the token, or light in the fog', p => {
@@ -14893,28 +14917,111 @@ const DERIVED = {
   harm1: cd('harm1', 'Level 1 harm', 'bleeding-heart', CC.bad, 'Less effect on your actions (from the harm on your sheet).'),
   woundmod: cd('woundmod', 'Wound modifier', 'bleeding-wound', CC.bad, 'Already taken off your skill tests by the sheet: -1 die for every three boxes of damage.')
 };
+// the value of a condition entry: a plain number, or an object with v plus duration meta
+const condVal = x => (x && typeof x === 'object') ? (+x.v || 1) : (+x || 0);
 // the conditions on a sheet (or a token without one), as [key, value, from-the-sheet?]
 function condsOf(ent, shape) {
   const out = [];
   if (ent) {
     const c = ent.data && ent.data.conds && typeof ent.data.conds === 'object' ? ent.data.conds : {};
-    for (const [k, v] of Object.entries(c)) if (condDef(ent.sys, k) && +v > 0) out.push([k, +v, '']);
+    for (const [k, x] of Object.entries(c)) { const v = condVal(x); if (condDef(ent.sys, k) && v > 0) out.push([k, v, '']); }
     for (const x of derivedConds(ent)) if (!out.some(o => o[0] === x[0])) out.push(x);
   } else if (shape && Array.isArray(shape.cond)) shape.cond.forEach(k => { if (condDef(S.rules.sys, k)) out.push([k, 1, '']); });
   return out;
 }
 const condOf = (sys, k) => condDef(sys, k) || DERIVED[k] || null;
 // change a condition on a sheet (preferred, so its rolls feel it) or on a bare token
-function setCond(ent, shapeId, k, v) {
+// meta: {d:'perm'|'rounds'|'next'|'save', left, save:{expr,dc}, rep:{when,what,dice}}
+function setCond(ent, shapeId, k, v, meta) {
+  const m = meta && typeof meta === 'object' ? meta : null;
+  const timed = m && (m.d !== 'perm' || m.rep);
   if (ent) {
     if (!canEdit(ent)) { toast('Only the lobby owner or whoever plays this can change that.'); return; }
     const c = { ...(ent.data.conds && typeof ent.data.conds === 'object' ? ent.data.conds : {}) };
-    if (v > 0) c[k] = v; else delete c[k];
+    if (v > 0) c[k] = timed ? { v, ...m } : v; else delete c[k];
     ent.data.conds = c; persistEnt(ent); refreshEntWin(ent.id, true); requestDraw(); return;
   }
   const s = S.shapes.get(shapeId); if (!s) return;
   const list = new Set(Array.isArray(s.cond) ? s.cond : []); if (v > 0) list.add(k); else list.delete(k);
-  putShape(shapeId, { ...s, cond: [...list] });
+  const cm = { ...(s.cmeta && typeof s.cmeta === 'object' ? s.cmeta : {}) };
+  if (v > 0 && timed) cm[k] = m; else delete cm[k];
+  putShape(shapeId, { ...s, cond: [...list], cmeta: cm });
+}
+// how long a condition lasts, whatever shape or sheet it sits on
+function condMeta(ent, shapeId, k) {
+  if (ent) {
+    const c = ent.data && ent.data.conds, x = c && typeof c === 'object' ? c[k] : 0;
+    if (x && typeof x === 'object') return { v: +x.v || 0, d: x.d || 'perm', left: fin(x.left) ? +x.left : 0, save: x.save || null, rep: x.rep || null, at: x.at || '' };
+    return { v: +x || 0, d: 'perm', left: 0, save: null, rep: null, at: '' };
+  }
+  const s = shapeId && S.shapes.get(shapeId), m = s && s.cmeta && typeof s.cmeta === 'object' ? s.cmeta[k] : null;
+  const on = s && Array.isArray(s.cond) && s.cond.includes(k);
+  return { v: on ? 1 : 0, d: m && m.d ? m.d : 'perm', left: m && fin(m.left) ? +m.left : 0, save: m && m.save ? m.save : null, rep: m && m.rep ? m.rep : null, at: m && m.at ? m.at : '' };
+}
+const durText = m => m.d === 'rounds' ? (m.left > 0 ? plural(m.left, 'round', 'rounds') + ' left' : 'over')
+  : m.d === 'next' ? 'until the end of its next turn'
+  : m.d === 'save' ? 'ends on a successful save' + (m.save ? ` (${m.save.expr}${m.save.mod ? plus(m.save.mod) : ''} vs ${m.save.dc})` : '')
+  : 'until it is removed';
+const turnless = () => turnMode() === 'spot';
+const turnTag = () => (TRN.cur || '') + ':' + (TRN.round || 1);
+// the sheet behind a turn-order entry: an entry from the library has one, a player's entry points at their sheet
+function turnEnt(id) {
+  const t = TENT[id]; if (!t) return null;
+  if (t.entId && ENTS.get(t.entId)) return ENTS.get(t.entId);
+  const uids = [t.uid, String(id).startsWith('p_') ? id.slice(2) : '', meId()].filter(Boolean);
+  for (const e of ENTS.values()) if (e.kind === 'char' && uids.includes(e.owner) && (e.sys === S.rules.sys || !e.sys)) return e;
+  return null;
+}
+// a bare token (no sheet) with timed conditions counts down each round
+function tickTokenConds() {
+  for (const s of S.shapes.values()) {
+    if (s.t !== 'token' || s.ent || !Array.isArray(s.cond) || !s.cond.length) continue;
+    const cm = s.cmeta && typeof s.cmeta === 'object' ? { ...s.cmeta } : {};
+    let changed = false;
+    for (const k of [...s.cond]) {
+      const m = cm[k]; if (!m || m.d !== 'rounds') continue;
+      m.left = Math.max(0, (+m.left || 0) - 1);
+      if (m.left <= 0) { delete cm[k]; s.cond = s.cond.filter(x => x !== k); }
+      changed = true;
+    }
+    if (changed) putShape(s.id, { ...s, cond: s.cond, cmeta: cm });
+  }
+}
+// the token standing for a sheet (first one wins)
+function tokenOf(ent) { if (!ent) return null; for (const s of S.shapes.values()) if (s.t === 'token' && s.ent === ent.id) return s.id; return null; }
+// a condition that repeats: roll its dice and push the result through the damage path
+function repeatCond(ent, def, rep, auto) {
+  const dice = clampStr(rep.dice || '1d6', 12), what = rep.what === 'heal' ? 'heal' : rep.what === 'roll' ? '' : 'damage';
+  const r = doRoll(dice, `${clampStr(ent.data.name || ent.name || 'It', 30)}: ${def.n}${what ? (what === 'heal' ? ' heals' : ' damage') : ' roll'}`, { open: true, table: true });
+  if (!r || !what) return;
+  const sid = tokenOf(ent);
+  if (!sid) { addLog({ k: 'msg', t: `${def.n} repeats on ${ent.data.name || ent.name}, but it has no token on the board to apply it to.` }); return; }
+  if (!mayApply(ent)) { addLog({ k: 'msg', t: `${def.n} repeats on ${clampStr(ent.data.name || ent.name || 'it', 30)} — the GM applies that damage.` }); return; }
+  applyTarget(sid, r.total, what, rep.type || '');
+}
+// countdown at the end of a turn, repeating effects at the start and the end
+function tickConds(turnId, when, tag) {
+  const ent = turnEnt(turnId); if (!ent) return;
+  const c = ent.data && ent.data.conds; if (!c || typeof c !== 'object') return;
+  let changed = false;
+  for (const [k, raw] of Object.entries(c)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const def = condOf(ent.sys, k); if (!def) continue;
+    const m = condMeta(ent, null, k);
+    if (when === 'start' && m.rep) repeatCond(ent, def, m.rep, true);
+    if (when === 'end') {
+      if (m.d === 'rounds') {
+        raw.left = Math.max(0, (+raw.left || 0) - 1);
+        if (raw.left <= 0) { delete c[k]; addLog({ k: 'msg', t: `${def.n} ends on ${clampStr(ent.data.name || ent.name || 'it', 30)}.` }); }
+        changed = true;
+      } else if (m.d === 'next') {
+        if ((raw.at || '') === (tag || turnTag())) { raw.at = ''; changed = true; }
+        else { delete c[k]; addLog({ k: 'msg', t: `${def.n} ends on ${clampStr(ent.data.name || ent.name || 'it', 30)}.` }); changed = true; }
+      }
+      if (m.rep && (m.rep.when === 'end' || m.rep.when === 'both')) repeatCond(ent, def, m.rep, true);
+    }
+  }
+  if (changed) { ent.data.conds = c; persistEnt(ent); requestDraw(); }
 }
 // what this sheet's conditions do to one roll: a new expression, label tags, and advantage or disadvantage
 function condAdjust(expr, label, roll, ent) {
@@ -14986,36 +15093,112 @@ function drawTokenExtras(s) {
     ctx.fillStyle = f > 0.5 ? '#4fd18b' : f > 0.25 ? '#e8c547' : '#e2574c'; ctx.fillRect(x, y, w * f, 4); ctx.restore();
   }
   // condition badges: the condition's icon on its colour, with its value when it has one
-  const sys = e ? e.sys : S.rules.sys, cs = condsOf(e, e ? null : s).map(([k, v]) => [condOf(sys, k), v]).filter(x => x[0]);
+  const sys = e ? e.sys : S.rules.sys, cs = condsOf(e, e ? null : s).map(([k, v]) => [condOf(sys, k), v, condMeta(e, e ? null : s.id, k)]).filter(x => x[0]);
   if (cs.length) {
     ctx.save(); ctx.font = `800 8px ${FONT.b}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    cs.slice(0, 7).forEach(([d, v], i) => {
+    cs.slice(0, 7).forEach(([d, v, m], i) => {
       const a = Math.PI * 0.95 - i * 0.4, cx = s.x + Math.cos(a) * (R + 3), cy = s.y + Math.sin(a) * (R + 3);
       ctx.fillStyle = d.c || CC.bad; ctx.strokeStyle = T.bg || '#08090b'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(cx, cy, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       const im = condIconImg(d.ic); if (im) ctx.drawImage(im, cx - 6, cy - 6, 12, 12);
-      if (d.max && v > 1) { ctx.fillStyle = '#f3efe6'; ctx.strokeStyle = '#101216'; ctx.lineWidth = 2.5; ctx.strokeText(String(v), cx + 6, cy + 6); ctx.fillText(String(v), cx + 6, cy + 6); }
+      const num = m && m.d === 'rounds' && m.left > 0 ? m.left : (d.max && v > 1 ? v : 0);
+      if (num) { ctx.fillStyle = '#f3efe6'; ctx.strokeStyle = '#101216'; ctx.lineWidth = 2.5; ctx.strokeText(String(num), cx + 6, cy + 6); ctx.fillText(String(num), cx + 6, cy + 6); }
     });
     if (cs.length > 7) { ctx.fillStyle = T.ink; ctx.fillText('+' + (cs.length - 7), s.x - R - 12, s.y + R); }
     ctx.restore();
   }
 }
-// the condition chips: click to switch on and off; conditions with a value count up on each click, then switch off
-function condPicker(sys, get, set) {
-  const grid = el('div', 'condgrid');
+// which condition's duration row is open, per sheet or token, so it survives a re-render
+const DUR_SEL = new Map();
+// the condition chips: click to switch on and off; conditions with a value count up on each click, then switch off.
+// switching one on opens the duration row: how long it lasts, and whether it repeats each turn.
+function condPicker(sys, get, set, ent, shapeId) {
+  const grid = el('div', 'condgrid'), dur = el('div', 'durrow'); dur.hidden = true;
+  const keyOf = k => (ent ? 'e' + ent.id : 's' + (shapeId || '')) + ':' + k;
+  let sel = condList(sys).map(d => d.k).find(k => DUR_SEL.get(keyOf(k))) || null, selV = 1;
+  const meta = () => condMeta(ent, shapeId, sel);
+  const write = m => set(sel, Math.max(1, selV), m);
+  const paintDur = () => {
+    dur.textContent = '';
+    if (!sel) { dur.hidden = true; return; }
+    const d = condOf(sys, sel); if (!d) { dur.hidden = true; return; }
+    const m = meta();
+    dur.hidden = false;
+    dur.append(el('h4', '', `${d.n}: how long does it last?`));
+    const tiles = el('div', 'durtiles');
+    const kinds = [['perm', 'hourglass', 'Until removed'], ['rounds', 'cycle', 'Rounds'], ...(turnless() ? [] : [['next', 'player-next', 'Next turn'], ['save', 'shield', 'Save ends']])];
+    for (const [k, ic, lab] of kinds) {
+      const b = el('button', 'durtile'); b.type = 'button'; b.setAttribute('aria-pressed', String(m.d === k)); b.title = lab; b.setAttribute('aria-label', lab);
+      b.innerHTML = icon(ic); b.append(el('span', '', lab));
+      b.onclick = () => {
+        selV = Math.max(1, selV);
+        write({ d: k, left: k === 'rounds' ? (fin(m.left) && m.left > 0 ? m.left : 3) : 0,
+          save: k === 'save' ? (m.save || { expr: '1d20', mod: 0, dc: 15 }) : null,
+          rep: m.rep || null, at: k === 'next' ? turnTag() : '' });
+        paint(); paintDur();
+      };
+      tiles.append(b);
+    }
+    dur.append(tiles);
+    const sub = el('div', 'dursub');
+    if (m.d === 'rounds') {
+      const left = el('input'); left.type = 'number'; left.min = 1; left.max = 99; left.value = fin(m.left) && m.left > 0 ? m.left : 3; left.setAttribute('aria-label', 'Rounds left');
+      sub.append(el('span', '', 'Rounds left'), left);
+      left.onchange = () => { write({ ...m, left: Math.max(1, +left.value || 1) }); paint(); };
+    }
+    if (m.d === 'save') {
+      const mod = el('input'); mod.type = 'number'; mod.min = -20; mod.max = 20; mod.value = m.save ? +m.save.mod || 0 : 0; mod.setAttribute('aria-label', 'Save modifier');
+      const dc = el('input'); dc.type = 'number'; dc.min = 1; dc.max = 40; dc.value = m.save ? +m.save.dc || 15 : 15; dc.setAttribute('aria-label', 'Save difficulty');
+      sub.append(el('span', '', 'Save'), mod, el('span', '', 'against DC'), dc);
+      mod.onchange = () => write({ ...m, save: { expr: '1d20', mod: +mod.value || 0, dc: m.save ? +m.save.dc || 15 : 15 } });
+      dc.onchange = () => write({ ...m, save: { expr: '1d20', mod: m.save ? +m.save.mod || 0 : 0, dc: Math.max(1, +dc.value || 15) } });
+    }
+    const rep = el('select', 'ssel');
+    [['', 'no repeat'], ['start', 'start of its turn'], ['end', 'end of its turn'], ['both', 'start and end of its turn']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; rep.append(o); });
+    rep.value = m.rep ? m.rep.when || 'end' : '';
+    const dice = el('input', 'wide'); dice.type = 'text'; dice.value = m.rep ? m.rep.dice || '1d6' : '2d6'; dice.setAttribute('aria-label', 'Dice to roll each time');
+    const what = el('select', 'ssel');
+    [['damage', 'as damage'], ['heal', 'as healing'], ['roll', 'just a roll in chat']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; what.append(o); });
+    what.value = m.rep ? m.rep.what || 'damage' : 'damage';
+    sub.append(el('span', '', 'Repeats'), rep);
+    if (rep.value) {
+      sub.append(dice, what);
+      const repNow = () => write({ ...m, rep: { when: rep.value, dice: dice.value || '2d6', what: what.value || 'damage' } });
+      dice.onchange = repNow; what.onchange = repNow;
+      rep.onchange = () => { repNow(); paintDur(); };
+      const go = el('button', 'btn small ghost'); go.type = 'button'; go.innerHTML = icon('rolling-dices'); go.append('Roll it now'); go.title = 'Roll the repeating effect once'; go.setAttribute('aria-label', 'Roll the repeating effect once');
+      go.onclick = () => { if (ent) repeatCond(ent, d, { when: rep.value, dice: dice.value || '2d6', what: what.value || 'damage' }); };
+      sub.append(go);
+    } else rep.onchange = () => { write({ ...m, rep: null }); paintDur(); };
+    dur.append(sub);
+  };
   const paint = () => {
     grid.textContent = '';
     const now = get(), on = new Map(now.map(([k, v, src]) => [k, { v, src }]));
     for (const d of condList(sys)) {
       const cur = on.get(d.k), b = el('button', 'condb'); b.type = 'button'; b.style.setProperty('--c', d.c || CC.bad);
       b.setAttribute('aria-pressed', String(!!cur)); b.title = d.note + (d.fx ? '' : d.speed ? ' (changes movement on the board)' : ' (no automatic effect on rolls)');
-      const ic = el('span', 'condic'); ic.innerHTML = icon(d.ic); b.append(ic, el('span', 'condn', d.n + (cur && d.max ? ' ' + cur.v : '')));
-      b.onclick = () => { const v = cur ? cur.v : 0; set(d.k, d.max ? (v >= d.max ? 0 : v + 1) : (v ? 0 : 1)); setTimeout(paint, 30); };
+      const ic = el('span', 'condic'); ic.innerHTML = icon(d.ic);
+      const m = condMeta(ent, shapeId, d.k);
+      b.append(ic, el('span', 'condn', d.n + (cur && d.max ? ' ' + cur.v : '') + (cur && m.d === 'rounds' && m.left > 0 ? ' · ' + m.left + ' left' : '')));
+      b.onclick = () => {
+        const v = cur ? cur.v : 0, nv = d.max ? (v >= d.max ? 0 : v + 1) : (v ? 0 : 1);
+        set(d.k, nv, nv ? condMeta(ent, shapeId, d.k) : null);
+        if (nv) DUR_SEL.set(keyOf(d.k), true); else DUR_SEL.delete(keyOf(d.k));
+        sel = nv ? d.k : null; selV = nv; paint(); paintDur();
+      };
+      if (cur) {
+        const db = el('button', 'condtime'); db.type = 'button'; db.innerHTML = icon('hourglass');
+        db.title = `How long ${d.n} lasts`; db.setAttribute('aria-label', `Duration of ${d.n}`);
+        db.onclick = ev => { ev.stopPropagation(); sel = d.k; selV = cur.v; DUR_SEL.set(keyOf(d.k), true); paintDur(); };
+        b.append(db);
+      }
       grid.append(b);
     }
     for (const [k, x] of on) if (x.src === 'sheet') { const d = condOf(sys, k); if (!d) continue; const b = el('span', 'condb fromsheet'); b.style.setProperty('--c', d.c || CC.bad); b.setAttribute('aria-pressed', 'true'); b.title = d.note; const ic = el('span', 'condic'); ic.innerHTML = icon(d.ic); b.append(ic, el('span', 'condn', d.n + (d.max || k === 'woundmod' ? ' ' + x.v : '') + ' (from the sheet)')); grid.append(b); }
   };
-  paint(); return grid;
+  paint(); paintDur();
+  const wrap = el('div', 'condwrap'); wrap.append(grid, dur); return wrap;
 }
 // on the sheet: the picker, and what the active conditions do right now
 function conditionsBox() {
@@ -15027,12 +15210,13 @@ function conditionsBox() {
     if (!list.length) { eff.append(el('p', 'hint', 'None. Conditions you switch on here, or on the token, change this sheet\'s rolls by the rules of ' + SYSTEMS[ent.sys].name + '.')); return; }
     for (const [k, v] of list) {
       const d = condOf(ent.sys, k); if (!d) continue;
-      const r = el('div', 'condline'), ic = el('span', 'condic'); ic.style.setProperty('--c', d.c || CC.bad); ic.innerHTML = icon(d.ic);
-      r.append(ic, el('b', '', d.n + (d.max && v > 1 ? ' ' + v : '')), el('span', 'hint', d.note + (d.fx ? '' : d.speed ? ' Applied to movement on the board.' : ' Not applied to rolls automatically.')));
+      const m = condMeta(ent, null, k), r = el('div', 'condline'), ic = el('span', 'condic'); ic.style.setProperty('--c', d.c || CC.bad); ic.innerHTML = icon(d.ic);
+      const when = durText(m) + (m.rep ? ' · repeats ' + m.rep.when + ' of its turn with ' + (m.rep.dice || '2d6') + ' ' + (m.rep.what || 'damage') : '');
+      r.append(ic, el('b', '', d.n + (d.max && v > 1 ? ' ' + v : '')), el('span', 'hint', when + '. ' + d.note + (d.fx ? '' : d.speed ? ' Applied to movement on the board.' : ' Not applied to rolls automatically.')));
       eff.append(r);
     }
   };
-  const picker = condPicker(ent.sys, () => condsOf(ENTS.get(ent.id) || ent), (k, v) => { setCond(ENTS.get(ent.id) || ent, null, k, v); });
+  const picker = condPicker(ent.sys, () => condsOf(ENTS.get(ent.id) || ent), (k, v, m) => { setCond(ENTS.get(ent.id) || ent, null, k, v, m); }, ENTS.get(ent.id) || ent, null);
   if (c.readonly) picker.querySelectorAll('button').forEach(b => { b.disabled = true; });
   const det = el('details', 'condpick'), open = c.openGroups || (c.openGroups = new Set()); det.open = open.has('condpick');
   det.ontoggle = () => { if (det.open) open.add('condpick'); else open.delete('condpick'); };
@@ -15133,7 +15317,7 @@ const sheetEnt = id => { const s = S.shapes.get(id); return s && s.ent ? ENTS.ge
 const mayApply = e => !e || e.kind === 'char' ? (amGM() || (!!e && e.owner === meId())) : (amGM() || !!S.monsterDmg);
 function sheetCond(e, k, v) {
   const c = { ...(e.data.conds && typeof e.data.conds === 'object' ? e.data.conds : {}) };
-  if (v > 0) c[k] = v; else delete c[k];
+  if (v > 0) { const cur = c[k]; c[k] = cur && typeof cur === 'object' ? { ...cur, v } : v; } else delete c[k];
   e.data.conds = c;
 }
 // write one application to the sheet, in that system's own terms; returns what happened, or null for no change
@@ -17691,9 +17875,11 @@ function advanceTurn(dir) {
   let i = list.findIndex(e => e.id === TRN.cur), round = TRN.round;
   if (i < 0) i = dir > 0 ? -1 : 0;
   i += dir;
-  if (i >= list.length) { i = 0; round++; if (turnMode() === 'cards') { dealCards(round); return; } }
+  if (dir > 0 && TRN.cur) tickConds(TRN.cur, 'end', turnTag());
+  if (i >= list.length) { i = 0; round++; tickTokenConds(); if (turnMode() === 'cards') { dealCards(round); return; } }
   if (i < 0) { i = list.length - 1; round = Math.max(1, round - 1); }
   stateWrite('turns', { cur: list[i].id, round });
+  if (dir > 0) tickConds(list[i].id, 'start');
 }
 function dealCards(round) {
   let deck = TRN.deck && TRN.deck.length ? TRN.deck.slice() : freshDeck();
@@ -17710,6 +17896,43 @@ function startTurns() { stateWrite('turns', { active: true, round: 1, cur: '', d
 function endTurns() {
   for (const id of Object.keys(TENT)) turnDel(id);
   stateWrite('turns', { active: false, round: 1, cur: '', deck: [] });
+}
+// the reminder card for whoever is up: what is ticking down on them, and the buttons to roll it or save
+function reminderCard() {
+  if (!TRN.active || !TRN.cur) return null;
+  const ent = turnEnt(TRN.cur); if (!ent) return null;
+  const list = condsOf(ent).filter(([k]) => { const m = condMeta(ent, null, k); return m.d !== 'perm' || m.rep; });
+  if (!list.length) return null;
+  const who = amGM() || ent.owner === meId(), name = clampStr(ent.data.name || ent.name || 'it', 30);
+  const box = el('div', 'turnrem');
+  box.append(el('h4', '', `Reminder for ${name} · round ${TRN.round}`));
+  for (const [k, v] of list) {
+    const d = condOf(ent.sys, k), m = condMeta(ent, null, k);
+    const row = el('div', 'remrow'); row.style.setProperty('--c', d.c || CC.bad);
+    const ic = el('span', 'condic'); ic.innerHTML = icon(d.ic);
+    const txt = el('span', 'grow');
+    txt.append(el('b', '', d.n + (d.max && v > 1 ? ' ' + v : '')), el('span', 'hint', durText(m) + (m.rep ? ` · repeats ${m.rep.when} of its turn (${m.rep.dice || '2d6'} ${m.rep.what || 'damage'})` : '') + '.'));
+    row.append(ic, txt);
+    if (m.rep) {
+      const b = el('button', 'tgbtn'); b.type = 'button'; b.innerHTML = icon('rolling-dices'); b.append(m.rep.what === 'heal' ? 'Heal' : 'Roll', el('small', '', m.rep.dice || '2d6'));
+      b.title = who ? 'Roll the repeating effect now' : 'Only whoever plays this, or the GM, can roll it'; b.setAttribute('aria-label', `Roll the repeating effect of ${d.n}`); b.disabled = !who;
+      b.onclick = () => repeatCond(ent, d, m.rep); row.append(b);
+    }
+    if (m.d === 'save') {
+      const sv = m.save || { expr: '1d20', mod: 0, dc: 15 };
+      const s = el('button', 'tgbtn'); s.type = 'button'; s.innerHTML = icon('shield'); s.append('Save', el('small', '', 'DC ' + (+sv.dc || 15)));
+      s.title = who ? 'Roll the save against this condition' : 'Only whoever plays this, or the GM, can save'; s.setAttribute('aria-label', `Save against ${d.n}`); s.disabled = !who;
+      s.onclick = () => {
+        const r = doRoll(sv.expr + plus(+sv.mod || 0), `${name}: save against ${d.n} (DC ${+sv.dc || 15})`, { open: true, table: true, ctx: { rt: 'save' } });
+        if (!r) return;
+        if (r.total >= (+sv.dc || 15)) { setCond(ent, null, k, 0); toast(`${d.n} ends.`); }
+        else addLog({ k: 'msg', t: `The save against ${d.n} fails (${r.total} against ${+sv.dc || 15}).` });
+      };
+      row.append(s);
+    }
+    box.append(row);
+  }
+  return box;
 }
 function renderTurns() {
   const w = $('#turnWin'); if (!w) return;
@@ -17743,12 +17966,23 @@ function renderTurns() {
       act.append(up);
     }
     if (host || e.id === myTurnId()) { const x = el('button', 'icon-btn', '×'); x.type = 'button'; x.title = 'Remove from the order'; x.onclick = () => turnDel(e.id); act.append(x); }
+    const te = turnEnt(e.id);
+    if (te) {
+      const tc = condsOf(te).filter(([k]) => { const m = condMeta(te, null, k); return m.d !== 'perm' || m.rep; });
+      if (tc.length) {
+        const sp = el('span', 'tcond');
+        tc.slice(0, 4).forEach(([k]) => { const d = condOf(te.sys, k); if (!d) return; const m = condMeta(te, null, k); const ic = el('span', 'condic'); ic.style.setProperty('--c', d.c || CC.bad); ic.innerHTML = icon(d.ic); ic.title = `${d.n} — ${durText(m)}`; sp.append(ic); });
+        if (tc.length > 4) sp.append(el('span', 'hint', '+' + (tc.length - 4)));
+        li.append(sp);
+      }
+    }
     li.append(act);
     if (host) { li.classList.add('pick'); li.onclick = ev => { if (!ev.target.closest('button,input')) stateWrite('turns', { cur: e.id }); }; }
     ol.append(li);
   });
   if (!list.length) ol.append(el('li', 'hint', 'Nobody has joined yet.'));
   body.append(ol);
+  const rem = reminderCard(); if (rem) body.append(rem);
   const foot = el('div', 'turnfoot');
   if (!TENT[myTurnId()] && S.me) {
     const j = el('button', 'btn small primary'); j.type = 'button';

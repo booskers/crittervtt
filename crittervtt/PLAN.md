@@ -25,13 +25,13 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [x] Undo for 10 s after applying (reuse scene undo where possible)
 
 ## 1. Condition durations and turn reminders
-- [ ] Durations on sheet conditions (`ent.data.conds` → value + duration meta) and on bare tokens (`shape.cond`)
-- [ ] Kinds: until removed (default), N rounds, until end of <creature>'s next turn, save ends (ability + DC); turn-less systems (PbtA, Blades…) only show "until removed" and "N rounds"
-- [ ] Count down at the end of the affected creature's turn (hook into `advanceTurn`); remove at 0 with a chat line
-- [ ] Repeating effect on a condition: roll + start/end of turn + damage / healing / plain roll
-- [ ] Turn-start/turn-end reminder panel for whoever plays the creature (GM for NPCs, GM can press any button); Roll / Save buttons; damage goes through feature 2
-- [ ] Small icon + count next to the creature in the turn order for everyone else
-- [ ] Mockup approved: picker with four duration tiles; reminder card with coloured rows
+- [x] Durations on sheet conditions (`ent.data.conds` → value + duration meta) and on bare tokens (`shape.cond`)
+- [x] Kinds: until removed (default), N rounds, until end of <creature>'s next turn, save ends (ability + DC); turn-less systems (PbtA, Blades…) only show "until removed" and "N rounds"
+- [x] Count down at the end of the affected creature's turn (hook into `advanceTurn`); remove at 0 with a chat line
+- [x] Repeating effect on a condition: roll + start/end of turn + damage / healing / plain roll
+- [x] Turn-start/turn-end reminder panel for whoever plays the creature (GM for NPCs, GM can press any button); Roll / Save buttons; damage goes through feature 2
+- [x] Small icon + count next to the creature in the turn order for everyone else
+- [x] Mockup approved: picker with four duration tiles; reminder card with coloured rows
 
 ## 3. Elevation
 - [ ] `shape.elev` in the table's distance unit, grid steps; Alt+wheel and PgUp/PgDn on desktop; −/+ in the long-press menu on phones
