@@ -14,15 +14,15 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 ---
 
 ## 2. Targets and applying damage
-- [ ] Targets: long-press a token → "Target"; `T` over a token on desktop; ring in the targeter's seat colour, visible to all (presence-free: a small lobby doc per person, cleared on leave)
-- [ ] A roll carries the roller's current targets; the chat card lists them with −N, ½, ×2 and "Heal instead", "Apply to all"
-- [ ] Drag a result from chat onto a token as the no-target route
-- [ ] Permissions: GM applies to NPCs; GM or owner to characters; lobby setting "Players apply their own damage to monsters" (off)
-- [ ] Player's card shows "waiting for the GM"; GM gets a badge
-- [ ] Resistance / vulnerability / immunity read from the NPC sheet by damage type; shown on the card
-- [ ] Per system: 5e/PF2e/generic temp HP first, 0 HP → Unconscious (5e death saves, PF2e Dying 1); CoC major wound suggestion; Daggerheart thresholds → 1/2/3 marks; V5 superficial (halved) / aggravated choice; Shadowrun physical/stun (+ soak roll button); Savage Worlds Toughness → Shaken / wounds per raise (+ soak button)
-- [ ] Concentration: damage to a concentrating creature offers the save (5e DC max(10, half), PF2e n/a)
-- [ ] Undo for 10 s after applying (reuse scene undo where possible)
+- [x] Targets: long-press a token → "Target"; `T` over a token on desktop; ring in the targeter's seat colour, visible to all (presence-free: a small lobby doc per person, cleared on leave)
+- [x] A roll carries the roller's current targets; the chat card lists them with −N, ½, ×2 and "Heal instead", "Apply to all"
+- [x] Drag a result from chat onto a token as the no-target route
+- [x] Permissions: GM applies to NPCs; GM or owner to characters; lobby setting "Players apply their own damage to monsters" (off)
+- [x] Player's card shows "waiting for the GM"; GM gets a badge
+- [x] Resistance / vulnerability / immunity read from the NPC sheet by damage type; shown on the card
+- [x] Per system: 5e/PF2e/generic temp HP first, 0 HP → Unconscious (5e death saves, PF2e Dying 1); CoC major wound suggestion; Daggerheart thresholds → 1/2/3 marks; V5 superficial (halved) / aggravated choice; Shadowrun physical/stun (+ soak roll button); Savage Worlds Toughness → Shaken / wounds per raise (+ soak button)
+- [x] Concentration: damage to a concentrating creature offers the save (5e DC max(10, half), PF2e n/a)
+- [x] Undo for 10 s after applying (reuse scene undo where possible)
 
 ## 1. Condition durations and turn reminders
 - [ ] Durations on sheet conditions (`ent.data.conds` → value + duration meta) and on bare tokens (`shape.cond`)
