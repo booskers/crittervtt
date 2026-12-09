@@ -245,7 +245,17 @@ function startServer(base) {
   };
   const user = { id: async () => uid, me: async () => ({ id: uid }), isOwner: () => false, canEdit: () => true, can: () => true, profiles: async () => ({}) };
   // the table's autosaves on the Homebase (lobby owner and co-owners); an older Homebase that doesn't know them never answers
-  const ask = m => Promise.race([request(m), new Promise((_, no) => setTimeout(() => no(errCode({ message: 'This Homebase has no autosaves yet. Update it to get them.' })), 9000))]);
+  // a request that times out is taken back: if it is still waiting offline it never goes out on reconnect, so a
+  // restore can't run minutes after the GM was told it failed
+  const ask = m => new Promise((resolve, reject) => {
+    const id = ++rid, msg = { ...m, rid: id };
+    const t = setTimeout(() => {
+      waits.delete(id); const i = outq.indexOf(msg); if (i >= 0) outq.splice(i, 1);
+      reject(errCode({ message: i >= 0 ? "Homebase couldn't be reached, so nothing changed." : 'This Homebase has no autosaves yet. Update it to get them.' }));
+    }, 9000);
+    waits.set(id, { resolve: v => { clearTimeout(t); resolve(v); }, reject: e => { clearTimeout(t); reject(e); }, on: open ? ws : null });
+    sendRaw(msg);
+  });
   const homebase = {
     saves: async code => (await ask({ t: 'saves', scope: 'L' + code })).saves || [],
     saveNow: async (code, label) => (await ask({ t: 'savenow', scope: 'L' + code, label })).id,
