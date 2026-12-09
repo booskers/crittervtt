@@ -12188,7 +12188,10 @@ function renderLibraryNow() {
     // (the board holds the newest 1000 shapes: past that, a token may exist without being here)
     if (gm && gone.length && S.shapes.size < 1000) { const rm = el('button', 'btn small ghost', `Remove ${gone.length}`); rm.type = 'button'; rm.title = 'Delete the sheets of encounter creatures that are no longer on the board'; rm.onclick = () => twoStep(rm, () => {
       gone.forEach(e => { if (TENT['e_' + e.id]) turnDel('e_' + e.id); deleteEnt(e.id, true); });
-      writePaced(gone.map(e => ['ents/' + e.id, () => null]));
+      // a group's turn entry goes too once none of its tokens is left
+      const ids = new Set(gone.map(e => e.id)), gb = groupsOnBoard();
+      for (const t of Object.keys(TENT)) if (t.startsWith('grp_') && !gb.has(t.slice(4)) && ids.has(TENT[t].entId)) turnDel(t);
+      writePaced(gone.map(e => ['ents/' + e.id, () => null])).then(encErrs);
     }, 'Sure?'); acts.append(rm); }
     fold.append(ic, meta, acts); body.append(fold);
   }
@@ -17299,7 +17302,12 @@ function encNextNumber(base) {
   return hi + 1;
 }
 // an encounter's copy of a creature (older tables have only the number after the name)
-const encIsCopy = e => !!(e.data && (e.data.encCopy || (e.kind === 'npc' && / \d+$/.test(e.data.name || e.name || ''))));
+// (older tables: a numbered NPC whose token is in a group, so the GM's own "Guard 2" stays in the main list)
+let encGrpEntsC = null;
+const encGrpEnts = () => { if (!encGrpEntsC) { encGrpEntsC = new Set(); for (const [, t] of S.shapes) if (t.t === 'token' && t.grp && t.ent) encGrpEntsC.add(t.ent); queueMicrotask(() => { encGrpEntsC = null; }); } return encGrpEntsC; };
+const encIsCopy = e => !!(e.data && (e.data.encCopy || (e.kind === 'npc' && / \d+$/.test(e.data.name || e.name || '') && encGrpEnts().has(e.id))));
+// a paced encounter write that lost rows says so (they would be on this board only)
+const encErrs = j => { if (j && j.errs) toast(`${plural(j.errs, 'change', 'changes')} to the encounter didn't save. Check the connection and try again.`); };
 // whether any of the last encounter's creatures stand in the open (Reveal, or its undo, decides)
 const encShown = () => !!encLast && encLast.ids.some(id => { const s = S.shapes.get(id); return s && !s.gm; });
 async function encDrop() {
@@ -17330,14 +17338,14 @@ async function encDrop() {
       ids.push(id);
       // each row as it is when its turn comes (moved, revealed or deleted meanwhile, it keeps that)
       writes.push(['ents/' + e.id, () => { if (entSaveT.get(e.id) === 0) entSaveT.delete(e.id); const x = ENTS.get(e.id); return x ? entDoc(x) : undefined; }],
-        ['shapes/' + id, () => S.shapes.get(id)]);
+        ['shapes/' + id, () => shapeHold.get(id) === job ? S.shapes.get(id) : undefined]);
     }
     if (grp) grps.push(grp); else if (ents.length) singles.push(ents[ents.length - 1]);
   }
   const miss = skipped.length ? ` ${skipped.join(', ')} ${skipped.length === 1 ? 'was' : 'were'} left out: ${skipped.length === 1 ? 'its sheet is' : 'their sheets are'} no longer in the Library.` : '';
   if (!ids.length) { encChip(); if (miss) toast(miss.trim()); return; }
   reorder(); requestDraw(); renderLibrary(); asDirty();
-  if (shared()) writePaced(writes, job).then(() => { if (job.stop) { ids.forEach(id => shapePend.delete(id)); ents.forEach(id => { if (entSaveT.get(id) === 0) entSaveT.delete(id); }); } });
+  if (shared()) writePaced(writes, job).then(() => { encErrs(job); if (job.stop) { ids.forEach(id => shapePend.delete(id)); ents.forEach(id => { if (entSaveT.get(id) === 0) entSaveT.delete(id); }); } });
   else { ents.forEach(id => entSaveT.delete(id)); saveSoloEnts(); saveLocalShapes(); }
   const last = { ids, grps, singles, tids: [] };
   pushUndo({ op: 'fn', said: 'placing the encounter', undo: () => {
@@ -17348,7 +17356,7 @@ async function encDrop() {
     reorder(); requestDraw(); renderLibrary();
     // the turn entries initiative added (an initiative roll lands 1.5 s after it is made)
     const drop = () => last.tids.forEach(t => { if (TENT[t]) turnDel(t); }); drop(); setTimeout(drop, 1700);
-    if (shared()) writePaced([...ents.map(id => ['ents/' + id, () => null]), ...ids.map(id => ['shapes/' + id, () => null])]);
+    if (shared()) writePaced([...ents.map(id => ['ents/' + id, () => null]), ...ids.map(id => ['shapes/' + id, () => null])]).then(encErrs);
     else { saveSoloEnts(); saveLocalShapes(); }
     if (encLast === last) { encLast = null; encChip(); }
   } });
@@ -17361,14 +17369,14 @@ function encReveal() {
   const after = items.map(it => { const { gm, ...rest } = it.before; S.shapes.set(it.id, rest); return [it.id, rest]; });
   reorder(); requestDraw();
   const job = {}, rows = ids => ids.map(id => ['shapes/' + id, () => S.shapes.get(id)]);
-  if (shared()) writePaced(rows(after.map(([id]) => id)), job); else saveLocalShapes();
+  if (shared()) writePaced(rows(after.map(([id]) => id)), job).then(encErrs); else saveLocalShapes();
   if (items.length) pushUndo({ op: 'fn', said: 'the reveal', undo: () => {
     // its writes still on the way would show them again
     job.stop = true;
     const back = items.map(it => it.id).filter(id => S.shapes.has(id));
     back.forEach(id => S.shapes.set(id, { ...S.shapes.get(id), gm: true }));
     reorder(); requestDraw();
-    if (shared()) writePaced(rows(back)); else saveLocalShapes();
+    if (shared()) writePaced(rows(back)).then(encErrs); else saveLocalShapes();
     encChip();
   } });
   encChip();
@@ -17378,9 +17386,14 @@ function encInitiative() {
   if (!encShown()) return;
   // on a scene the players can't see yet, the open rolls would give it away
   const at = S.shapes.get(encLast.ids.find(id => S.shapes.has(id))), sc = (at && at.sc) || 'main';
-  if (S.live && sc !== S.live) { toast('Reveal the scene to the players first, then roll initiative.'); return; }
-  const gb = groupsOnBoard(), grps = encLast.grps.filter(g => gb.has(g)), singles = encLast.singles.filter(id => ENTS.has(id));
-  if (!grps.length && !singles.length) { toast('Go to the scene with these creatures to roll their initiative.'); return; }
+  if (sc !== (S.live || 'main')) { toast('Reveal the scene to the players first, then roll initiative.'); return; }
+  // only creatures the players can see: a group rolls once all of its tokens are out of hiding
+  const toks = encLast.ids.map(id => S.shapes.get(id)).filter(Boolean), open = t => !t.gm;
+  const gb = groupsOnBoard(), grps0 = encLast.grps.filter(g => gb.has(g)), singles0 = encLast.singles.filter(id => ENTS.has(id));
+  const grps = grps0.filter(g => toks.filter(t => t.grp === g).every(open)), singles = singles0.filter(id => toks.some(t => t.ent === id && open(t)));
+  const held = grps0.length - grps.length + singles0.length - singles.length;
+  if (!grps.length && !singles.length) { toast(held ? 'Reveal these creatures first, then roll their initiative.' : 'Go to the scene with these creatures to roll their initiative.'); return; }
+  if (held) toast(`${plural(held, 'hidden creature or group was', 'hidden creatures or groups were')} left out of initiative.`);
   grps.forEach(gr => { groupInitiative(gr); encLast.tids.push('grp_' + gr); });
   singles.forEach(id => { addEntToTurns(id); encLast.tids.push('e_' + id); });
   encLast.rolled = true; encChip();
