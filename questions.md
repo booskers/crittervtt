@@ -11,3 +11,11 @@ The format has no standard window field. The import reads a `windows` list (line
 - A: keep this (**recommended**)
 - B: send a real exporter file that has windows, and the reader will be matched to it
 Waiting on it: nothing.
+
+## T5 review fix: imported walls are now multi-point rows
+To keep a 1,500-wall map to a few hundred database rows, connected wall and window pieces are stored as one wall with
+up to 200 points (`a: [x0, y0, x1, y1, x2, y2, …]`). Doors stay two-point. Clients older than this build drop those
+rows as invalid, so an installed 1.4.0 desktop app at the same table would not see imported walls.
+- A: ship it with the next release, and note it in the changelog: everyone on the table needs the new version (**recommended**)
+- B: keep one row per wall piece, and accept a ~30 s import for big maps
+Waiting on it: nothing. A is built.
