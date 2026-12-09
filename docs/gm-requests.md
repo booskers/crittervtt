@@ -43,10 +43,10 @@ with no peer list yet, the request waits (retry loop) instead of running locally
 ## 2. Request id, done-list, dedupe
 
 - One id `q` per user action. Re-sent unchanged every 4 s until a final answer.
-- The writer keeps the ids it applied or cancelled in `state/gmdone` (newest 50, `[q, status, msg ≤ 60]`), written in
+- The writer keeps the ids it applied or cancelled in `state/gmdone` (newest 50, `[q, status, msg ≤ 120]`), written in
   the same batch as the handler's writes. A chat line whose id is `q` also counts as done.
 - Before running, the writer answers an id found there with its first result. An id still running answers "busy" (the
-  asker does not count that as silence). Requests run one at a time, each after the previous one's writes are
+  asker does not count that as silence); the first send's answer follows when it is done. Requests run one at a time, each after the previous one's writes are
   acknowledged.
 
 ## 3. The stale-data rule (one rule)
@@ -66,29 +66,50 @@ moment the request reached it. That covers:
 As a guard, a request about a sheet carries the sheet's `ts`; a writer whose copy is still older after the sync
 answers "retry". No answer to the sync within 5 s (or a dropped connection) also answers "retry".
 
+**After the sync the writer checks again**, with the asker's skip list, that it is still the writer, still in the same
+lobby, not in its 1 s pause, and that the sync took under 5 s. Otherwise it answers "retry". This closes two holes:
+a request that waited behind others while another tab took over, and a tab that froze between sending the sync and
+handling its answer (on wake the answer sits ahead of the changes that came in meanwhile, so its copies are old).
+
+Self-hosted server: it awaits storage before it pushes a change, so another socket's write that is mid-await (or held
+by its throttle) can be pushed after the sync's answer. The Cloudflare Worker handles writes synchronously. The
+re-check above narrows this to the rare handover where the old writer's writes are being throttled.
+
 `db.doc(p).get()` is **not** a fresh read: the client answers it from its local copy for a subscribed scope.
 
 ## 4. Wake, skip, handover
 
 - **Handover:** a tab that became the writer less than 1 s ago answers "retry", so the writes of the old writer's last
-  request land first. The old writer finishes what it is running; its answer still reaches the asker.
+  request land first. The old writer finishes what it is running; its answer still reaches the asker. "Became the
+  writer" is tracked per skip list (`gmView`), so a takeover through an asker's skip gets the pause too, and presence
+  updates don't restart it.
 - **Sleep and wake:** a hidden tab sends `vis: 0`, a visible one `vis: 1`; the order in 1 does the rest. A tab frozen
   before it said so is skipped after 12 s by each asker (1). When it wakes, rule 3 makes its late handling of old asks
-  harmless; its presence change ends the skips, and everyone treats it as a candidate again.
+  harmless. A GM tab that wakes (visible again, `resume`, or a gap of over 5 s in a 1 s ticker) sends a new `wk` in its
+  presence: every asker's skip of it ends, so all clients agree on one writer again, and its own 1 s pause restarts.
+  Only GM tabs send `vis` and `wk`; players' tabs send nothing on a tab switch.
 
 ## 5. Cancel and timeout
 
-- No answer in 5 s: "Waiting for the GM…" with Cancel. Cancel sends the same `q` as a cancel: a writer that hasn't run it
-  records it as cancelled and answers "Cancelled: nothing changed"; if it ran already or is running, the answer says
-  what happened.
+- No answer in 5 s: "Waiting for the GM…" with Cancel. Cancel sends the same `q` as a cancel: a writer that hasn't
+  started it (also one where it waits its turn) records it as cancelled and answers "Cancelled: nothing changed"; if it
+  ran already or is running, the answer says what happened.
+- **Late writes:** a writer's writes leave after a short batch timer; if its socket drops, they wait and land on
+  reconnect. So a cancel answered by a different tab than one that took the request says "Cancelled, but it may have
+  gone through: check the chat" instead of "nothing changed".
+- A handler that throws may have changed things already: the answer is "Something went wrong. Check the chat before
+  trying again", not "nothing changed".
 - No final answer in 60 s, or 15 s after Cancel: the asker sends a last cancel and stops with "The GM didn't answer.
   Check the chat before trying again." The timer is armed before every send, also when the asker itself is the writer.
-- Offline at the click: refused at once ("Not connected"). Leaving the lobby settles open requests.
+- Offline at the click: refused at once ("Not connected"). A Homebase without rooms: "Live table features are off".
+  Leaving the lobby settles open requests; a request queued on the writer when it switches lobby answers "retry".
 
 ## 6. Cost on the free Cloudflare plan
 
-- **Row writes:** the handler's own docs (a buy: sheet + stock + chat line = 3) plus 1 for `gmdone`. A cancel: 1.
-  Refusals and "already done": 0. Nothing per resend.
-- **Messages:** ask + ack, sync + ack, answer + ack: about 6 per request, all to single peers (`emit` with `to`).
-  Resends only while unanswered, at most one in flight. One presence delta per visibility change of a table tab.
+- **Row writes:** a buy is 3 to 5: sheet, stock (limited stock only), chat line, `gmdone`, plus the oldest chat line
+  deleted when the log is full. A cancel: 1. Refusals and "already done": 0. Nothing per resend.
+- **Billed incoming messages:** ask, sync, write batch, answer: 4 per request, plus 1 per resend. Resends only while
+  unanswered, at most one in flight. One presence delta per visibility change or wake of a GM tab.
+- **Outgoing (not billed):** every written doc goes to every lobby subscriber, `gmdone` (~7 KB) included: a 6-player
+  loot burst pushes about 200 KB.
 - **Reads:** none extra (the sync reads nothing).
