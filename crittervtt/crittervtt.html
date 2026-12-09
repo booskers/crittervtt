@@ -257,6 +257,28 @@ body.mob .elevrow .elevbtn{min-width:48px;min-height:48px}
 .shopwin{left:max(16px,calc(50% - 200px));top:calc(80px + var(--sat,env(safe-area-inset-top,0px)));width:min(400px,calc(100vw - 32px));height:min(600px,calc(100vh - 120px))}
 .pursewin{left:max(16px,calc(50% - 170px));top:calc(110px + var(--sat,env(safe-area-inset-top,0px)))}
 .shopwin .fwbody{display:flex;flex-direction:column;gap:10px;overflow:auto}
+.deckwin{width:min(560px,calc(100vw - 32px));height:min(720px,calc(100vh - 120px));left:max(16px,calc(50% - 280px))}
+.deckwin .fwbody.drop{outline:2px dashed var(--accent-line,var(--accent));outline-offset:-6px}
+.deckbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.decksec{margin:6px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.decklist{display:flex;flex-direction:column;gap:6px}
+.deckrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:10px;background:var(--panel2,rgba(127,127,127,.08))}
+.deckinfo{display:flex;flex-direction:column;min-width:0;flex:1 1 160px}.deckinfo small{color:var(--muted);font-size:12px}
+.deckacts{display:flex;flex-wrap:wrap;gap:4px}
+.dkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.dkgrid select,.dkgrid input{min-height:36px;min-width:0;width:100%}
+.dkgrid input[type=color]{padding:2px}
+.deckwin textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
+.dkaa{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dkaa.bad{color:var(--danger,#b3261e);font-weight:600}
+.dkprev{display:flex;gap:10px;justify-content:center}.dkprev img{width:min(150px,40%);height:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
+.dkcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;max-height:220px;overflow:auto;padding:2px;flex:none}
+.dkcard{display:flex;align-items:center;gap:6px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-height:40px}
+.dkcard:hover{background:rgba(127,127,127,.12)}.dkcard.on{background:var(--accent);color:var(--accent-ink,#111)}
+.dkcard .th{flex:none;width:28px;height:36px;border-radius:4px;border:2px solid;background:#fbfaf6;color:#1d1f24;display:grid;place-items:center;font-size:12px;font-weight:700;overflow:hidden}
+.dkcard .th img{width:100%;height:100%;object-fit:cover}
+.dkcard .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkcard .n{font-size:12px;opacity:.8}
+.dkedit{display:flex;flex-direction:column;gap:8px}
+body.mob .deckwin .btn.small{min-height:44px}
 .shopset{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .shopf{display:flex;flex-direction:column;gap:3px;flex:1 1 140px;min-width:0}
 .shopf input,.shoprow input{min-height:36px;min-width:0}
@@ -3390,6 +3412,7 @@ function clearTableLeftovers() {
 const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
+  deckWipeSolo();
   leaveLobby();
   syncBackground(null); syncCamp(null); SESS = null; SESSIONS = [];
   subscribeTable(); subscribeEnts(); subscribeHandouts(); subscribeNotes(); subscribeTargets();
@@ -7343,7 +7366,7 @@ async function tableData(opts) {
     system: S.rules.sys, rules: S.rules,
     background: S.bg ? { ...S.bg, image: bgSrc || null } : null,
     players, rollLog: S.log, board: [...S.shapes].map(([id, s]) => ({ id, ...s })),
-    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })),
+    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })), decks: deckExport(),
     sheets: [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: e.shared, linked: e.linked !== false, data: e.data, ...(e.img ? { img: e.img, imgT: e.imgT } : {}) })),
     // the players people pick, their roles, and who had which (the same accounts get their player back after a restore)
     tablePlayers: S.plist, roles: S.roles, claims: S.claims,
@@ -7461,6 +7484,7 @@ async function restoreTable() {
   // a board card never shows up while its card still sits in one of today's piles, so the writer's heal leaves it be.
   // If the piles can't be restored, today's cards stay as they are, board cards included.
   let cardsBack = false;
+  if (Array.isArray(o.decks)) await deckRestore(o.decks);
   if (Array.isArray(o.cards)) {
     if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); cardsBack = !!(r && r.ok); if (r && !r.ok) toast(r.msg || 'The cards stayed as they were: no GM answered.'); }
     else { cardsRestorePiles(o.cards); cardsBack = true; }
@@ -17814,13 +17838,13 @@ function subscribeHandouts() {
   }, () => {}));
 }
 // a picture for a handout: up to 1000 px wide and small enough for one database entry
-function handoutImage(file) {
+function handoutImage(file, size = 1000, goal = 190000) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
     im.onload = () => {
-      URL.revokeObjectURL(url); let max = 1000, q = 0.82, out = '';
-      for (let i = 0; i < 8; i++) { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < 190000) break; max = Math.round(max * 0.82); q = Math.max(0.55, q - 0.06); }
+      URL.revokeObjectURL(url); let max = size, q = 0.82, out = '';
+      for (let i = 0; i < 8; i++) { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < goal) break; max = Math.round(max * 0.82); q = Math.max(0.55, q - 0.06); }
       out.length < 400000 ? resolve(out) : reject(new Error('big'));
     };
     im.src = url;
@@ -18515,10 +18539,18 @@ const CARD_DESIGNS = {
   tarot: { name: 'Tarot (78 cards)', short: 'Tarot', cards: () => [...TAROT_MAJ.map((_, i) => 'M' + i), ...Object.keys(TAROT_SUIT).flatMap(s => TAROT_RANKS.map(r => r + s))] },
 };
 const CARD_SET = {}; for (const k in CARD_DESIGNS) CARD_SET[k] = new Set(CARD_DESIGNS[k].cards());
-const cardOk = (d, c) => !!CARD_SET[d] && CARD_SET[d].has(c);
+// the GM's own designs (the deck designer below): ids x…, the table's frozen copies in TDECK; their cards are n0…n199
+const CUSTOM_DESIGN = /^x\w{4,24}$/;
+const TDECK = new Map();
+const cardDesign = d => CARD_DESIGNS[d] || (CUSTOM_DESIGN.test(d) && TDECK.get(d)) || null;
+const cardSetOf = d => CARD_SET[d] || (cardDesign(d) || {}).set || null;
+const cardOk = (d, c) => { const s = cardSetOf(d); return !!s && s.has(c); };
+const cardRatio = d => (TDECK.get(d) || {}).ratio || 1.4;
+const cardCS = d => (TDECK.get(d) || {}).cs || 2.5;
 const RANK_WORD = { A: 'Ace', J: 'Jack', Q: 'Queen', K: 'King', P: 'Page', N: 'Knight' };
 function cardName(d, c) {
   if (!cardOk(d, c)) return 'a card';
+  if (TDECK.has(d)) return deckCardName(TDECK.get(d), c);
   if (c === 'J1') return 'Red joker'; if (c === 'J2') return 'Black joker';
   if (c[0] === 'M') return TAROT_MAJ[+c.slice(1)];
   const r = c.slice(0, -1), s = c.slice(-1), rw = d === 'tarot' && r === 'J' ? 'Page' : RANK_WORD[r] || r;
@@ -18556,6 +18588,7 @@ const STAR = (x, y, r) => { let p = ''; for (let i = 0; i < 10; i++) { const a =
 const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
 const CARD_FONT = `font-family="Georgia,'Times New Roman',serif" font-weight="700"`;
 function cardFaceSvg(d, c) {
+  if (CUSTOM_DESIGN.test(d)) return deckFaceSvg(TDECK.get(d), c);
   const frame = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350"><rect x="2" y="2" width="246" height="346" rx="16" fill="#fbfaf6" stroke="#c9c4b8" stroke-width="3"/>${inner}</svg>`;
   if (c === 'J1' || c === 'J2') {
     const col = c === 'J1' ? '#c0392b' : '#1d1f24';
@@ -18576,7 +18609,8 @@ function cardFaceSvg(d, c) {
   else mid = `<rect x="58" y="62" width="134" height="226" rx="10" fill="none" stroke="${col}" stroke-width="3"/><text x="125" y="160" font-size="84" text-anchor="middle" fill="${col}" ${CARD_FONT}>${label}</text>${pip(d, s, 125, 225, 70)}`;
   return frame(`<g fill="${col}" color="${col}">${corner}<g transform="rotate(180 125 175)">${corner}</g>${mid}</g>`);
 }
-function cardBackSvg(d) {
+function cardBackSvg(d, c) {
+  if (CUSTOM_DESIGN.test(d)) return deckBackSvg(TDECK.get(d), c);
   const tarot = d === 'tarot', bg = tarot ? '#4b2a6b' : '#1f4e8c', ln = tarot ? '#8d6bb0' : '#5f8cc8';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350"><defs><pattern id="l" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0L20 20M20 0L0 20" stroke="${ln}" stroke-width="2"/></pattern></defs>`
     + `<rect x="2" y="2" width="246" height="346" rx="16" fill="#fbfaf6" stroke="#c9c4b8" stroke-width="3"/><rect x="14" y="14" width="222" height="322" rx="10" fill="${bg}"/>`
@@ -18585,10 +18619,11 @@ function cardBackSvg(d) {
 }
 const CARD_IMG = new Map();
 // the picture of a face (or back, c = null) as a URL for <img>, and as an Image for the board
-const cardUrl = (d, c) => { const k = `${d}|${c || '#'}|${CARDS4 ? 4 : 2}`; let u = CARD_IMG.get(k); if (!u) { u = svgUrl(c ? cardFaceSvg(d, c) : cardBackSvg(d)); CARD_IMG.set(k, u); } return u; };
+// bk: which card's back (designed decks may give a card its own back)
+const cardUrl = (d, c, bk) => { const b = !c && bk && TDECK.has(d) ? deckBackKey(d, bk) : ''; const k = `${d}|${(TDECK.get(d) || {}).rev || 0}|${c || '#' + b}|${CARDS4 ? 4 : 2}`; let u = CARD_IMG.get(k); if (!u) { u = svgUrl(c ? cardFaceSvg(d, c) : cardBackSvg(d, b)); CARD_IMG.set(k, u); } return u; };
 const CARD_BMP = new Map();
-function cardBmp(d, c) {
-  const u = cardUrl(d, c); let im = CARD_BMP.get(u);
+function cardBmp(d, c, bk) {
+  const u = cardUrl(d, c, bk); let im = CARD_BMP.get(u);
   if (!im) { im = new Image(); im.onload = () => requestDraw(); im.src = u; CARD_BMP.set(u, im); }
   return im.complete && im.naturalWidth ? im : null;
 }
@@ -18608,10 +18643,10 @@ function cleanPile(id, d) {
   if (id === 'cfg') return { role: 'cfg', badges: d.badges !== false, ts: fin(d.ts) ? d.ts : 0 };
   if (!['deck', 'discard', 'hand'].includes(d.role) || typeof d.deck !== 'string' || d.deck.length > 40) return null;
   const design = d.role === 'deck' ? d.design : null;
-  if (d.role === 'deck' && !CARD_DESIGNS[design]) return null;
-  const order = (Array.isArray(d.order) ? d.order : []).filter(c => typeof c === 'string' && c.length <= 4).slice(0, 120);
+  if (d.role === 'deck' && !CARD_DESIGNS[design] && !CUSTOM_DESIGN.test(design || '')) return null;
+  const order = (Array.isArray(d.order) ? d.order : []).filter(c => typeof c === 'string' && c.length <= 4).slice(0, 200);
   const p = { role: d.role, deck: d.deck, order, ts: fin(d.ts) ? d.ts : 0 };
-  if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || CARD_DESIGNS[design].short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
+  if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || (cardDesign(design) || { short: 'Cards' }).short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
   if (d.role === 'hand') p.owner = clampStr(d.owner || '', 60);
   if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) : {};
   return p;
@@ -18658,7 +18693,7 @@ function onCardsSnap(docs) {
   cardsChanged();
 }
 function subscribeCards() {
-  CARDS = new Map(); CPEND.clear(); CARDCFG = { badges: true }; CT.ghost.clear();
+  CARDS = new Map(); CPEND.clear(); CARDCFG = { badges: true }; CT.ghost.clear(); subscribeDecks();
   if (!shared()) {
     const st = lsGet('tt.cards', null);
     for (const p of (st && Array.isArray(st.piles) ? st.piles : [])) { const d = p && cleanPile(p.id, p); if (d) CARDS.set(p.id, d); }
@@ -18696,11 +18731,12 @@ gmHandles('cards', (data, from, q) => {
   if (op === 'badges') { if (!host) return fail(''); w.push(cardsWrite('cfg', { role: 'cfg', badges: !!data.on })); return { ok: true, msg: data.on ? 'Card badges are on.' : 'Card badges are off.', w }; }
   if (op === 'new') {
     if (!host) return fail('Only the GM can put out a deck.');
-    const design = CARD_DESIGNS[data.design] ? data.design : 'std';
+    if (data.design && !cardDesign(data.design)) return fail('That design isn\'t on the table yet. Try again in a moment.');
+    const design = cardDesign(data.design) ? data.design : 'std', dz = cardDesign(design);
     if (cardDecks().length >= 6) return fail('There are six decks already: remove one first.');
-    const id = 'k' + newId().replace(/[^\w]/g, '').slice(-8), name = clampStr(data.name || '', 40).trim() || CARD_DESIGNS[design].short;
-    w.push(cardsWrite(id, { role: 'deck', deck: id, design, name, free: true, made: Date.now(), order: cardShuffle(CARD_DESIGNS[design].cards()) }));
-    log(`${me} put out a new deck: ${name}, ${plural(CARD_SET[design].size, 'card', 'cards')}, shuffled.`);
+    const id = 'k' + newId().replace(/[^\w]/g, '').slice(-8), name = clampStr(data.name || '', 40).trim() || dz.short;
+    w.push(cardsWrite(id, { role: 'deck', deck: id, design, name, free: true, made: Date.now(), order: cardShuffle(dz.cards()) }));
+    log(`${me} put out a new deck: ${name}, ${plural(cardSetOf(design).size, 'card', 'cards')}, shuffled.`);
     return { ok: true, msg: `${name} is on the table.`, w };
   }
   if (op === 'clear') {
@@ -18737,7 +18773,8 @@ gmHandles('cards', (data, from, q) => {
   }
   if (op === 'reset') {
     if (!host) return fail('');
-    const all = CARD_DESIGNS[design].cards();
+    const dz = cardDesign(design); if (!dz) return fail('That deck\'s design isn\'t on the table.');
+    const all = dz.cards();
     for (const [id, p] of CARDS) if (p.deck === did && id !== did) w.push(cardsWrite(id, null));
     for (const [sid] of boardCardsOf(did)) w.push(removeShape(sid));
     w.push(cardsWrite(did, { ...deck, order: cardShuffle(all), by: undefined }));
@@ -18862,12 +18899,12 @@ function cardsBoardTo(ids, dest) {
 }
 
 /* --- board cards: drawing, turning, resizing --- */
-function cardWH(s) { const w = (fin(s.cs) ? s.cs : 2.5) * SQ, h = w * 1.4; return (s.rot || 0) % 180 ? [h, w] : [w, h]; }
+function cardWH(s) { const w = (fin(s.cs) ? s.cs : 2.5) * SQ, h = w * cardRatio(s.design); return (s.rot || 0) % 180 ? [h, w] : [w, h]; }
 function drawBoardCard(s, ghost) {
   const [w, h] = cardWH(s), see = s.up || s.owner === meId() || amGM();
-  const im = cardBmp(s.design, see ? s.card : null), back = cardBmp(s.design, null);
+  const im = cardBmp(s.design, see ? s.card : null, s.card), back = cardBmp(s.design, null, s.card);
   ctx.save(); ctx.translate(s.x, s.y); if ((s.rot || 0) % 180) ctx.rotate(Math.PI / 2);
-  const cw = (fin(s.cs) ? s.cs : 2.5) * SQ, ch = cw * 1.4, r = cw * 0.064;
+  const cw = (fin(s.cs) ? s.cs : 2.5) * SQ, ch = cw * cardRatio(s.design), r = cw * 0.064;
   if (ghost) ctx.globalAlpha *= 0.45;
   ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
   ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, r); ctx.fillStyle = '#fbfaf6'; ctx.fill(); ctx.shadowColor = 'transparent';
@@ -18891,7 +18928,7 @@ function cardHandleAt(w) {
 }
 function cardResizeTo(act, w) {
   const s = S.shapes.get(act.id); if (!s) return;
-  const half = (s.rot || 0) % 180 ? Math.max(Math.abs(w.y - s.y), Math.abs(w.x - s.x) / 1.4) : Math.max(Math.abs(w.x - s.x), Math.abs(w.y - s.y) / 1.4);
+  const q = cardRatio(s.design), half = (s.rot || 0) % 180 ? Math.max(Math.abs(w.y - s.y), Math.abs(w.x - s.x) / q) : Math.max(Math.abs(w.x - s.x), Math.abs(w.y - s.y) / q);
   const cs = Math.max(1, Math.min(6, Math.round(half * 2 / SQ * 4) / 4));
   if (cs !== s.cs) { S.shapes.set(act.id, { ...s, cs }); requestDraw(); }
 }
@@ -18957,8 +18994,8 @@ function cardsCheckSoon() {
       const n = new Map(); const add = c => n.set(c, (n.get(c) || 0) + 1);
       for (const p of CARDS.values()) if (p.deck === k.deck && p.order) p.order.forEach(add);
       for (const [, s] of boardCardsOf(k.deck)) add(s.card);
-      for (const c of CARD_SET[k.design]) if (n.get(c) !== 1) bad.push(`${k.name}: ${c} × ${n.get(c) || 0}`);
-      for (const c of n.keys()) if (!CARD_SET[k.design].has(c)) bad.push(`${k.name}: stray ${c}`);
+      for (const c of cardSetOf(k.design) || []) if (n.get(c) !== 1) bad.push(`${k.name}: ${c} × ${n.get(c) || 0}`);
+      for (const c of n.keys()) if (!(cardSetOf(k.design) || new Set()).has(c)) bad.push(`${k.name}: stray ${c}`);
     }
     window.__cardsBad = bad;
     const sig = bad.join(); if (sig && sig !== lastBad) { console.warn('[cards] not every card is in exactly one place:', bad); toast(`Cards check (dev): ${bad.slice(0, 3).join('; ')}`); }
@@ -18967,10 +19004,10 @@ function cardsCheckSoon() {
 }
 
 /* --- the tray: deck tabs, the deck and its discard, your hand --- */
-const cardImg = (d, c, cls, alt) => { const im = el('img', cls || 'cimg'); im.src = cardUrl(d, c); im.alt = alt || ''; im.draggable = false; return im; };
+const cardImg = (d, c, cls, alt, bk) => { const im = el('img', cls || 'cimg'); im.src = cardUrl(d, c, bk); im.alt = alt || ''; im.draggable = false; return im; };
 const overTray = (x, y) => { const t = $('#cardTray'); if (!t || t.hidden) return false; const r = t.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
 const myHand = deck => (pileOf(handId(deck, meId())) || { order: [] }).order.filter(c => !CT.hide.has(deck + '|' + c));
-const sortKey = (d, c) => { if (c[0] === 'M') return +c.slice(1); if (c[0] === 'J' && c.length === 2 && /\d/.test(c[1])) return 999; const r = c.slice(0, -1), s = c.slice(-1); return 100 + 'SHDCWP'.indexOf(s) * 20 + (d === 'tarot' ? TAROT_RANKS : CARD_RANKS).indexOf(r); };
+const sortKey = (d, c) => { if (TDECK.has(d)) return +c.slice(1) || 0; if (c[0] === 'M') return +c.slice(1); if (c[0] === 'J' && c.length === 2 && /\d/.test(c[1])) return 999; const r = c.slice(0, -1), s = c.slice(-1); return 100 + 'SHDCWP'.indexOf(s) * 20 + (d === 'tarot' ? TAROT_RANKS : CARD_RANKS).indexOf(r); };
 function renderCardTray() {
   let t = $('#cardTray');
   const decks = cardDecks();
@@ -19009,7 +19046,7 @@ function renderCardTray() {
   const top = disc.order[disc.order.length - 1];
   const dface = top ? cardImg(d, top, 'cimg dtop', '') : null;
   body.append(
-    stack('cdeck', k.order.length, cardImg(d, null), `${k.name}: ${plural(k.order.length, 'card', 'cards')} left. Open its menu`, (x, y) => cardDeckMenu(k.deck, x, y)),
+    stack('cdeck', k.order.length, cardImg(d, null, '', '', k.order[k.order.length - 1]), `${k.name}: ${plural(k.order.length, 'card', 'cards')} left. Open its menu`, (x, y) => cardDeckMenu(k.deck, x, y)),
     stack('cdisc', disc.order.length, dface, `Discard pile: ${plural(disc.order.length, 'card', 'cards')}${top ? `, ${cardName(d, top)} on top` : ''}. Open its menu`, (x, y) => cardDiscMenu(k.deck, x, y)));
   // your hand, fanned
   const fan = el('div', 'chand'); fan.setAttribute('role', 'listbox'); fan.setAttribute('aria-label', `Your hand: ${plural(hand.length, 'card', 'cards')}`);
@@ -19039,7 +19076,7 @@ function renderCardTray() {
 const viewMid = () => ({ x: V.x + innerWidth / 2 / V.z, y: V.y + innerHeight / 2 / V.z });
 function cardPlay(deck, c, up, at) {
   const p = at || viewMid(), n = boardCardsOf(deck).length;
-  cardsMove(deck, [{ c, f: handId(deck, meId()), t: 'b', x: p.x + (at ? 0 : (n % 5) * SQ * 0.6), y: p.y, up: !!up, rot: 0, cs: 2.5 }], 'top', 'the play');
+  cardsMove(deck, [{ c, f: handId(deck, meId()), t: 'b', x: p.x + (at ? 0 : (n % 5) * SQ * 0.6), y: p.y, up: !!up, rot: 0, cs: cardCS(designOf(deck)) }], 'top', 'the play');
 }
 // dragging from the hand: the card follows the pointer and grows to its board size over the table
 function cardDragStart(e, deck, c, src) {
@@ -19047,9 +19084,9 @@ function cardDragStart(e, deck, c, src) {
   const sx = e.clientX, sy = e.clientY; let fl = null;
   const move = ev => {
     if (!fl) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; fl = cardImg(designOf(deck), c, 'cimg cfloat', ''); document.body.append(fl); src.classList.add('lifted'); }
-    const big = !overTray(ev.clientX, ev.clientY), wpx = big ? 2.5 * SQ * V.z : src.offsetWidth;
+    const big = !overTray(ev.clientX, ev.clientY), wpx = big ? cardCS(designOf(deck)) * SQ * V.z : src.offsetWidth;
     fl.classList.toggle('instant', reduceMotion.matches);
-    fl.style.width = wpx + 'px'; fl.style.left = ev.clientX - wpx / 2 + 'px'; fl.style.top = ev.clientY - wpx * 0.7 + 'px';
+    fl.style.width = wpx + 'px'; fl.style.left = ev.clientX - wpx / 2 + 'px'; fl.style.top = ev.clientY - wpx * cardRatio(designOf(deck)) / 2 + 'px';
   };
   const up = ev => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
@@ -19117,7 +19154,8 @@ function cardReveal(deck, c, to) {
 function cardsGmMenu(x, y) {
   const n = [...S.shapes.values()].filter(s => s.t === 'card' && (s.sc || 'main') === S.scene).length;
   openCtx(x, y, [
-    { label: 'New deck…', icon: 'card-ace-spades', fn: cardNewDlg },
+    { label: 'New deck…', icon: 'card-ace-spades', fn: () => cardNewDlg() },
+    { label: 'Deck designer…', icon: 'pencil-ruler', fn: () => openDecks() },
     { label: 'Clear the cards off this scene', icon: 'broom', disabled: !n, fn: () => cardsAsk({ op: 'clear', sc: S.scene }) },
     ...cardDecks().flatMap(k => handsOf(k.deck).filter(h => h.order.length).map(h => ({ label: `${k.name}: ${cardWho(h.owner)}'s hand back`, icon: 'anticlockwise-rotation', fn: () => cardsAsk({ op: 'return', deck: k.deck, who: h.owner }) }))).slice(0, 8),
     'sep',
@@ -19148,9 +19186,11 @@ function cardNumDlg(title, label, max, fn) {
   const n = el('input'); n.type = 'number'; n.min = 1; n.max = Math.max(1, max); n.value = Math.min(2, max); n.setAttribute('aria-label', label);
   cardDlg(title, 'card-random', [HB.el('label', 'f', label, n)], 'OK', () => { const v = Math.max(1, Math.min(max, Math.floor(+n.value) || 1)); fn(v); });
 }
-function cardNewDlg() {
+function cardNewDlg(pre) {
   const s = el('select'); s.setAttribute('aria-label', 'Kind of deck');
   for (const [k, v] of Object.entries(CARD_DESIGNS)) { const o = el('option', '', v.name); o.value = k; s.append(o); }
+  for (const [k, v] of TDECK) { const o = el('option', '', `${v.name} (your design, ${plural(v.set.size, 'card', 'cards')})`); o.value = k; s.append(o); }
+  if (pre && cardDesign(pre)) s.value = pre;
   const nm = el('input'); nm.maxLength = 40; nm.placeholder = 'Like "Fate deck" or "Initiative"'; nm.setAttribute('aria-label', 'Deck name');
   cardDlg('New deck of cards', 'card-ace-spades', [HB.el('label', 'f', 'Kind', s), HB.el('label', 'f', 'Name (optional)', nm), el('p', 'hint', 'It comes shuffled. Everyone may draw from it until you turn that off in its menu. Hands and the deck order are hidden on screen, not locked: someone poking in the browser\'s developer tools could peek.')], 'Put it on the table',
     () => { cardsAsk({ op: 'new', design: s.value, name: nm.value.trim() }).then(r => { if (r && r.ok && r.msg) toast(r.msg); }); });
@@ -19188,9 +19228,9 @@ function cardZoom(d, c) {
   cardDlg(cardName(d, c), 'card-ace-spades', [cardImg(d, c, 'cimg czoom', cardName(d, c))], null);
 }
 function chatCards(m) {
-  const x = m.cards; if (!x || typeof x !== 'object' || !CARD_DESIGNS[x.d] || !Array.isArray(x.c)) return null;
+  const x = m.cards; if (!x || typeof x !== 'object' || typeof x.d !== 'string' || !(CARD_DESIGNS[x.d] || CUSTOM_DESIGN.test(x.d)) || !Array.isArray(x.c)) return null;
   const row = el('div', 'chatcards');
-  for (const c of x.c.slice(0, 12)) if (cardOk(x.d, c)) { const b = el('button', 'chatcard'); b.type = 'button'; b.title = `${cardName(x.d, c)}: see it bigger`; b.setAttribute('aria-label', b.title); b.append(cardImg(x.d, c)); b.onclick = () => cardZoom(x.d, c); row.append(b); }
+  for (const c of x.c.slice(0, 12)) if (cardOk(x.d, c) || (CUSTOM_DESIGN.test(x.d) && /^n\d{1,3}$/.test(c))) { const b = el('button', 'chatcard'); b.type = 'button'; b.title = `${cardName(x.d, c)}: see it bigger`; b.setAttribute('aria-label', b.title); b.append(cardImg(x.d, c)); b.onclick = () => cardZoom(x.d, c); row.append(b); }
   return row.children.length ? row : null;
 }
 // how many cards someone holds: a count on their seat; a click names the decks, never the cards
@@ -19226,7 +19266,7 @@ function shopWinOpen(id, title, ic, cls, render) {
   if (!w) {
     w = el('section', 'fwin ' + cls); w.id = id; w.setAttribute('aria-label', title);
     w.innerHTML = `<header class="fwhead"><svg class="gi" aria-hidden="true"><use href="#gi-${ic}"/></svg><h3></h3><span class="grow"></span><button type="button" class="icon-btn xbtn" data-x aria-label="Close" title="Close">${X_SVG}</button></header><div class="fwbody"></div>`;
-    document.body.append(w); makeFloating(w, id === 'shopWin' ? 'shop' : 'purse', 300, 280); w.fwRestore();
+    document.body.append(w); makeFloating(w, id === 'shopWin' ? 'shop' : id === 'deckWin' ? 'decks' : 'purse', 300, 280); w.fwRestore();
     w.querySelector('[data-x]').onclick = () => { w.hidden = true; };
   }
   w.querySelector('h3').textContent = title;
@@ -19974,6 +20014,506 @@ function openDoodle(n, key, afterId) {
   ov.onkeydown = e => { if (e.key === 'Escape') ov.remove(); if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); un.click(); } };
   ov.append(card); document.body.append(ov); ov.tabIndex = -1; ov.focus();
 }
+
+/* ---------------- the deck designer: the GM's own card decks ---------------- */
+// A design: { v, name, desc, size, accent, back: { col, pat, ic, pic }, cards: [{ t, x, v, s, n, p, b }], pk, rev, ts }
+//   t title, x short markdown text, v corner value, s suit or category, n copies, p picture, b the card's own back picture.
+// Pictures live apart from the design, in packs <id>-p<n> = { pics: { picId: dataUrl } } of at most ~700 KB, so a text
+// edit rewrites one row and 200 pictures cost about ten. pk lists the packs in use.
+// The GM's private library: data/users/<uid>/decks/<id> with the list in data/users/<uid>/decklib (IndexedDB
+// 'critter-decks', keys lib/…, without Homebase). A table's frozen copy: lobbies/<CODE>/decks/<id> (solo: IndexedDB solo/…),
+// in the lobby's autosaves, Rewind and table exports. Its cards are n0…n199, one per copy, in the order of the design.
+const DECK_SIZES = {
+  poker: { name: 'Poker (63 × 88 mm)', ratio: 1.4, cs: 2.5 }, tarot: { name: 'Tarot (70 × 121 mm)', ratio: 1.728, cs: 2.75 },
+  mini: { name: 'Mini (44 × 63 mm)', ratio: 1.432, cs: 1.75 }, square: { name: 'Square', ratio: 1, cs: 2.5 },
+};
+const DECK_PATS = { dots: 'Dots', lines: 'Lines', grid: 'Grid', none: 'Plain' };
+const DECK_ICONS = ['star-swirl', 'sparkles', 'crown', 'fleur-de-lys', 'dragon-spiral', 'moon', 'sun', 'skull-crossed-bones', 'card-ace-spades', 'coins', 'gem-pendant', 'crossed-swords', 'magic-swirl', 'oak-leaf', 'ankh', 'flame', 'open-treasure-chest', 'spider-web', 'eye-target', 'holy-symbol'];
+const DECK_MAX = 200, DECK_PACK = 700000, DECK_TEXT = 300000, DECK_ON_TABLE = 12, DECK_PAPER = '#fbfaf6';
+const dkHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const dkPicId = x => typeof x === 'string' && /^i\w{1,16}$/.test(x) ? x : '';
+const dkUrlOk = u => typeof u === 'string' && u.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
+const dkEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// AA contrast (WCAG 2): the accent carries text on the paper-white card
+const dkLum = hex => { const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+const dkContrast = (a, b) => { const x = dkLum(a), y = dkLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const dkToHex = (r, g, b) => '#' + [r, g, b].map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+function dkDarken(hex, bg = DECK_PAPER, goal = 4.5) {
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  for (let k = 0; k < 60 && dkContrast(dkToHex(r, g, b), bg) < goal; k++) { r *= 0.93; g *= 0.93; b *= 0.93; }
+  return dkToHex(r, g, b);
+}
+const dkInk = bg => (dkContrast('#ffffff', bg) >= dkContrast('#1d1f24', bg) ? '#ffffff' : '#1d1f24');
+function dkPicHash(u) { let h = 0x811c9dc5; for (let i = 0; i < u.length; i++) { h ^= u.charCodeAt(i); h = Math.imul(h, 16777619); } return 'i' + (h >>> 0).toString(36) + u.length.toString(36); }
+const dkNewId = () => 'x' + (newId() + Math.random().toString(36).slice(2)).replace(/\W/g, '').slice(-12);
+
+function cleanDesign(o) {
+  if (!o || typeof o !== 'object') return null;
+  const s = (x, n) => clampStr(typeof x === 'string' ? x : '', n), b = o.back && typeof o.back === 'object' ? o.back : {};
+  const cards = []; let total = 0;
+  for (const c of Array.isArray(o.cards) ? o.cards : []) {
+    if (!c || typeof c !== 'object') continue;
+    const n = Math.max(1, Math.min(DECK_MAX, Math.floor(+c.n) || 1)); if (total + n > DECK_MAX) break; total += n;
+    cards.push({ t: s(c.t, 40), x: String(typeof c.x === 'string' ? c.x : '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').slice(0, 400), v: s(c.v, 4), s: s(c.s, 20), n, p: dkPicId(c.p), b: dkPicId(c.b) });
+  }
+  return {
+    v: 1, name: s(o.name, 40).trim() || 'My deck', desc: s(o.desc, 300), size: DECK_SIZES[o.size] ? o.size : 'poker',
+    accent: dkHex(o.accent) ? o.accent.toLowerCase() : '#1f4e8c',
+    back: { col: dkHex(b.col) ? b.col.toLowerCase() : '#1f4e8c', pat: DECK_PATS[b.pat] ? b.pat : 'dots', ic: DECK_ICONS.includes(b.ic) ? b.ic : 'star-swirl', pic: dkPicId(b.pic) },
+    cards, pk: (Array.isArray(o.pk) ? o.pk : []).filter(n => Number.isInteger(n) && n >= 0 && n < 64).slice(0, 64),
+    rev: Math.max(0, Math.floor(+o.rev) || 0), ts: +o.ts || 0,
+  };
+}
+const dkCount = d => d.cards.reduce((a, c) => a + c.n, 0);
+// the pictures a design uses
+function dkNeed(d, pics) {
+  const need = new Map(), add = k => { if (k && pics.has(k)) need.set(k, pics.get(k)); };
+  add(d.back.pic); for (const c of d.list || d.cards) { add(c.p); add(c.b); }
+  return need;
+}
+// a design ready for play: the engine asks it for its cards, ratio and size
+function deckForPlay(id, d, pics) {
+  const phys = []; d.cards.forEach((c, i) => { for (let k = 0; k < c.n; k++) phys.push(i); });
+  const ids = phys.map((_, i) => 'n' + i), sz = DECK_SIZES[d.size];
+  return { ...d, id, list: d.cards, short: d.name, pics, phys, set: new Set(ids), cards: () => ids.slice(), ratio: sz.ratio, cs: sz.cs, drev: d.rev, rev: `${d.rev}.${pics.size}` };
+}
+const deckCard = (dz, c) => (dz && typeof c === 'string' && /^n\d{1,3}$/.test(c) ? dz.list[dz.phys[+c.slice(1)]] || null : null);
+function deckCardName(dz, c) { const e = deckCard(dz, c); return e ? (e.t || [e.v, e.s].filter(Boolean).join(' ') || 'a card') : 'a card'; }
+
+/* --- drawing a designed card (SVG, like the built-in decks) --- */
+// short markdown: **bold**, *italic* or _italic_, "- " bullets, blank lines; wrapped by an estimate of the letter widths
+function dkWrap(src, chars, maxLines) {
+  const out = [];
+  for (let line of String(src || '').split('\n')) {
+    const bullet = /^\s*[-*•]\s+/.test(line); if (bullet) line = line.replace(/^\s*[-*•]\s+/, '');
+    let b = false, i = false; const words = [];
+    for (const part of line.split(/(\*\*|\*|_)/)) {
+      if (part === '**') { b = !b; continue; } if (part === '*' || part === '_') { i = !i; continue; }
+      part.split(/(\s+)/).forEach(w => { if (w && !/^\s+$/.test(w)) words.push({ t: w, b, i }); else if (w && words.length) words[words.length - 1].sp = true; });
+    }
+    if (!words.length) { if (out.length) out.push({ w: [], gap: true }); continue; }
+    let cur = { w: [], bullet }, len = bullet ? 2 : 0;
+    for (const w of words) {
+      const l = w.t.length * (w.b ? 1.1 : 1);
+      if (cur.w.length && len + l + 1 > chars) { out.push(cur); cur = { w: [], ind: bullet }; len = bullet ? 2 : 0; }
+      if (l > chars) w.t = w.t.slice(0, Math.max(1, chars - 1)) + '…';
+      cur.w.push(w); len += l + 1;
+    }
+    out.push(cur);
+  }
+  while (out.length && out[out.length - 1].gap) out.pop();
+  if (out.length > maxLines) { out.length = maxLines; const last = out[maxLines - 1]; if (last.w.length) last.w[last.w.length - 1] = { ...last.w[last.w.length - 1], t: last.w[last.w.length - 1].t + '…' }; }
+  return out;
+}
+function dkTextSvg(src, x, y, w, h, col) {
+  if (!src || !src.trim()) return '';
+  for (const fs of [15, 13.5, 12, 11]) {
+    const lh = fs * 1.25, chars = Math.floor(w / (fs * 0.5)), max = Math.max(1, Math.floor(h / lh)), lines = dkWrap(src, chars, 99);
+    if (lines.length <= max || fs === 11) {
+      const ls = lines.length > max ? dkWrap(src, chars, max) : lines;
+      return `<text font-family="Georgia,'Times New Roman',serif" font-size="${fs}" fill="${col}">` + ls.map((l, k) => {
+        const ty = (y + fs + k * lh).toFixed(1);
+        if (l.gap) return '';
+        const lead = l.bullet ? `<tspan x="${x}" y="${ty}">•</tspan><tspan x="${x + fs * 0.9}">` : `<tspan x="${l.ind ? x + fs * 0.9 : x}" y="${ty}">`;
+        return lead + l.w.map(wd => `<tspan${wd.b ? ' font-weight="700"' : ''}${wd.i ? ' font-style="italic"' : ''}>${dkEsc(wd.t)}${wd.sp ? ' ' : ''}</tspan>`).join('') + '</tspan>';
+      }).join('') + '</text>';
+    }
+  }
+  return '';
+}
+const dkH = d => Math.round(250 * DECK_SIZES[d.size].ratio);
+function dkFace(d, pics, e) {
+  const W = 250, H = dkH(d), a = d.accent, ink = dkInk(a);
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="2" y="2" width="246" height="${H - 4}" rx="16" fill="${DECK_PAPER}" stroke="#c9c4b8" stroke-width="3"/><rect x="11" y="11" width="228" height="${H - 22}" rx="10" fill="none" stroke="${a}" stroke-width="3"/>`;
+  if (!e) return head + `<text x="125" y="${H / 2 + 20}" font-size="60" text-anchor="middle" fill="${a}" ${CARD_FONT}>?</text></svg>`;
+  const t = e.t || '', v = e.v || '', fs = t.length > 22 ? 13 : t.length > 16 ? 15 : 17;
+  let s = head;
+  // the title band, the corner value at its left
+  s += `<rect x="18" y="18" width="214" height="34" rx="6" fill="${a}"/>`;
+  if (v) s += `<text x="${v.length > 2 ? 44 : 38}" y="42" font-size="${v.length > 2 ? 17 : 22}" text-anchor="middle" fill="${ink}" ${CARD_FONT}>${dkEsc(v)}</text>`;
+  if (t) s += `<text x="${v ? 141 : 125}" y="41" font-size="${fs}" text-anchor="middle" fill="${ink}" ${CARD_FONT}>${dkEsc(t.length > 26 ? t.slice(0, 25) + '…' : t)}</text>`;
+  const top = 60, foot = H - 42, url = e.p && pics.get(e.p), text = (e.x || '').trim();
+  let ty = top;
+  if (e.p) {
+    const ph = text ? Math.round((foot - top) * (H > 380 ? 0.6 : 0.5)) : foot - top;
+    s += `<clipPath id="pc"><rect x="20" y="${top}" width="210" height="${ph}" rx="6"/></clipPath>`;
+    s += url ? `<image href="${url}" x="20" y="${top}" width="210" height="${ph}" preserveAspectRatio="xMidYMid slice" clip-path="url(#pc)"/>`
+      : `<rect x="20" y="${top}" width="210" height="${ph}" rx="6" fill="#ece8de"/>`;
+    ty = top + ph + 6;
+  }
+  if (text) s += dkTextSvg(text, 22, ty, 206, foot - ty, '#1d1f24');
+  else if (!e.p && v) s += `<text x="125" y="${(top + foot) / 2 + 30}" font-size="84" text-anchor="middle" fill="${a}" ${CARD_FONT}>${dkEsc(v)}</text>`;
+  // the foot: suit or category at the left, the value again at the right, upside down
+  if (e.s) s += `<text x="22" y="${H - 22}" font-size="14" fill="${a}" ${CARD_FONT}>${dkEsc(e.s)}</text>`;
+  if (v) s += `<text x="228" y="${H - 34}" font-size="18" text-anchor="middle" fill="${a}" transform="rotate(180 228 ${H - 40})" ${CARD_FONT}>${dkEsc(v)}</text>`;
+  return s + '</svg>';
+}
+const DK_SYM = new Map();
+function dkSym(ic) {
+  if (!DK_SYM.has(ic)) { const sy = document.getElementById('gi-' + ic); DK_SYM.set(ic, sy ? { vb: sy.getAttribute('viewBox') || '0 0 512 512', in: sy.innerHTML } : null); }
+  return DK_SYM.get(ic);
+}
+function dkBack(d, pics, own) {
+  const W = 250, H = dkH(d), b = d.back, col = b.col, ink = dkInk(col), pic = own || b.pic, url = pic && pics.get(pic);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect x="2" y="2" width="246" height="${H - 4}" rx="16" fill="${DECK_PAPER}" stroke="#c9c4b8" stroke-width="3"/>`;
+  s += `<clipPath id="bc"><rect x="14" y="14" width="222" height="${H - 28}" rx="10"/></clipPath><rect x="14" y="14" width="222" height="${H - 28}" rx="10" fill="${col}"/>`;
+  if (url) return s + `<image href="${url}" x="14" y="14" width="222" height="${H - 28}" preserveAspectRatio="xMidYMid slice" clip-path="url(#bc)"/></svg>`;
+  const pat = { dots: '<circle cx="10" cy="10" r="2.6"/>', lines: '<path d="M0 20L20 0" stroke-width="2.4"/>', grid: '<path d="M0 0H20V20" fill="none" stroke-width="1.8"/>' }[b.pat];
+  if (pat) s += `<defs><pattern id="bp" width="20" height="20" patternUnits="userSpaceOnUse"><g fill="${ink}" stroke="${ink}" opacity=".28">${pat}</g></pattern></defs><rect x="24" y="24" width="202" height="${H - 48}" rx="6" fill="url(#bp)"/>`;
+  s += `<rect x="24" y="24" width="202" height="${H - 48}" rx="6" fill="none" stroke="${ink}" stroke-opacity=".7" stroke-width="2.5"/>`;
+  const sy = dkSym(b.ic);
+  if (sy) s += `<circle cx="125" cy="${H / 2}" r="58" fill="${col}"/><circle cx="125" cy="${H / 2}" r="58" fill="none" stroke="${ink}" stroke-width="3"/><svg x="83" y="${H / 2 - 42}" width="84" height="84" viewBox="${sy.vb}" fill="${ink}" color="${ink}">${sy.in}</svg>`;
+  return s + '</svg>';
+}
+function deckFaceSvg(dz, c) { return dz ? dkFace(dz, dz.pics, deckCard(dz, c)) : dkFace(cleanDesign({}), new Map(), null); }
+function deckBackSvg(dz, c) { if (!dz) return dkBack(cleanDesign({ back: { col: '#5b5f6b', ic: 'card-ace-spades' } }), new Map()); const e = deckCard(dz, c); return dkBack(dz, dz.pics, e && e.b); }
+// the card's own back (or '' for the deck's): part of the picture cache key
+const deckBackKey = (d, c) => { const e = c && deckCard(TDECK.get(d), c); return e && e.b ? c : ''; };
+
+/* --- storage: the library and the table's copies --- */
+let dkIdbP = null;
+const dkIdb = () => dkIdbP || (dkIdbP = new Promise((res, rej) => { try { const r = indexedDB.open('critter-decks', 1); r.onupgradeneeded = () => r.result.createObjectStore('t'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }));
+const dkIdbDo = (mode, fn) => dkIdb().then(d => new Promise((res, rej) => { const t = d.transaction('t', mode), q = fn(t.objectStore('t')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+const dkIdbGet = k => dkIdbDo('readonly', s => s.get(k));
+const dkIdbPut = (k, v) => dkIdbDo('readwrite', s => (v == null ? s.delete(k) : s.put(v, k)));
+const dkIdbKeys = pre => dkIdbDo('readonly', s => s.getAllKeys(IDBKeyRange.bound(pre, pre + '￿')));
+const dkRemoteGet = p => db.doc(p).get().then(s => (s.exists ? s.data() : null));
+const dkRemotePut = (p, v) => (v == null ? db.doc(p).delete() : db.doc(p).set(v));
+// the GM's library: on Homebase when signed in to one, else this browser
+const dkLib = () => (db && S.uid
+  ? { get: k => dkRemoteGet(`data/users/${S.uid}/decks/${k}`), put: (k, v) => dkRemotePut(`data/users/${S.uid}/decks/${k}`, v), getIndex: () => dkRemoteGet(`data/users/${S.uid}/decklib`), putIndex: v => dkRemotePut(`data/users/${S.uid}/decklib`, v) }
+  : { get: k => dkIdbGet('lib/' + k), put: (k, v) => dkIdbPut('lib/' + k, v), getIndex: () => dkIdbGet('lib/#index'), putIndex: v => dkIdbPut('lib/#index', v) });
+// the table's frozen copies
+const dkTable = () => (shared()
+  ? { get: k => dkRemoteGet(`${lobbyPath()}/decks/${k}`), put: (k, v) => dkRemotePut(`${lobbyPath()}/decks/${k}`, v) }
+  : { get: k => dkIdbGet('solo/' + k), put: (k, v) => dkIdbPut('solo/' + k, v) });
+// pictures into packs: the packs it had keep what's still used, new pictures go where there's room
+function dkPack(need, old) {
+  const packs = new Map([...old].map(([n, p]) => [n, { pics: { ...p.pics } }])), dirty = new Set();
+  for (const [n, p] of packs) for (const k of Object.keys(p.pics)) if (!need.has(k)) { delete p.pics[k]; dirty.add(n); }
+  const have = new Set([...packs.values()].flatMap(p => Object.keys(p.pics))), size = new Map([...packs].map(([n, p]) => [n, Object.values(p.pics).reduce((a, u) => a + u.length, 0)]));
+  for (const [k, u] of need) {
+    if (have.has(k)) continue;
+    let n = [...packs.keys()].find(n => size.get(n) + u.length <= DECK_PACK);
+    if (n == null) { n = 0; while (packs.has(n)) n++; if (n >= 64) throw new Error('pictures'); packs.set(n, { pics: {} }); size.set(n, 0); }
+    packs.get(n).pics[k] = u; size.set(n, size.get(n) + u.length); have.add(k); dirty.add(n);
+  }
+  for (const [n, p] of packs) if (!Object.keys(p.pics).length) { packs.delete(n); dirty.add(n); }
+  return { packs, dirty };
+}
+async function dkLoad(st, id) {
+  const d = cleanDesign(await st.get(id)); if (!d) return null;
+  const packs = new Map(), pics = new Map();
+  await Promise.all(d.pk.map(n => st.get(`${id}-p${n}`).then(p => { if (p && p.pics && typeof p.pics === 'object') { packs.set(n, { pics: {} }); for (const [k, u] of Object.entries(p.pics)) if (dkPicId(k) && dkUrlOk(u)) { packs.get(n).pics[k] = u; pics.set(k, u); } } })));
+  return { d, packs, pics };
+}
+// writes the packs that changed, then the design. One pack per message: the client batches writes of the same moment
+// into one message, and a hub takes messages of at most 2 MB. Removed packs go after the design that no longer lists them.
+async function dkStore(st, id, d, pics, oldPacks) {
+  const { packs, dirty } = dkPack(dkNeed(d, pics), oldPacks);
+  const doc = { ...d, pk: [...packs.keys()].sort((a, b) => a - b) };
+  if (JSON.stringify(doc).length > DECK_TEXT) throw new Error('text');
+  for (const n of dirty) if (packs.has(n)) await st.put(`${id}-p${n}`, packs.get(n));
+  await st.put(id, doc);
+  await Promise.all([...dirty].filter(n => !packs.has(n)).map(n => st.put(`${id}-p${n}`, null)));
+  d.pk = doc.pk; return packs;
+}
+
+/* --- the table: its designs, live --- */
+let DKDOCS = new Map(), dkGen = 0;
+function dkRebuild() {
+  TDECK.clear();
+  for (const [id, raw] of DKDOCS) {
+    if (!CUSTOM_DESIGN.test(id)) continue; const d = cleanDesign(raw); if (!d) continue;
+    const pics = new Map();
+    for (const n of d.pk) { const p = DKDOCS.get(`${id}-p${n}`); if (p && p.pics && typeof p.pics === 'object') for (const [k, u] of Object.entries(p.pics)) if (dkPicId(k) && dkUrlOk(u)) pics.set(k, u); }
+    TDECK.set(id, deckForPlay(id, d, pics));
+  }
+  cardsChanged(); renderDecks();
+}
+function subscribeDecks() {
+  DKDOCS = new Map(); TDECK.clear(); const g = ++dkGen;
+  if (!shared()) { dkLoadSolo(g); return; }
+  lobbySubs.push(db.collection(`${lobbyPath()}/decks`).onSnapshot(s => { if (g !== dkGen) return; DKDOCS = new Map(s.docs.map(d => [d.id, d.data()])); dkRebuild(); }, () => {}));
+}
+async function dkLoadSolo(g = dkGen) {
+  try {
+    const keys = await dkIdbKeys('solo/'), docs = new Map();
+    await Promise.all(keys.map(k => dkIdbGet(k).then(v => docs.set(String(k).slice(5), v))));
+    if (g !== dkGen || shared()) return; DKDOCS = docs; dkRebuild();
+  } catch {}
+}
+async function deckWipeSolo() { try { for (const k of await dkIdbKeys('solo/')) await dkIdbPut(k, null); } catch {} DKDOCS = new Map(); TDECK.clear(); }
+const dkDecksOf = id => cardDecks().filter(k => k.design === id);
+// a design is in play while any of its cards is outside its deck pile (a hand, a discard, the board)
+const dkInPlay = id => dkDecksOf(id).some(k => [...CARDS].some(([pid, p]) => p.deck === k.deck && pid !== k.deck && p.order.length) || boardCardsOf(k.deck).length);
+// for exports: the table's designs with their pictures
+const deckExport = () => [...TDECK.values()].map(dz => ({ id: dz.id, design: { ...cleanDesign({ ...dz, cards: dz.list }), pk: undefined }, pics: Object.fromEntries(dkNeed(dz, dz.pics)) }));
+async function deckRestore(list) {
+  const st = dkTable(), keep = new Set();
+  for (const x of (Array.isArray(list) ? list : []).slice(0, DECK_ON_TABLE)) {
+    const d = x && CUSTOM_DESIGN.test(x.id) && cleanDesign(x.design); if (!d) continue; keep.add(x.id);
+    const pics = new Map(Object.entries(x.pics && typeof x.pics === 'object' ? x.pics : {}).filter(([k, u]) => dkPicId(k) && dkUrlOk(u)));
+    const old = TDECK.get(x.id), stale = new Map((old ? old.pk : []).map(n => [n, { pics: { gone: '' } }]));
+    d.rev = (old ? old.drev : d.rev) + 1;
+    try { await dkStore(st, x.id, d, pics, stale); } catch {}
+  }
+  // designs the backup didn't have go, unless a deck still uses them
+  for (const [id, dz] of [...TDECK]) if (!keep.has(id)) await dkRemoveFromTable(id, dz, true);
+  if (!shared()) await dkLoadSolo();
+}
+async function dkRemoveFromTable(id, dz, quiet) {
+  if (dkDecksOf(id).length) { if (!quiet) toast('A deck on the table uses this design: remove that deck first.'); return false; }
+  const st = dkTable(); await Promise.all([...(dz ? dz.pk : []).map(n => st.put(`${id}-p${n}`, null)), st.put(id, null)]);
+  if (!shared()) await dkLoadSolo(); return true;
+}
+// wait until the table's copy shows a given revision (our own write coming back)
+async function dkSeen(id, rev) { for (let i = 0; i < 50; i++) { const dz = TDECK.get(id); if (dz && dz.drev >= rev) return true; await new Promise(r => setTimeout(r, 100)); } return false; }
+async function deckToTable(id) {
+  if (!amGM()) return;
+  const got = await dkLoad(dkLib(), id); if (!got) { toast('That design couldn\'t be read.'); return; }
+  const old = TDECK.get(id);
+  if (!old && TDECK.size >= DECK_ON_TABLE) { toast(`The table holds ${DECK_ON_TABLE} designs: take one off first.`); return; }
+  if (old && dkInPlay(id)) { toast('Cards of this design are out (in hands, discards or on the board). Gather them first: Reset in the deck\'s menu.'); return; }
+  const d = got.d; d.rev = (old ? old.drev : 0) + 1;
+  try { await dkStore(dkTable(), id, d, got.pics, new Map((old ? old.pk : []).map(n => [n, { pics: { gone: '' } }]))); }
+  catch (e) { toast(e && e.message === 'text' ? 'This design is too big to put on the table.' : 'The design couldn\'t be put on the table.'); return; }
+  if (!shared()) await dkLoadSolo();
+  if (!old) { toast(`${d.name} is on the table. New deck… in the cards menu deals it out.`); renderDecks(); return; }
+  await dkSeen(id, d.rev);
+  for (const k of dkDecksOf(id)) await cardsAsk({ op: 'reset', deck: k.deck });
+  toast(`${d.name} on the table is up to date${dkDecksOf(id).length ? ', its decks shuffled' : ''}.`); renderDecks();
+}
+
+/* --- .critterdeck files --- */
+async function dkExportObj(id) {
+  const got = await dkLoad(dkLib(), id); if (!got) return null;
+  return { critter: 'deck', v: 1, design: { ...got.d, pk: undefined }, pics: Object.fromEntries(dkNeed(got.d, got.pics)) };
+}
+async function deckExportFile(id) {
+  const o = await dkExportObj(id); if (!o) return; const got = { d: o.design };
+  await saveBlob(new Blob([JSON.stringify(o)], { type: 'application/json' }), (got.d.name.replace(/[^\w\- ]+/g, '').trim() || 'deck') + '.critterdeck');
+}
+async function deckImportFile(file) {
+  let o = null; try { o = JSON.parse(await file.text()); } catch {}
+  const d = o && o.critter === 'deck' && cleanDesign(o.design);
+  if (!d) { toast('That isn\'t a Critter deck file.'); return null; }
+  const pics = new Map();
+  for (const [k, u] of Object.entries(o.pics && typeof o.pics === 'object' ? o.pics : {}).slice(0, 2 * DECK_MAX + 1)) {
+    if (!dkPicId(k) || typeof u !== 'string' || !/^data:image\//.test(u)) continue;
+    if (dkUrlOk(u) && u.length < 120000) { pics.set(k, u); continue; }
+    try { pics.set(k, await handoutImage(await (await fetch(u)).blob(), 400, 45000)); } catch {}
+  }
+  d.rev = 0; d.ts = Date.now(); d.pk = [];
+  return dkSaveNew(d, pics);
+}
+async function dkSaveNew(d, pics) {
+  const id = dkNewId();
+  try { await dkStore(dkLib(), id, d, pics, new Map()); } catch (e) { toast(e && e.message === 'text' ? 'This design is too big.' : 'The design couldn\'t be saved.'); return null; }
+  await dkIndexSet(id, d); return id;
+}
+
+/* --- the library list --- */
+let DKLIB = null;
+async function dkIndex() { if (!DKLIB) { let x = null; try { x = await dkLib().getIndex(); } catch {} DKLIB = { items: x && x.items && typeof x.items === 'object' ? x.items : {} }; } return DKLIB; }
+async function dkIndexSet(id, d) {
+  const ix = await dkIndex(), it = d ? { name: d.name, n: dkCount(d), size: d.size, ts: d.ts || Date.now() } : null, was = ix.items[id];
+  if (it && was && was.name === it.name && was.n === it.n && was.size === it.size) return;
+  if (it) ix.items[id] = it; else delete ix.items[id];
+  try { await dkLib().putIndex({ items: ix.items }); } catch (e) { writeErr(e); }
+}
+
+/* --- the designer window --- */
+let ED = null, edT = 0;   // the open design: { id, d, pics, packs, sel, dirty }
+const openDecks = () => { if (!amGM()) { toast('Only the GM designs decks.'); return; } DKLIB = null; shopWinOpen('deckWin', 'Deck designer', 'pencil-ruler', 'shopwin deckwin', renderDecks); };
+function renderDecks() {
+  const w = $('#deckWin'); if (!w || w.hidden) return;
+  if (ED) return renderDeckEditor(w);
+  const body = w.querySelector('.fwbody'); body.textContent = ''; w.querySelector('h3').textContent = 'Deck designer';
+  body.append(el('p', 'hint', 'Your own decks: design them here, then put a copy on the table. The copy stays as it is until you update it.'));
+  const row = el('div', 'deckbar');
+  const imp = el('input'); imp.type = 'file'; imp.accept = '.critterdeck,application/json'; imp.hidden = true;
+  imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; const id = await deckImportFile(f); if (id) { toast('Deck imported.'); renderDecks(); } };
+  row.append(sbtn('New design', 'pencil-ruler', () => dkOpen(null), 'primary'), sbtn('Import .critterdeck', 'open-folder', () => imp.click()), imp);
+  body.append(row);
+  const list = el('div', 'decklist'); body.append(el('h4', 'decksec', 'Your library'), list);
+  dkIndex().then(ix => {
+    if (!$('#deckWin') || ED) return;
+    const items = Object.entries(ix.items).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+    if (!items.length) list.append(el('p', 'hint', 'No designs yet.'));
+    for (const [id, it] of items) {
+      const on = TDECK.get(id), r = el('div', 'deckrow');
+      const info = el('div', 'deckinfo'); info.append(el('b', '', it.name || 'Deck'), el('small', '', `${plural(it.n || 0, 'card', 'cards')} · ${(DECK_SIZES[it.size] || DECK_SIZES.poker).name.split(' (')[0]}${on ? ' · on the table' : ''}`));
+      const acts = el('div', 'deckacts');
+      acts.append(sbtn('Edit', 'pencil', () => dkOpen(id)), sbtn(on ? 'Update on table' : 'Add to table', on ? 'anticlockwise-rotation' : 'card-ace-spades', () => deckToTable(id), '', on ? 'Replace the table\'s copy with this design (its decks are gathered and shuffled)' : 'Put a frozen copy of this design on the table'),
+        sbtn('Export', 'scroll-unfurled', () => deckExportFile(id), 'ghost', 'Save as a .critterdeck file'));
+      const del = sbtn('Delete', 'trash-can', null, 'ghost danger');
+      del.onclick = () => twoStep(del, async () => {
+        if (dkDecksOf(id).length) { toast('A deck on the table uses this design: remove that deck first.'); return; }
+        const got = await dkLoad(dkLib(), id); const st = dkLib();
+        await Promise.all([...(got ? got.d.pk : []).map(n => st.put(`${id}-p${n}`, null)), st.put(id, null)]).catch(writeErr);
+        await dkIndexSet(id, null); renderDecks();
+      }, 'Delete for good?');
+      acts.append(del); r.append(info, acts); list.append(r);
+    }
+  });
+  const tl = el('div', 'decklist'); body.append(el('h4', 'decksec', 'On this table'), tl);
+  if (!TDECK.size) tl.append(el('p', 'hint', 'No designs on the table yet.'));
+  for (const [id, dz] of TDECK) {
+    const r = el('div', 'deckrow'), info = el('div', 'deckinfo'), n = dkDecksOf(id).length;
+    info.append(el('b', '', dz.name), el('small', '', `${plural(dz.set.size, 'card', 'cards')}${n ? ` · ${plural(n, 'deck', 'decks')} out` : ''}`));
+    const acts = el('div', 'deckacts');
+    acts.append(sbtn('New deck', 'card-ace-spades', () => cardNewDlg(id), '', 'Deal out a deck of this design'));
+    const rm = sbtn('Take off', 'trash-can', null, 'ghost'); rm.disabled = !!n; if (n) rm.title = 'A deck uses this design: remove the deck first';
+    rm.onclick = () => twoStep(rm, () => dkRemoveFromTable(id, dz), 'Take it off?');
+    acts.append(rm); r.append(info, acts); tl.append(r);
+  }
+}
+async function dkOpen(id) {
+  if (id) { const got = await dkLoad(dkLib(), id); if (!got) { toast('That design couldn\'t be read.'); return; } ED = { id, ...got, sel: 0, dirty: false }; }
+  else ED = { id: null, d: cleanDesign({ name: 'My deck', cards: [{ t: 'First card', x: 'Some **bold** words and a list:\n- one\n- two', v: '1', s: '' }] }), pics: new Map(), packs: new Map(), sel: 0, dirty: true };
+  renderDecks(); if (!id) dkTouch();
+}
+// changes save themselves a moment after the last one (one design row, plus a pack when a picture changed)
+function dkTouch(redraw) { if (!ED) return; ED.dirty = true; clearTimeout(edT); edT = setTimeout(dkFlush, 1500); if (redraw) renderDecks(); else dkPreview(); dkStatus(); }
+async function dkFlush() {
+  clearTimeout(edT); const e = ED; if (!e || !e.dirty || e.saving) return; e.saving = true; e.dirty = false; dkStatus();
+  try {
+    const d = e.d; d.ts = Date.now(); d.rev = (d.rev || 0) + 1;
+    if (!e.id) { e.id = dkNewId(); }
+    e.packs = await dkStore(dkLib(), e.id, d, e.pics, e.packs); await dkIndexSet(e.id, d);
+  } catch (x) { e.dirty = true; toast(x && x.message === 'text' ? 'The design\'s text is too long to save.' : x && x.message === 'pictures' ? 'Too many pictures to save.' : 'The design couldn\'t be saved.'); }
+  e.saving = false; dkStatus(); if (e.dirty && ED === e) { clearTimeout(edT); edT = setTimeout(dkFlush, 3000); }
+}
+function dkStatus() { const s = $('#deckWin .dkstat'); if (s && ED) s.textContent = ED.saving ? 'Saving…' : ED.dirty ? 'Not saved yet' : 'Saved'; }
+async function dkClose() { await dkFlush(); ED = null; DKLIB = null; renderDecks(); }
+async function dkPics(files, fn) {
+  const out = [];
+  for (const f of files) { if (!/^image\//.test(f.type)) continue; try { out.push([f, await handoutImage(f, 400, 45000)]); } catch {} }
+  for (const [f, u] of out) { const k = dkPicHash(u); ED.pics.set(k, u); fn(k, f); }
+  return out.length;
+}
+const dkPick = (multi, dir) => new Promise(res => { const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; if (dir) i.webkitdirectory = true; i.onchange = () => res([...i.files]); i.click(); });
+async function dkFilesFromDrop(dt) {
+  const files = [], walk = async en => {
+    if (!en) return; if (en.isFile) { await new Promise(r => en.file(f => { files.push(f); r(); }, r)); return; }
+    if (en.isDirectory) { const rd = en.createReader(); for (;;) { const b = await new Promise(r => rd.readEntries(r, () => r([]))); if (!b.length) break; for (const x of b) await walk(x); } }
+  };
+  const ens = [...(dt.items || [])].map(it => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if (ens.length) for (const en of ens) await walk(en); else files.push(...dt.files);
+  return files.filter(f => /^image\//.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+// fast entry: one card per picture, named after its file
+async function dkCardsFromPictures(files) {
+  const room = DECK_MAX - dkCount(ED.d); if (room <= 0) { toast(`A design holds ${DECK_MAX} cards.`); return; }
+  const take = files.slice(0, room); toast(`Reading ${plural(take.length, 'picture', 'pictures')}…`);
+  const n = await dkPics(take, (k, f) => ED.d.cards.push({ t: clampStr(f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(), 40), x: '', v: '', s: '', n: 1, p: k, b: '' }));
+  if (files.length > room) toast(`${plural(n, 'card', 'cards')} added; the rest didn't fit (${DECK_MAX} at most).`); else toast(`${plural(n, 'card', 'cards')} added.`);
+  ED.sel = ED.d.cards.length - 1; dkTouch(true);
+}
+// fast entry: CSV lines title,text,value,suit,copies
+function dkCsv(src) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (q) { if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+    if (ch === '"') q = true; else if (ch === ',' || ch === '\t' || ch === ';') { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && src[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const out = rows.filter(r => r.some(c => c.trim()));
+  if (out.length && /^\s*title\s*$/i.test(out[0][0] || '')) out.shift();
+  return out.map(r => ({ t: (r[0] || '').trim(), x: (r[1] || '').replace(/\\n/g, '\n').trim(), v: (r[2] || '').trim(), s: (r[3] || '').trim(), n: Math.max(1, Math.min(20, Math.floor(+r[4]) || 1)), p: '', b: '' }));
+}
+function dkCsvDlg() {
+  const ta = el('textarea', 'dkcsv'); ta.rows = 8; ta.setAttribute('aria-label', 'Cards as CSV'); ta.placeholder = 'title,text,value,suit,copies\nFireball,"Deal **3d6** fire damage",3,Spell,2';
+  cardDlg('Paste cards', 'scroll-quill', [el('p', 'hint', 'One card per line: title, text, value, suit, copies. Commas, tabs or semicolons; text with commas goes in "quotes". From a spreadsheet: copy the columns and paste.'), ta], 'Add cards', () => {
+    const cs = dkCsv(ta.value); let room = DECK_MAX - dkCount(ED.d), n = 0;
+    for (const c of cs) { if (c.n > room) break; ED.d.cards.push(cleanDesign({ cards: [c] }).cards[0]); room -= c.n; n++; }
+    toast(n < cs.length ? `${plural(n, 'card', 'cards')} added; the rest didn't fit (${DECK_MAX} at most).` : `${plural(n, 'card', 'cards')} added.`);
+    if (n) { ED.sel = ED.d.cards.length - n; dkTouch(true); }
+  });
+}
+function dkPreview() {
+  const w = $('#deckWin'); if (!w || !ED) return;
+  const f = w.querySelector('.dkface'), b = w.querySelector('.dkback'), d = ED.d, c = d.cards[ED.sel];
+  if (f) f.src = svgUrl(dkFace(d, ED.pics, c || null));
+  if (b) b.src = svgUrl(dkBack(d, ED.pics, c && c.b));
+  const ac = w.querySelector('.dkaa'); if (ac) { const r = dkContrast(d.accent, DECK_PAPER); ac.classList.toggle('bad', r < 4.5); ac.firstChild.textContent = r < 4.5 ? `Contrast ${r.toFixed(1)}:1 on the card: too light for its text. ` : `Contrast ${r.toFixed(1)}:1: easy to read. `; ac.querySelector('button').hidden = r >= 4.5; }
+  const cnt = w.querySelector('.dkcount'); if (cnt) cnt.textContent = `${plural(dkCount(d), 'card', 'cards')} of ${DECK_MAX}`;
+  const li = w.querySelector(`.dkcards [data-i="${ED.sel}"]`); if (li && c) { li.querySelector('.t').textContent = c.t || c.v || '(no title)'; li.querySelector('.n').textContent = c.n > 1 ? '×' + c.n : ''; }
+}
+function renderDeckEditor(w) {
+  const body = w.querySelector('.fwbody'), d = ED.d; body.textContent = ''; w.querySelector('h3').textContent = d.name || 'Deck designer';
+  const top = el('div', 'deckbar');
+  const st = el('span', 'dkstat hint'); st.setAttribute('role', 'status');
+  top.append(sbtn('Library', 'open-book', dkClose, 'ghost', 'Back to your designs (saves first)'), st);
+  body.append(top);
+  const f = (label, input) => sfield(label, input);
+  // the deck
+  const nm = sinput('text', d.name, i => { d.name = clampStr(i.value, 40).trim() || 'My deck'; w.querySelector('h3').textContent = d.name; dkTouch(); }, 'Deck name'); nm.maxLength = 40;
+  const sz = el('select'); sz.setAttribute('aria-label', 'Card size'); for (const [k, v] of Object.entries(DECK_SIZES)) { const o = el('option', '', v.name); o.value = k; sz.append(o); } sz.value = d.size; sz.onchange = () => { d.size = sz.value; dkTouch(); };
+  const ac = sinput('color', d.accent, i => { d.accent = i.value.toLowerCase(); dkTouch(); }, 'Frame colour'); ac.oninput = ac.onchange;
+  const aa = el('p', 'dkaa hint', ' '); const fix = sbtn('Darken it', 'palette', () => { d.accent = dkDarken(d.accent); ac.value = d.accent; dkTouch(); }, 'ghost'); aa.append(fix);
+  const ds = el('textarea'); ds.rows = 2; ds.maxLength = 300; ds.value = d.desc; ds.setAttribute('aria-label', 'Description'); ds.placeholder = 'What this deck is for (optional)'; ds.onchange = () => { d.desc = clampStr(ds.value, 300); dkTouch(); };
+  const g1 = el('div', 'dkgrid'); g1.append(f('Name', nm), f('Size', sz), f('Frame colour', ac));
+  body.append(g1, aa, f('Description', ds));
+  // the back
+  const bc = sinput('color', d.back.col, i => { d.back.col = i.value.toLowerCase(); dkTouch(); }, 'Back colour'); bc.oninput = bc.onchange;
+  const bp = el('select'); bp.setAttribute('aria-label', 'Back pattern'); for (const [k, v] of Object.entries(DECK_PATS)) { const o = el('option', '', v); o.value = k; bp.append(o); } bp.value = d.back.pat; bp.onchange = () => { d.back.pat = bp.value; dkTouch(); };
+  const bi = el('select'); bi.setAttribute('aria-label', 'Back emblem'); for (const k of DECK_ICONS) { const o = el('option', '', k.replace(/-/g, ' ')); o.value = k; bi.append(o); } bi.value = d.back.ic; bi.onchange = () => { d.back.ic = bi.value; dkTouch(); };
+  const bpic = el('div', 'deckbar');
+  bpic.append(sbtn(d.back.pic ? 'Change back picture' : 'Back picture…', 'photo-camera', async () => { const fs = await dkPick(false); if (await dkPics(fs.slice(0, 1), k => { d.back.pic = k; })) dkTouch(true); }, 'ghost'));
+  if (d.back.pic) bpic.append(sbtn('No back picture', 'trash-can', () => { d.back.pic = ''; dkTouch(true); }, 'ghost'));
+  const g2 = el('div', 'dkgrid'); g2.append(f('Back colour', bc), f('Pattern', bp), f('Emblem', bi));
+  body.append(el('h4', 'decksec', 'Back'), g2, bpic);
+  // preview
+  const pv = el('div', 'dkprev'); const fi = el('img', 'dkface'), bk = el('img', 'dkback'); fi.alt = 'The selected card'; bk.alt = 'The back'; pv.append(fi, bk);
+  body.append(pv);
+  // the cards
+  const cnt = el('span', 'dkcount hint');
+  const fast = el('div', 'deckbar');
+  fast.append(sbtn('Add card', 'card-ace-spades', () => { if (dkCount(d) >= DECK_MAX) { toast(`A design holds ${DECK_MAX} cards.`); return; } d.cards.push({ t: 'New card', x: '', v: '', s: '', n: 1, p: '', b: '' }); ED.sel = d.cards.length - 1; dkTouch(true); }),
+    sbtn('Paste CSV', 'scroll-quill', dkCsvDlg, 'ghost', 'Many cards at once from a spreadsheet'),
+    sbtn('Pictures → cards', 'photo-camera', async () => dkCardsFromPictures(await dkPick(true)), 'ghost', 'One card per picture, named after the file. You can also drop pictures or a folder here.'),
+    sbtn('Folder → cards', 'open-folder', async () => dkCardsFromPictures((await dkPick(true, true)).filter(x => /^image\//.test(x.type))), 'ghost', 'Every picture in a folder becomes a card'));
+  body.append(el('h4', 'decksec', 'Cards'), fast, cnt);
+  const list = el('div', 'dkcards'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Cards');
+  d.cards.forEach((c, i) => {
+    const b = el('button', 'dkcard' + (i === ED.sel ? ' on' : '')); b.type = 'button'; b.dataset.i = i; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', i === ED.sel ? 'true' : 'false');
+    const th = el('span', 'th'); if (c.p && ED.pics.get(c.p)) { const im = el('img'); im.src = ED.pics.get(c.p); im.alt = ''; th.append(im); } else th.textContent = c.v || '';
+    th.style.borderColor = d.accent;
+    b.append(th, el('span', 't', c.t || c.v || '(no title)'), el('span', 'n', c.n > 1 ? '×' + c.n : ''));
+    b.onclick = () => { ED.sel = i; renderDecks(); };
+    list.append(b);
+  });
+  body.append(list);
+  const c = d.cards[ED.sel];
+  if (c) {
+    const ce = el('div', 'dkedit');
+    const t = sinput('text', c.t, i => { c.t = clampStr(i.value, 40); dkTouch(); }, 'Card title'); t.maxLength = 40; t.oninput = t.onchange;
+    const v = sinput('text', c.v, i => { c.v = clampStr(i.value, 4); dkTouch(); }, 'Corner value'); v.maxLength = 4; v.oninput = v.onchange;
+    const s = sinput('text', c.s, i => { c.s = clampStr(i.value, 20); dkTouch(); }, 'Suit or category'); s.maxLength = 20; s.oninput = s.onchange;
+    const n = sinput('number', c.n, i => { const room = DECK_MAX - dkCount(d) + c.n; c.n = Math.max(1, Math.min(room, Math.floor(+i.value) || 1)); i.value = c.n; dkTouch(); }, 'Copies'); n.min = 1; n.max = 20;
+    const x = el('textarea'); x.rows = 4; x.maxLength = 400; x.value = c.x; x.setAttribute('aria-label', 'Card text'); x.placeholder = 'Short text: **bold**, *italic*, - lists'; x.oninput = () => { c.x = x.value.slice(0, 400); dkTouch(); };
+    const g = el('div', 'dkgrid'); g.append(f('Title', t), f('Value', v), f('Suit or category', s), f('Copies', n));
+    const pics = el('div', 'deckbar');
+    pics.append(sbtn(c.p ? 'Change picture' : 'Picture…', 'photo-camera', async () => { const fs = await dkPick(false); if (await dkPics(fs.slice(0, 1), k => { c.p = k; })) dkTouch(true); }, 'ghost'));
+    if (c.p) pics.append(sbtn('No picture', 'trash-can', () => { c.p = ''; dkTouch(true); }, 'ghost'));
+    pics.append(sbtn(c.b ? 'Change own back' : 'Own back…', 'card-random', async () => { const fs = await dkPick(false); if (await dkPics(fs.slice(0, 1), k => { c.b = k; })) dkTouch(true); }, 'ghost', 'A back picture for this card only'));
+    if (c.b) pics.append(sbtn('Deck\'s back', 'trash-can', () => { c.b = ''; dkTouch(true); }, 'ghost'));
+    const ops = el('div', 'deckbar');
+    ops.append(sbtn('Duplicate', 'cycle', () => { if (dkCount(d) + c.n > DECK_MAX) { toast(`A design holds ${DECK_MAX} cards.`); return; } d.cards.splice(ED.sel + 1, 0, { ...c }); ED.sel++; dkTouch(true); }, 'ghost'),
+      sbtn('Remove card', 'trash-can', () => { d.cards.splice(ED.sel, 1); ED.sel = Math.max(0, Math.min(ED.sel, d.cards.length - 1)); dkTouch(true); }, 'ghost danger'));
+    ce.append(el('h4', 'decksec', 'This card'), g, f('Text', x), pics, ops);
+    body.append(ce);
+  }
+  // drop pictures or a folder anywhere on the window
+  body.ondragover = e => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); body.classList.add('drop'); } };
+  body.ondragleave = () => body.classList.remove('drop');
+  body.ondrop = async e => { e.preventDefault(); body.classList.remove('drop'); const fs = await dkFilesFromDrop(e.dataTransfer); if (fs.length) dkCardsFromPictures(fs); };
+  dkPreview(); dkStatus();
+}
+if (CARDS_DEV) window.__decks = { table: () => TDECK, open: () => openDecks(), saveNew: (d, pics) => dkSaveNew(cleanDesign(d), new Map(Object.entries(pics || {}))), load: id => dkLoad(dkLib(), id), toTable: id => deckToTable(id), inPlay: id => dkInPlay(id), importFile: f => deckImportFile(f), edit: id => dkOpen(id), ed: () => ED, flush: () => dkFlush(), csv: s => dkCsv(s), index: () => dkIndex(), remove: id => dkRemoveFromTable(id, TDECK.get(id)), face: (d, c) => cardFaceSvg(d, c), exportObj: id => dkExportObj(id), restoreDecks: l => deckRestore(l), back: (d, c) => cardUrl(d, null, c) };
 
 /* ---------------- Word documents in and out of the notes ---------------- */
 const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
