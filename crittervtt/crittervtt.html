@@ -15172,7 +15172,8 @@ const shapeLetGo = (sid, job) => { if (shapeHold.get(sid) === job) { shapeHold.d
 // (refused, lost with the connection, or unanswered after 15 s); it resolves once every sent row has its answer.
 async function writePaced(ops, job = {}) {
   job.done = 0; job.errs = 0;
-  const waits = [], within = pr => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+  // 30 s: a slow but open socket usually answers by then, so the hold isn't let go while the row is still on its way
+  const waits = [], within = pr => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 30000))]);
   if (!shared()) { job.done = ops.length; return job; }
   const path = lobbyPath(), t0 = lobbyToken, sidOf = rel => rel.startsWith('shapes/') ? rel.slice(7) : '';
   // shapes changed here keep that change on the board until their row is written
