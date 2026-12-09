@@ -7465,12 +7465,10 @@ async function restoreTable() {
     if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); cardsBack = !!(r && r.ok); if (r && !r.ok) toast(r.msg || 'The GM did not confirm the cards: each card stays where its deck says.'); }
     else { cardsRestorePiles(o.cards); cardsBack = true; }
   }
-  // no clear yes (no GM, a give-up, a cancel): the piles may or may not be the backup's now, so each card goes by
-  // where the piles say it is: a card in a pile stays off the board, any other card keeps or gets its board place
-  const inPile = new Set(); if (!cardsBack) for (const p of CARDS.values()) if (p.order) for (const c of p.order) inPile.add(p.deck + '|' + c);
-  const keepCard = s => s && s.t === 'card' && !cardsBack && !inPile.has(s.deck + '|' + s.card);
-  const skipCard = s => s && s.t === 'card' && !cardsBack && inPile.has(s.deck + '|' + s.card);
-  const shapes = (Array.isArray(o.board) ? o.board : []).filter(validShape).filter(s => !skipCard(s)).slice(0, 1000);
+  // no clear yes (no GM, a give-up, a cancel): the piles may still change to the backup's, so every card keeps or gets
+  // its board place (one id per card, no doubles) and the writer's heal takes off each one its pile holds once they settle
+  const keepCard = s => s && s.t === 'card' && !cardsBack;
+  const shapes = (Array.isArray(o.board) ? o.board : []).filter(validShape).slice(0, 1000);
   for (const [id, s] of [...S.shapes]) if (!keepCard(s)) removeShape(id);
   S.scene = 'main';   // shapes keep the scenes they were saved with
   for (const s of shapes) { const { id, ...rest } = s; putShape(/^[A-Za-z0-9_-]{1,40}$/.test(String(id)) ? String(id) : newId(), { ...rest, ts: Number(rest.ts) || Date.now() }); }
