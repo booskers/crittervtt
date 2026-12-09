@@ -29,12 +29,13 @@ const audioFile = p => join(AUDIO, p.slice(6) + '.json');
 const scopeOf = path => { const s = path.split('/'); return s[0] === 'players' ? 'g' : s[0] === 'lobbies' && s[1] ? 'L' + s[1] : s[0] === 'data' && s[1] === 'users' && s[2] ? 'u' + s[2] : null; };
 const validPath = p => typeof p === 'string' && p.length < 400 && /^[\w-]+(\/[\w-]+)*$/.test(p);
 const validId = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
-const scopes = new Map(), saveT = new Map();
+const scopes = new Map(), saveT = new Map(), saving = new Map(); // saving: scope -> the write on its way to disk
 const fileOf = scope => join(DATA, encodeURIComponent(scope) + '.json');
 async function scopeData(scope) {
   let m = scopes.get(scope);
   if (!m) {
     m = new Map();
+    await saving.get(scope); // the file isn't read until a save under way has landed
     try { for (const [p, d] of Object.entries(JSON.parse(await readFile(fileOf(scope), 'utf8')))) m.set(p, d); } catch {}
     if (!scopes.has(scope)) scopes.set(scope, m); else m = scopes.get(scope);
   }
@@ -42,11 +43,13 @@ async function scopeData(scope) {
 }
 function saveSoon(scope) {
   clearTimeout(saveT.get(scope));
-  saveT.set(scope, setTimeout(async () => {
+  saveT.set(scope, setTimeout(() => {
     saveT.delete(scope);
-    const tmp = fileOf(scope) + '.tmp';
-    await writeFile(tmp, JSON.stringify(Object.fromEntries(scopes.get(scope) || [])));
-    await rename(tmp, fileOf(scope));
+    const data = JSON.stringify(Object.fromEntries(scopes.get(scope) || [])), tmp = fileOf(scope) + '.tmp';
+    // one write per scope at a time, in order; the scope stays cached until the last one has landed
+    const p = (saving.get(scope) || Promise.resolve()).then(async () => { await writeFile(tmp, data); await rename(tmp, fileOf(scope)); })
+      .catch(e => console.error('save', scope, e.message)).finally(() => { if (saving.get(scope) === p) saving.delete(scope); });
+    saving.set(scope, p);
   }, 800));
 }
 
@@ -253,7 +256,7 @@ async function handle(ws, m) {
       if (!root || root.owner !== ws.uid) return ack({ error: 'not allowed' });
       for (const s of subs.get(m.scope) || []) send(s, { t: 'chg', scope: m.scope, p: 'lobbies/' + code, d: null });
       clearTimeout(saveT.get(m.scope)); saveT.delete(m.scope); scopes.delete(m.scope); dirty.delete(m.scope); saveIdx.delete(m.scope);
-      await rm(fileOf(m.scope), { force: true }); await rm(saveDir(m.scope), { recursive: true, force: true });
+      await saving.get(m.scope); await rm(fileOf(m.scope), { force: true }); await rm(saveDir(m.scope), { recursive: true, force: true });
       try { for (const f of await readdir(AUDIO)) if (f.startsWith(code + '-')) await rm(join(AUDIO, f), { force: true }); } catch {}
       return ack({ ok: true });
     }
@@ -329,7 +332,7 @@ function unsubscribe(ws, scope) {
 const dropping = new Set();
 function dropSoon(scope) {
   if (dropping.has(scope)) return; dropping.add(scope);
-  const drop = () => { if (subs.has(scope)) { dropping.delete(scope); return; } if (saveT.has(scope)) { setTimeout(drop, 2000); return; } dropping.delete(scope); scopes.delete(scope); sizes.delete(scope); };
+  const drop = () => { if (subs.has(scope)) { dropping.delete(scope); return; } if (saveT.has(scope) || saving.has(scope)) { setTimeout(drop, 2000); return; } dropping.delete(scope); scopes.delete(scope); sizes.delete(scope); };
   setTimeout(drop, 2000);
 }
 // a private scope nobody listens to (a GM's deck library can be many MB) is read for one call and let go again
