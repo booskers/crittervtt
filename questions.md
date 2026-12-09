@@ -87,3 +87,22 @@ Found while saving a 200-picture design: the browser client batches all writes o
 - A: separate small fix: handle the socket error in server.mjs and cap batch bytes in the client (**recommended**)
 - B: leave it
 Waiting on it: nothing in 8b.
+
+
+## T8c cards: decks the GM gives a player
+"Give this deck to…" (deck menu, GM) makes a deck someone's own: they draw, shuffle, look, search, deal face down or up, and choose whether others may draw. The GM's tab still writes every pile (one writer, as in t8a), so it works only while the GM is at the table. GM-only deals stay with the GM.
+- A: keep (**recommended**)
+- B: let owners write their own deck docs (two writers, harder rules)
+Waiting on it: nothing.
+
+## T8c cards: "GM only" deals are blind cards
+A GM-only deal puts the card in the person's hand face down to them too: they see a back ("A card only the GM knows"), the GM sees the face, the chat says "The GM dealt 1 to Mara." Played onto the board it stays blind until someone turns it up.
+- A: keep (**recommended**)
+- B: the holder sees it too and only the chat line is hidden
+Waiting on it: nothing.
+
+## T8c cards: approve the versus dialog and the card mat
+GM cards menu → Versus game…: design, name, cards each, who plays (the GM may play too), "Use a card mat on this scene". Hands of a versus deck are hidden from the GM (no "look at hand" item, board cards show backs). The mat is a scene setting (Scenes → background, "Card mat"): plain felt (#1e5a3a unless a cloth colour is set), no background picture or grid, cards snap to half squares.
+- A: approve as built (**recommended** once you've looked at it)
+- B: send changes (felt colour, snap size, wording)
+Waiting on it: nothing; the PLAN boxes are ticked.

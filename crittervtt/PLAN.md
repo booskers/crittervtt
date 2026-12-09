@@ -135,13 +135,13 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - [x] `.critterdeck` export/import (JSON with pictures embedded)
 - [x] Limits: max 200 cards per design; pictures by reference, never inside pile docs; design text capped at a few hundred KB; a deal to many people is one batched write
 - [x] Table copy is frozen: "Update from library" only when no pile of that design is in play (or after a reset); a design can't be deleted while piles from it exist
-- [ ] Only GMs design decks in v1; players own decks the GM gives them (a pile from a GM design, owned by the player)
+- [x] Only GMs design decks in v1; players own decks the GM gives them (a pile from a GM design, owned by the player)
 
 ### 8c. GM tools
-- [ ] Make people draw / deal: choose people, source pile, count; face-down to them, revealed to the table, or GM-only (table sees "GM dealt 1 to Mira")
-- [ ] Hand visibility per pile, set at creation and locked once play starts: GM decks → GM sees hands; versus games → GM doesn't; GM always sees counts
-- [ ] Versus game setup (GM-hidden hands)
-- [ ] Card-mat scene setting: plain felt background, loose snap grid for card-only play
+- [x] Make people draw / deal: choose people, source pile, count; face-down to them, revealed to the table, or GM-only (table sees "GM dealt 1 to Mira")
+- [x] Hand visibility per pile, set at creation and locked once play starts: GM decks → GM sees hands; versus games → GM doesn't; GM always sees counts
+- [x] Versus game setup (GM-hidden hands)
+- [x] Card-mat scene setting: plain felt background, loose snap grid for card-only play
 
 ### 8. Later (not in this plan)
 - Player-made deck designs (needs players to share pictures to the table; check the picture pipeline first)
