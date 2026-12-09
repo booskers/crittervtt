@@ -127,14 +127,14 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - [ ] Discoverability: one hands-on tour step, help/command-list entry, CHANGELOG line, website feature line
 
 ### 8b. Deck designer and library
-- [ ] Frame templates: per card title, optional picture, short markdown text, corner value, suit/category, copies ×N, optional back override
+- [x] Frame templates: per card title, optional picture, short markdown text, corner value, suit/category, copies ×N, optional back override
 - [ ] Per deck: name, back (picture or colour + icon pattern), size preset (poker / tarot / mini / square), frame accent (AA contrast check), description; mockup approved first
-- [ ] Fast entry: paste/import CSV (title, text, value, suit, copies); drop a folder of images → one card each, named after the file
-- [ ] Pictures through the existing picture pipeline (downscaled to ~400 px long side, same limits and sharing as handouts)
-- [ ] Library in the owner's private scope `u<uid>/decks/<id>`; "Add to table" copies the design to `lobbies/<CODE>/decks/<id>` (in autosaves, Rewind, table exports)
-- [ ] `.critterdeck` export/import (JSON with pictures embedded)
-- [ ] Limits: max 200 cards per design; pictures by reference, never inside pile docs; design text capped at a few hundred KB; a deal to many people is one batched write
-- [ ] Table copy is frozen: "Update from library" only when no pile of that design is in play (or after a reset); a design can't be deleted while piles from it exist
+- [x] Fast entry: paste/import CSV (title, text, value, suit, copies); drop a folder of images → one card each, named after the file
+- [x] Pictures through the existing picture pipeline (downscaled to ~400 px long side, same limits and sharing as handouts)
+- [x] Library in the owner's private scope `u<uid>/decks/<id>`; "Add to table" copies the design to `lobbies/<CODE>/decks/<id>` (in autosaves, Rewind, table exports)
+- [x] `.critterdeck` export/import (JSON with pictures embedded)
+- [x] Limits: max 200 cards per design; pictures by reference, never inside pile docs; design text capped at a few hundred KB; a deal to many people is one batched write
+- [x] Table copy is frozen: "Update from library" only when no pile of that design is in play (or after a reset); a design can't be deleted while piles from it exist
 - [ ] Only GMs design decks in v1; players own decks the GM gives them (a pile from a GM design, owned by the player)
 
 ### 8c. GM tools

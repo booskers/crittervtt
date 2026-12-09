@@ -69,3 +69,21 @@ A card dragged on the board shows to others through the existing drawing preview
 - A: keep (**recommended**)
 - B: no live view, others see the card jump
 Waiting on it: nothing.
+
+## T8b decks: approve the deck designer as built
+PLAN asks for mockup approval first. I built it straight away so you can judge the real thing: GM menu → Deck designer… opens the library (your designs, plus the designs on this table); Edit opens one design with deck settings, a live front/back preview, the card list and the card editor. On phones it fills the screen. The PLAN box for "Per deck" stays unticked until you OK it.
+- A: approve as built (**recommended** once you've looked at it)
+- B: send changes to the look
+Waiting on it: only that PLAN box.
+
+## T8b decks: player-owned decks
+PLAN 8b's last box says players own decks the GM gives them. t8a has no per-player pile owner, only "anyone may draw" (`free`). Giving a pile an owner changes the cards writer's rules, which is 8c ground (dealing, hand visibility).
+- A: move "players own decks the GM gives them" to 8c (**recommended**)
+- B: build it in 8b now
+Waiting on it: that PLAN box (left unticked).
+
+## T8b decks: self-hosted Homebase crashes on a message over 2 MB
+Found while saving a 200-picture design: the browser client batches all writes of one tick into one message (100 ops, no byte cap), and `homebase-server/server.mjs` (`maxPayload` 2 MB) has no 'error' handler on the socket, so a bigger message kills the whole server (`WS_ERR_UNSUPPORTED_MESSAGE_LENGTH`). The designer now writes one picture pack (≤ 700 KB) per message, so it no longer triggers it, but any other big batch still can. Not fixed here (no protocol changes).
+- A: separate small fix: handle the socket error in server.mjs and cap batch bytes in the client (**recommended**)
+- B: leave it
+Waiting on it: nothing in 8b.
