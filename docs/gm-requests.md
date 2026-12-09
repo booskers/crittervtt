@@ -28,8 +28,11 @@ Every client works out the writer, `gmPeer()`, from the room's peer list. The sa
   being the writer for everyone at once.
 - **Skip (fallback for a tab that froze before it could say so):** an asker that sent the same request three times to
   the same writer without a word back skips that peer. The skip lasts until that peer shows life (its presence changes)
-  or leaves the room; it does not expire on a timer. Askers send their skip list with each request; the receiving tab
-  uses it together with its own.
+  or leaves the room; it does not expire on a timer. Askers send their skips with each request as pairs of peer and
+  a short fingerprint of its presence when skipped; the receiving tab uses the pairs whose peer is still here with
+  that same presence, together with its own skips. It checks the pairs again when the request's turn comes, so a
+  stand-in writer stops serving its backlog (answers "retry") as soon as the tab it stood in for wakes. Unknown or
+  absent peer ids in a skip list count for nothing.
 
 **Invariant:** a tab runs a request only if, by its own reckoning with the asker's skip list, it is the writer. Anyone
 else answers "retry" and the asker asks again (500 ms) whoever it sees as writer then. Clients can disagree only while
@@ -82,12 +85,13 @@ re-check above narrows this to the rare handover where the old writer's writes a
 - **Handover:** a tab that became the writer less than 1 s ago answers "retry", so the writes of the old writer's last
   request land first. The old writer finishes what it is running; its answer still reaches the asker. "Became the
   writer" is tracked per skip list (`gmView`), so a takeover through an asker's skip gets the pause too, and presence
-  updates don't restart it.
+  updates don't restart it. A skip list seen for the first time that names the same writer as no skips at all takes
+  over that view's time, so it doesn't pay a fresh pause. At most 8 views are kept; the no-skip view is never dropped.
 - **Sleep and wake:** a hidden tab sends `vis: 0`, a visible one `vis: 1`; the order in 1 does the rest. A tab frozen
   before it said so is skipped after 12 s by each asker (1). When it wakes, rule 3 makes its late handling of old asks
   harmless. A GM tab that wakes (visible again, `resume`, or a gap of over 5 s in a 1 s ticker) sends a new `wk` in its
   presence: every asker's skip of it ends, so all clients agree on one writer again, and its own 1 s pause restarts.
-  Only GM tabs send `vis` and `wk`; players' tabs send nothing on a tab switch.
+  One wake sends one `wk`: each wake event resets the ticker. Only GM tabs send `vis` and `wk`; players' tabs send nothing on a tab switch.
 
 ## 5. Cancel and timeout
 
@@ -95,8 +99,10 @@ re-check above narrows this to the rare handover where the old writer's writes a
   started it (also one where it waits its turn) records it as cancelled and answers "Cancelled: nothing changed"; if it
   ran already or is running, the answer says what happened.
 - **Late writes:** a writer's writes leave after a short batch timer; if its socket drops, they wait and land on
-  reconnect. So a cancel answered by a different tab than one that took the request says "Cancelled, but it may have
-  gone through: check the chat" instead of "nothing changed".
+  reconnect. So a cancel answered by a different tab than one that may have taken the request says "Cancelled, but it may
+  have gone through: check the chat" instead of "nothing changed". A tab counts from the moment the ask is sent
+  (a lost ack still counts); it stops counting when the server says it isn't there, or when it answers every send
+  of the request with "retry" (nothing ran).
 - A handler that throws may have changed things already: the answer is "Something went wrong. Check the chat before
   trying again", not "nothing changed".
 - No final answer in 60 s, or 15 s after Cancel: the asker sends a last cancel and stops with "The GM didn't answer.

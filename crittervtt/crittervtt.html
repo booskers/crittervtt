@@ -3233,6 +3233,7 @@ let myPresence = {};
 // a GM tab that hides or wakes says so (askGM): the writer moves to a visible tab, and a wake (a new wk) ends every
 // skip of this tab and starts its 1 s pause again, so a woken writer never runs beside the one that stood in for it
 function gmVis(woke) {
+  gmTick = Date.now();   // one wake, one wk: the ticker doesn't count the same gap again
   if (woke) GMQ.woke = Date.now();
   if (!lobbyRoom) return;
   if (amGM()) setPresence(document.hidden ? { vis: 0 } : { vis: 1, ...(woke ? { wk: Date.now() } : {}) });
@@ -18050,8 +18051,15 @@ const GMQ = { fns: Object.create(null), run: new Map(), done: new Map(), wait: n
 const gmHandles = (kind, fn) => { GMQ.fns[kind] = fn; };
 const myPeer = () => (S.peers.find(p => p.sameTab) || {}).peer || null;
 const hostUid = uid => !!uid && (uid === S.owner || roleOf(uid) === 'co');
-const presKey = p => JSON.stringify((p && p.presence) || {});
+// a short fingerprint of a peer's presence: it changes when the peer shows life (a wake sends a new wk)
+const presKey = p => { const s = JSON.stringify((p && p.presence) || {}); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + '.' + s.length.toString(36); };
 const gmSkipList = () => [...GMQ.skip.keys()].slice(-8);
+// sent with every ask: [peer, its presence when skipped], so the writer can tell which skips have ended since
+const gmSkipSend = () => [...GMQ.skip].slice(-8);
+const gmSkipIn = a => (Array.isArray(a) ? a : []).slice(0, 8).map(x => typeof x === 'string' ? [x, presKey(S.peers.find(p => p.peer === x))]
+  : Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' ? [x[0].slice(0, 40), x[1].slice(0, 40)] : null).filter(Boolean);
+// the skips that still hold: the peer is here, with the presence it was skipped with
+const gmSkipLive = sk => sk.filter(([k, v]) => { const p = S.peers.find(x => x.peer === k); return p && presKey(p) === v; }).map(e => e[0]);
 // skip: the peers the asker passed over
 function gmPeer(skip) {
   const now = Date.now(), fresh = p => !Object.keys(p.presence || {}).length && now - (GMQ.seen.get(p.peer) || now) < 3000;
@@ -18069,14 +18077,23 @@ function gmPeersIn() {
   for (const p of S.peers) if (!GMQ.seen.has(p.peer)) GMQ.seen.set(p.peer, now);
   for (const k of [...GMQ.seen.keys()]) if (!ids.has(k)) GMQ.seen.delete(k);
   for (const [k, v] of [...GMQ.skip]) { const p = S.peers.find(x => x.peer === k); if (!p || presKey(p) !== v) GMQ.skip.delete(k); }
+  for (const k of [...GMQ.views.keys()]) if (k && k.split(',').some(x => !ids.has(x))) GMQ.views.delete(k);
   gmView([]); for (const k of [...GMQ.views.keys()]) gmView(k ? k.split(',') : []);
 }
 // who writes as seen with one asker's skip list, and since when that is this tab (the 1 s handover pause). Kept per skip
 // list: a writer that only a skipping asker sees still gets its pause, and isn't re-paused by every presence update.
 function gmView(skip) {
-  const s = [...new Set(skip)].sort(), k = s.join(','), w = gmPeer(s);
+  // only host tabs that are here count, so made-up ids can't make new views
+  const ids = new Set(S.peers.filter(p => hostUid(p.by)).map(p => p.peer));
+  const s = [...new Set(skip)].filter(x => ids.has(x)).sort(), k = s.join(','), w = gmPeer(s);
   let v = GMQ.views.get(k);
-  if (!v) { v = { w: null, since: 0 }; GMQ.views.set(k, v); while (GMQ.views.size > 8) GMQ.views.delete(GMQ.views.keys().next().value); }
+  if (!v) {
+    // a new list that names the same writer as no list at all: same since, no fresh pause
+    const base = k ? gmView([]) : null;
+    v = base && base.w === w ? { w, since: base.since } : { w: null, since: 0 };
+    GMQ.views.set(k, v);
+    while (GMQ.views.size > 8) GMQ.views.delete([...GMQ.views.keys()].find(x => x !== ''));   // the no-skip view stays
+  }
   if (w !== v.w) { if (w && w === myPeer()) v.since = Date.now(); v.w = w; }
   return v;
 }
@@ -18104,7 +18121,8 @@ const gmSync = () => new Promise(res => {
   lobbyRoom.emit('gm-sync', 0, 'nobody').then(() => end(true), () => end(false));
 });
 // the writer's side; requests run one at a time, each after the one before has its writes in
-// skip: the asker's skip list, so the writer check at run time sees what the asker sees
+// skip: the asker's skips as [peer, presence then], so the writer check at run time sees what the asker sees, minus
+// the skips that ended since (a stand-in writer stops serving its backlog once the tab it stood in for wakes)
 function gmExec(q, kind, data, from, cancel, skip) {
   // a cancel for a request still waiting its turn stops it before the handler
   const running = GMQ.run.get(q); if (running) { if (cancel) GMQ.xq.add(q); return running; }
@@ -18116,7 +18134,7 @@ function gmExec(q, kind, data, from, cancel, skip) {
 async function gmRun(q, kind, data, from, cancel, skip, tok) {
   if (shared()) {
     // still the writer, still this lobby, not in the 1 s pause after becoming the writer or waking
-    const mineNow = () => { const v = gmView(skip); return tok === lobbyToken && v.w === myPeer() && Date.now() - Math.max(v.since, GMQ.woke) >= 1000; };
+    const mineNow = () => { const v = gmView(gmSkipLive(skip)); return tok === lobbyToken && v.w === myPeer() && Date.now() - Math.max(v.since, GMQ.woke) >= 1000; };
     if (!mineNow()) return { retry: 1 };
     // the sync, checked again after it: a slow one (the tab froze while it ran) may have let another tab take over,
     // and its answer may sit ahead of the changes that came in meanwhile
@@ -18153,14 +18171,17 @@ async function askGM(kind, data, ent) {
     const q = newId() + newId();
     if (!shared()) return await gmExec(q, kind, data, { uid: S.uid, who: meId(), host: true });
     return await new Promise(res => {
-      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: lobbyToken, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Set() };
+      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: lobbyToken, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Map() };
       GMQ.wait.set(q, r); r.uiT = setTimeout(() => gmWaitShow(r), 5000); gmSend(r);
     });
   } finally { GMQ.live.delete(key); }
 }
 const gmMe = () => ({ uid: S.uid, who: meId(), host: amGM() });
-// had: the tabs that took the request itself (not just its cancel)
-const gmMaybe = (r, a, from) => a.x && [...r.had].some(p => p !== from) ? GM_MAYBE : a;
+// had: the tabs that may have taken the request itself (not just its cancel), with how many sends to each aren't
+// answered "retry" yet. Counted at the send, so a send whose ack got lost still counts; an absent peer or a retry
+// (nothing ran) takes it off again
+const gmMaybe = (r, a, from) => a.x && [...r.had.keys()].some(p => p !== from) ? GM_MAYBE : a;
+const gmHad = (r, p, n) => { const c = (r.had.get(p) || 0) + n; if (c > 0) r.had.set(p, c); else r.had.delete(p); };
 function gmSend(r) {
   clearTimeout(r.t); if (GMQ.wait.get(r.q) !== r) return;
   if (!shared() || r.lobby !== lobbyToken) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
@@ -18169,7 +18190,7 @@ function gmSend(r) {
   if (now - r.t0 > 60000 || (r.x && now - r.xt > 15000)) {
     const to = gmPeer();
     if (to && to === myPeer()) gmExec(r.q, r.kind, r.data, gmMe(), true);
-    else if (to && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipList() }, to).catch(() => {});
+    else if (to && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipSend() }, to).catch(() => {});
     gmSettle(r, GM_GIVEUP); return;
   }
   let to = gmPeer();
@@ -18179,16 +18200,16 @@ function gmSend(r) {
   r.t = setTimeout(() => gmSend(r), 4000);
   // we are the writer
   if (to && to === myPeer()) {
-    r.to = to; r.miss = 0; if (!r.x) r.had.add(to);
-    gmExec(r.q, r.kind, r.data, gmMe(), r.x, []).then(a => { if (GMQ.wait.get(r.q) !== r) return; if (a.retry) { clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); } else gmSettle(r, gmMaybe(r, a, to)); });
+    r.to = to; r.miss = 0; const x = r.x; if (!x) gmHad(r, to, 1);
+    gmExec(r.q, r.kind, r.data, gmMe(), x, []).then(a => { if (GMQ.wait.get(r.q) !== r) return; if (a.retry) { if (!x) gmHad(r, to, -1); clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); } else gmSettle(r, gmMaybe(r, a, to)); });
     return;
   }
   // not while offline, with no writer in sight, or while the last send still waits
   if (!to || !lobbyRoom || !lobbyRoom.connected() || r.acking) return;
   if (to !== r.to) r.miss = 0;
-  r.to = to; r.miss++; r.acking = true; const x = r.x;
-  lobbyRoom.emit(x ? 'ask-x' : 'ask', { q: r.q, k: r.kind, d: r.data, to, skip: gmSkipList() }, to).then(a => {
-    r.acking = false; if (!x && !(a && a.ok === false)) r.had.add(to);
+  r.to = to; r.miss++; r.acking = true; const x = r.x; if (!x) gmHad(r, to, 1);
+  lobbyRoom.emit(x ? 'ask-x' : 'ask', { q: r.q, k: r.kind, d: r.data, to, skip: gmSkipSend() }, to).then(a => {
+    r.acking = false; if (!x && a && a.ok === false) gmHad(r, to, -1);
     if (a && a.ok === false && GMQ.wait.get(r.q) === r) { r.miss = 0; clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); }   // that tab just left
   }, () => { r.acking = false; });
 }
@@ -18209,10 +18230,10 @@ function gmWaitShow(r) {
 function onAskIn(msg, cancel) {
   const d = msg && msg.data, me = myPeer();
   if (!d || typeof d !== 'object' || !me || d.to !== me || !msg.by || !msg.peer || typeof d.q !== 'string' || d.q.length > 40 || typeof d.k !== 'string') return;
-  const reply = a => { if (lobbyRoom) lobbyRoom.emit('ask-re', { q: d.q, to: msg.peer, ok: !!a.ok, msg: clampStr(a.msg || '', 300), retry: a.retry ? 1 : 0, busy: a.busy ? 1 : 0, x: a.x ? 1 : 0 }, msg.peer).catch(() => {}); };
-  const skip = Array.isArray(d.skip) ? d.skip.filter(x => typeof x === 'string').slice(0, 8) : [];
+  const reply = a => { if (lobbyRoom) lobbyRoom.emit('ask-re', { q: d.q, to: msg.peer, ok: !!a.ok, msg: clampStr(a.msg || '', 300), retry: a.retry ? 1 : 0, busy: a.busy ? 1 : 0, x: a.x ? 1 : 0, c: cancel ? 1 : 0 }, msg.peer).catch(() => {}); };
+  const skip = gmSkipIn(d.skip);
   // only the elected writer runs it; anyone else sends the asker on
-  if (!amGM() || gmPeer(skip) !== me) { reply({ retry: 1 }); return; }
+  if (!amGM() || gmPeer(gmSkipLive(skip)) !== me) { reply({ retry: 1 }); return; }
   // still working on it: not a writer to pass over; the first send's answer comes when it's done (a cancel stops it if it hasn't started)
   if (GMQ.run.has(d.q)) { if (cancel) GMQ.xq.add(d.q); reply({ busy: 1 }); return; }
   gmExec(d.q, d.k, d.d, { uid: msg.by, who: whoOf(msg.by) || 'u_' + msg.by, host: hostUid(msg.by) }, cancel, skip).then(reply);
@@ -18224,7 +18245,7 @@ function onAskRe(msg) {
   const r = GMQ.wait.get(d.q); if (!r) return;
   if (msg.peer === r.to) r.miss = 0;
   if (d.busy) return;
-  if (d.retry) { clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); return; }
+  if (d.retry) { if (!d.c) gmHad(r, msg.peer, -1); clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); return; }
   gmSettle(r, gmMaybe(r, { ok: !!d.ok, x: d.x, msg: clampStr(d.msg || '', 300) }, msg.peer));
 }
 const mayUse = (e, from) => !!e && (from.host || e.owner === from.who);
