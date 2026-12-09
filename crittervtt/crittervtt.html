@@ -18617,7 +18617,7 @@ function cleanPile(id, d) {
   const p = { role: d.role, deck: d.deck, order, ts: fin(d.ts) ? d.ts : 0 };
   if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || CARD_DESIGNS[design].short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
   if (d.role === 'hand') p.owner = clampStr(d.owner || '', 60);
-  if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) : {};
+  if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 80)])) : {};
   return p;
 }
 const designOf = deck => (pileOf(deck) || {}).design || 'std';
@@ -18755,7 +18755,7 @@ gmHandles('cards', (data, from, q) => {
     if (!to.length) return fail('Pick who gets cards.');
     const k = get(did), got = new Map(to.map(x => [x, 0]));
     if (!k.order.length) return fail(`${dname} is empty.`);
-    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; { const c = k.order.pop(); if (k.by) delete k.by[c]; get(handId(did, x), 'hand', did, { owner: x }).order.push(c); } got.set(x, got.get(x) + 1); }
+    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; { const c = k.order.pop(); if (k.by) k.by = {}; get(handId(did, x), 'hand', did, { owner: x }).order.push(c); } got.set(x, got.get(x) + 1); }
     flush();
     const tot = [...got.values()].reduce((a, b) => a + b, 0), short = tot < n * to.length ? ` ${dname} ran out.` : '';
     if (op === 'draw') { log(`${me} drew ${plural(tot, 'card', 'cards')} from ${dname}.${short}`); return { ok: true, msg: `You drew ${plural(tot, 'card', 'cards')}.${short}`, w }; }
@@ -18786,7 +18786,9 @@ gmHandles('cards', (data, from, q) => {
     else {
       const p = get(it.f, fr, did, fr === 'hand' ? { owner: handOwner(it.f) } : {});
       if (!p.order.includes(it.c)) return fail(`${cardName(design, it.c)} has moved: nothing changed.`);
-      const putBack = fr === 'deck' && !host && !!(p.by && p.by[it.c] === who);   // undoing their own put-back
+      // undoing their own put-back: the same person, within 2 minutes, and nobody has drawn from the deck since
+      const pb = fr === 'deck' && !host && p.by && typeof p.by[it.c] === 'string' ? p.by[it.c].split('|') : null;
+      const putBack = !!pb && pb[0] === who && Date.now() - (+pb[1] || 0) < 120000;
       if (fr === 'deck' && !mayDeck && !putBack) return fail('The GM deals from this deck.');
       // players take from a deck only off the top (undoing their own put-back); searching it is the GM's
       if (fr === 'deck' && !host && !putBack) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
@@ -18810,7 +18812,7 @@ gmHandles('cards', (data, from, q) => {
     else p.order.push(...cs.map(it => it.c).reverse());
     if (tr === 'discard') for (const it of cs) if (it.fr === 'hand' || it.fr === 'board') p.by[it.c] = it.fr === 'board' ? it.shape.owner || who : handOwner(it.f);
     // a player's put-back: they may take that very card out again (their undo); the GM searches anyway
-    if (tr === 'deck' && !host) { p.by = p.by || {}; for (const it of cs) p.by[it.c] = who; }
+    if (tr === 'deck' && !host) { p.by = p.by || {}; for (const it of cs) p.by[it.c] = who + '|' + Date.now(); }
   }
   for (const it of out.filter(it => it.tr === 'board')) {
     const old = it.shape || {};
