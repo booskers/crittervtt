@@ -3466,11 +3466,13 @@ async function closeMyLobby(label, o = {}) {
 // the lobby is put away the next time the GM starts Critter VTT, see reclaimLobby, or when they press Leave lobby)
 // Before that: if the table changed since its newest save, the GM is asked whether to save it (an update closing the app saves without asking)
 if (window.critterDesktop && window.critterDesktop.onQuit) window.critterDesktop.onQuit(async info => {
-  if (ED && (ED.dirty || ED.saving)) { window.critterDesktop.quitWait && window.critterDesktop.quitWait(); await dkFinishOrKeep(); }
+  // the app closes the window after 5 s; a card design still saving gets 5 s of its own, and the rest its 5 s after that
+  const qw = ms => window.critterDesktop.quitWait && window.critterDesktop.quitWait(ms);
+  if (ED && (ED.dirty || ED.saving)) { qw(10000); await dkFinishOrKeep(); }
   if (flushNotes()) await new Promise(r => setTimeout(r, 400));   // notes still being typed count as changes, and get saved with the rest
   let act = 'save', changed = false;
   try { changed = await unsavedChanges(); } catch {}
-  if (changed && !(info && info.quiet)) { window.critterDesktop.quitWait && window.critterDesktop.quitWait(); act = await askSaveOnClose(); }
+  if (changed && !(info && info.quiet)) { qw(); act = await askSaveOnClose(); qw(8000); }   // no limit while the GM is asked, then 8 s to save and close
   if (act === 'cancel') return 'cancel';
   try {
     if (mode === 'shared' && S.lobby && isOwner()) await closeMyLobby('Closed Critter VTT', { save: act === 'save' });
@@ -20255,9 +20257,17 @@ function dkRebuild() {
 }
 // packs no design row lists (a save that failed halfway) go once they're 10 minutes old, so a save under way is never touched
 const dkOrphan = (p, d, n) => !!p && !(d && d.pk.includes(n)) && Date.now() - (+p.ts || 0) > 6e5;
+// at the table, a pack's age is how long this computer has seen it unlisted (another GM's clock may be wrong), and each goes once
+const dkUnlisted = new Map(), dkSwept = new Set();
 function dkSweepTable() {
-  if (dkStoring || !amGM()) return; const st = dkTable();
-  for (const [k, p] of DKDOCS) { const m = /^(x\w{4,24})-p(\d+)$/.exec(k); if (m && dkOrphan(p, cleanDesign(DKDOCS.get(m[1])), +m[2])) st.put(k, null).catch(() => {}); }
+  if (dkStoring || !amGM()) return; const st = dkTable(), now = Date.now();
+  for (const k of dkUnlisted.keys()) if (!DKDOCS.has(k)) { dkUnlisted.delete(k); dkSwept.delete(k); }
+  for (const [k, p] of DKDOCS) {
+    const m = /^(x\w{4,24})-p(\d+)$/.exec(k); if (!m) continue;
+    if (!dkOrphan({}, cleanDesign(DKDOCS.get(m[1])), +m[2])) { dkUnlisted.delete(k); continue; }
+    if (!dkUnlisted.has(k)) dkUnlisted.set(k, now);
+    if (now - dkUnlisted.get(k) > 6e5 && !dkSwept.has(k)) { dkSwept.add(k); st.put(k, null).catch(() => dkSwept.delete(k)); }
+  }
 }
 async function dkSweepLib(id, d) {
   const st = dkLib(), top = Math.max(-1, ...d.pk) + 3;

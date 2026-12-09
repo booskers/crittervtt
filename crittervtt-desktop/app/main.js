@@ -78,6 +78,7 @@ function openWindow(partition, page) {
   // closing: the page gets a moment (at most 5 s) to save and close the GM's lobby, which lasts one evening
   // If the table changed since its last save, the page asks first (Save, Don't save, Cancel): while it asks ('app:quit-wait')
   // there's no time limit, Cancel ('app:quit-cancel') keeps the window open, and a page that has crashed doesn't hold it up.
+  // 'app:quit-wait' with a time (at most 30 s) sets a new limit from now instead, so a page that waits on its own work still closes.
   // An update closing the windows (quietClose) saves without asking.
   let closing = false;
   win.on('close', e => {
@@ -87,7 +88,7 @@ function openWindow(partition, page) {
     const off = () => { ipcMain.removeListener('app:quit-ok', ok); ipcMain.removeListener('app:quit-wait', wait); ipcMain.removeListener('app:quit-cancel', cancel); vw.removeListener('render-process-gone', done); clearTimeout(t); };
     function done() { off(); if (!win.isDestroyed()) win.close(); }
     const ok = ev => { if (ev.sender === vw) done(); };
-    const wait = ev => { if (ev.sender === vw) clearTimeout(t); };
+    const wait = (ev, ms) => { if (ev.sender !== vw) return; clearTimeout(t); ms = +ms; if (ms > 0) t = setTimeout(done, Math.min(ms, 30000)); };
     const cancel = ev => { if (ev.sender === vw) { off(); closing = false; } };
     let t = setTimeout(done, 5000);
     ipcMain.on('app:quit-ok', ok); ipcMain.on('app:quit-wait', wait); ipcMain.on('app:quit-cancel', cancel);

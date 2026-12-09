@@ -11,8 +11,8 @@ contextBridge.exposeInMainWorld('critterDesktop', {
   theme: t => ipcRenderer.send('page:theme', clean(t)),
   // the app is closing: the page tidies up (a last save, the GM's lobby closed), then says so; the app waits at most 5 s
   onQuit: fn => { quitFn = typeof fn === 'function' ? fn : null; },
-  // the page is asking the GM something before it closes: no time limit
-  quitWait: () => ipcRenderer.send('app:quit-wait'),
+  // the page is asking the GM something before it closes: no time limit; or, given a time in ms, a new limit from now
+  quitWait: ms => ipcRenderer.send('app:quit-wait', Number.isFinite(+ms) && +ms > 0 ? Math.min(+ms, 30000) : 0),
   // the GM's saves folder: plain files Critter finds again next time (paths are always inside that folder)
   saves: {
     info: () => ipcRenderer.invoke('saves:info'),
