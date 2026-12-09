@@ -9742,6 +9742,10 @@ addEventListener('wheel', closeTokMenu, { passive: true });
 // an SRD creature dropped on the board or the turn order becomes one of the table's NPCs first
 const srdNpc = p => { const r = p.srd && p.kind === 'npc' ? srdRecord(p.srd) : null; return r ? srdToTable(r) : null; };
 function wireBoardDrop() {
+  // a Universal VTT map file dropped on the board becomes a new scene
+  const mapIn = ev => [...((ev.dataTransfer && ev.dataTransfer.items) || [])].some(x => x.kind === 'file');
+  cv.addEventListener('dragover', ev => { if (!dragNow && amGM() && mapIn(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  cv.addEventListener('drop', ev => { const f = [...((ev.dataTransfer && ev.dataTransfer.files) || [])].find(isMapFile); if (!f) return; ev.preventDefault(); readMapFile(f); });
   wireDrop(cv, (p, ev) => { const id = p.srd ? (srdNpc(p) || {}).id : p.id; if (id) placeToken(id, ev.clientX, ev.clientY); },
     p => (p.srd ? p.kind === 'npc' && amGM() : !!p.id && ['char', 'npc'].includes((ENTS.get(p.id) || {}).kind)));
   wireDrop($('#turnWin'), p => { const id = p.srd ? (srdNpc(p) || {}).id : p.id; if (id) addEntToTurns(id); },
@@ -13474,7 +13478,8 @@ function renderScenes() {
   const foot = d.querySelector('.scfoot'); foot.textContent = '';
   const nb = el('button', 'btn small'); nb.type = 'button'; nb.textContent = '+ New scene'; nb.onclick = () => newScene();
   const tl = el('label', 'sctx'); tl.append(el('span', 'hint', 'Reveal with'), txSelect());
-  foot.append(nb, tl);
+  const ib = el('button', 'btn small ghost'); ib.type = 'button'; ib.innerHTML = icon('treasure-map'); ib.append(' Import map'); ib.title = 'A Universal VTT map (.dd2vtt, .uvtt, .df2vtt) becomes a new scene with its walls, doors and lights'; ib.onclick = pickMapFile;
+  foot.append(nb, ib, tl);
 }
 // the floating button at the top while a GM works in a scene the players can't see yet
 function renderRevealBar() {
@@ -14901,6 +14906,105 @@ function drawingsToWalls() {
   }
   pushUndo({ op: 'swap', add: made, del: removed }); clearSel();
   toast(`${plural(made.length, 'wall', 'walls')} made from ${plural(ids.length, 'drawing', 'drawings')}. Undo brings the drawings back.`);
+}
+/* ---------------- universal VTT map import (.dd2vtt / .uvtt / .df2vtt) ---------------- */
+// one JSON file: a picture (base64), the grid (pixels per square, origin in squares), walls as polylines, portals (doors),
+// lights; all positions in squares. It always becomes a new scene: walls, doors and lights land on the grid, fog on.
+const MAP_EXT = /\.(dd2vtt|uvtt|df2vtt)$/i;
+const isMapFile = f => !!f && MAP_EXT.test(f.name || '');
+function uvttParse(o) {
+  if (!o || typeof o !== 'object') return null;
+  const res = o.resolution || {}, P = v => (v && fin(+v.x) && fin(+v.y) ? [+v.x, +v.y] : null);
+  const ppg = +res.pixels_per_grid, org = P(res.map_origin) || [0, 0], size = P(res.map_size);
+  const pic = typeof o.image === 'string' ? o.image.replace(/\s+/g, '') : '';
+  if (!(ppg > 0) || !pic) return null;
+  const segsOf = list => { const out = []; for (const line of Array.isArray(list) ? list : []) { const pts = (Array.isArray(line) ? line : []).map(P).filter(Boolean); for (let i = 0; i < pts.length - 1; i++) out.push([...pts[i], ...pts[i + 1]]); } return out; };
+  const walls = segsOf(o.line_of_sight).concat(segsOf(o.objects_line_of_sight)), windows = [], doors = [];
+  // windows: their own list where an exporter writes one, or portals marked as windows
+  for (const w of Array.isArray(o.windows) ? o.windows : []) { if (Array.isArray(w)) windows.push(...segsOf([w])); else if (w && Array.isArray(w.bounds)) windows.push(...segsOf([w.bounds])); }
+  for (const d of Array.isArray(o.portals) ? o.portals : []) {
+    const b = d && Array.isArray(d.bounds) ? d.bounds.map(P).filter(Boolean) : []; if (b.length < 2) continue;
+    ((d.window || /window/i.test(String(d.type || d.kind || ''))) ? windows : doors).push([...b[0], ...b[b.length - 1]]);
+  }
+  const hex = c => { c = String(c || '').replace(/^#/, ''); return /^[0-9a-f]{8}$/i.test(c) ? '#' + c.slice(2) : /^[0-9a-f]{6}$/i.test(c) ? '#' + c : '#ffb45c'; };
+  const lights = (Array.isArray(o.lights) ? o.lights : []).map(l => { const p = P(l && l.position); return p && +l.range > 0 ? { x: p[0], y: p[1], r: Math.max(0.5, Math.min(60, Math.round(+l.range * 2) / 2)), c: hex(l.color), i: Math.max(0.1, Math.min(1, fin(+l.intensity) ? +l.intensity : 0.85)) } : null; }).filter(Boolean);
+  return { ppg, org, size, pic: /^data:/.test(pic) ? pic : 'data:image/' + (pic.startsWith('UklGR') ? 'webp' : pic.startsWith('/9j/') ? 'jpeg' : 'png') + ';base64,' + pic, walls, windows, doors, lights };
+}
+// straight runs along a wall polyline become one wall (fewer database rows); tiny pieces go
+function mergeSegs(segs) {
+  const out = [];
+  for (const a of segs) {
+    if (Math.hypot(a[2] - a[0], a[3] - a[1]) < 0.01) continue;
+    const p = out[out.length - 1];
+    if (p && Math.abs(p[2] - a[0]) < 1e-6 && Math.abs(p[3] - a[1]) < 1e-6 && Math.abs((p[2] - p[0]) * (a[3] - a[1]) - (p[3] - p[1]) * (a[2] - a[0])) < 1e-6 && (p[2] - p[0]) * (a[2] - a[0]) + (p[3] - p[1]) * (a[3] - a[1]) > 0) { p[2] = a[2]; p[3] = a[3]; }
+    else out.push(a.slice());
+  }
+  return out;
+}
+const MAP_MAX_WALLS = 1500;
+async function readMapFile(f) {
+  if (!amGM()) { toast('Only the GM can import maps.'); return; }
+  if (S.scenes.length >= 24) { toast('A lobby holds up to 24 scenes.'); return; }
+  let m = null; try { m = uvttParse(JSON.parse(await f.text())); } catch {}
+  if (!m) { toast(`${f.name} isn't a map file Critter can read (Universal VTT: .dd2vtt, .uvtt, .df2vtt).`); return; }
+  const nat = await loadImg(m.pic);
+  if (!nat || !nat.naturalWidth) { toast(`The picture in ${f.name} can't be read.`); return; }
+  m.walls = mergeSegs(m.walls); m.name = clampStr(f.name.replace(MAP_EXT, '').replace(/[_]+/g, ' ').trim() || 'Imported map', 30);
+  m.sq = [nat.naturalWidth / m.ppg, nat.naturalHeight / m.ppg]; m.nat = nat;
+  mapImportDialog(m, f);
+}
+function mapImportDialog(m, f) {
+  $('#mapImpDlg')?.remove();
+  const ov = el('div', 'overlay'); ov.id = 'mapImpDlg';
+  const card = el('form', 'card cleardlg'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'mapImpT');
+  const h = el('h2', '', 'Import map'); h.id = 'mapImpT'; h.insertAdjacentHTML('afterbegin', icon('treasure-map'));
+  const name = el('input'); name.value = m.name; name.maxLength = 30; name.setAttribute('aria-label', 'Scene name');
+  const fmt = n => Math.round(n * 10) / 10;
+  const facts = el('p', 'hint', `From ${f.name}: ${fmt(m.sq[0])} × ${fmt(m.sq[1])} squares, ${plural(m.walls.length, 'wall', 'walls')}, ${plural(m.doors.length, 'door', 'doors')}, ${plural(m.windows.length, 'window', 'windows')}, ${plural(m.lights.length, 'light', 'lights')}.`);
+  const tick = (label, n, hint) => { const lab = el('label', 'clearrow' + (n ? '' : ' none')), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!n; cb.disabled = !n; lab.append(cb, HB.el('span', 'clearname', el('b', '', label), el('span', 'hint', hint)), el('span', 'clearn', String(n))); return { lab, cb }; };
+  const tw = tick('Walls, doors and windows', m.walls.length + m.doors.length + m.windows.length, 'Doors come in closed; windows let sight and light through');
+  const tl = tick('Lights', m.lights.length, 'With their radius and colour');
+  const list = el('div', 'clearlist'); list.append(tw.lab, tl.lab);
+  const many = m.walls.length + m.doors.length + m.windows.length > MAP_MAX_WALLS ? el('p', 'hint', `Only the first ${MAP_MAX_WALLS} walls come in.`) : '';
+  const go = el('button', 'btn primary'); go.type = 'submit'; go.innerHTML = icon('treasure-map'); go.append(' Import as a new scene');
+  const cancel = el('button', 'btn ghost', 'Cancel'); cancel.type = 'button'; cancel.onclick = () => ov.remove();
+  card.append(h, HB.el('label', 'f', 'Scene name', name), facts, list, many, el('p', 'hint', 'It becomes a new scene only you see until you reveal it, fully fogged.'), HB.el('div', 'prow end', cancel, go));
+  card.onsubmit = async e => { e.preventDefault(); go.disabled = true; go.textContent = 'Importing…'; try { await importMap(m, { name: name.value.trim() || m.name, walls: tw.cb.checked, lights: tl.cb.checked }); } finally { ov.remove(); } };
+  ov.onclick = e => { if (e.target === ov) ov.remove(); }; ov.onkeydown = e => { if (e.key === 'Escape') ov.remove(); };
+  ov.append(card); document.body.append(ov); go.focus();
+}
+async function importMap(m, opt) {
+  if (!amGM() || S.scenes.length >= 24) return;
+  const was = S.scene; newScene(opt.name); const id = S.scene; if (id === was) return;
+  // the picture goes through the background pipeline (shrunk to fit the table's database); one square of the file is one board square
+  let pic; try { pic = await imageToBg(await (await fetch(m.pic)).blob()); } catch { toast('The map\'s picture could not be read.'); return; }
+  const size = SQ / m.ppg * (m.nat.naturalWidth / pic.w) * 100;
+  if (size < 10 || size > 400) toast('This map\'s squares are very large or small; the picture may not line up with the grid.');
+  // grid square (gx, gy) of the file sits at base + g * SQ; the board's grid lines up with the picture's
+  const vc = { x: V.x + innerWidth / 2 / V.z, y: V.y + innerHeight / 2 / V.z };
+  const bx = Math.round(vc.x / SQ - m.org[0] - m.sq[0] / 2) * SQ, by = Math.round(vc.y / SQ - m.org[1] - m.sq[1] / 2) * SQ;
+  const W = (gx, gy) => [r1(bx + gx * SQ), r1(by + gy * SQ)];
+  await saveBackground({ mode: 'board', size, dim: 0, grid: true, x: bx + m.org[0] * SQ, y: by + m.org[1] * SQ, w: pic.w, h: pic.h, src: pic.src, img: pic.img });
+  const ts = Date.now(); let n = 0;
+  if (opt.walls) for (const [list, wk] of [[m.doors, 'door'], [m.windows, 'glass'], [m.walls, 'wall']]) for (const a of list) {
+    if (n >= MAP_MAX_WALLS) break;
+    putShape(newId(), { t: 'wall', a: [...W(a[0], a[1]), ...W(a[2], a[3])], wk, ...(wk === 'door' ? { open: false } : {}), w: 6, sc: id, ts: ts + n++ });
+  }
+  const nw = n;
+  if (opt.lights) for (const l of m.lights) { const [x, y] = W(l.x, l.y); const c = parseInt(l.c.slice(1), 16), warm = (c >> 16 & 255) > (c & 255) + 40; putShape(newId(), { t: 'light', x, y, r: l.r, c: l.c, i: l.i, fx: warm ? 'flame' : 'none', w: 0, sc: id, ts: ts + n++ }); }
+  fogWrite({ on: true });
+  pushUndo({ op: 'fn', said: `importing ${opt.name}`, undo: () => {
+    if (S.scene === id) setView(S.live);
+    for (const [sid, s] of [...S.shapes]) if (s.sc === id) removeShape(sid);
+    if (shared()) db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); else localStorage.removeItem('tt.scenebg.' + id);
+    STASH.delete(id); setScenes({ scenes: S.scenes.filter(x => x.id !== id) });
+  } });
+  V.x = bx + (m.org[0] + m.sq[0] / 2) * SQ - innerWidth / 2 / V.z; V.y = by + (m.org[1] + m.sq[1] / 2) * SQ - innerHeight / 2 / V.z; requestDraw();
+  toast(`Imported ${opt.name} with ${plural(nw, 'wall', 'walls')} and ${plural(n - nw, 'light', 'lights')}. Only you see it until you reveal it.`);
+}
+function pickMapFile() {
+  const inp = el('input'); inp.type = 'file'; inp.accept = '.dd2vtt,.uvtt,.df2vtt';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) readMapFile(f); }; inp.click();
 }
 // the builder's bar along the top: tools, the light to place, the scene's lighting, and back to playing
 function toggleBuilder(force) {
