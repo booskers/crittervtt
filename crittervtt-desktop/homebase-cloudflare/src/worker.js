@@ -228,6 +228,7 @@ export class Hub extends DurableObject {
   // one message at a time per connection, so nothing sent right after "hello" arrives before the player is known
   webSocketMessage(ws, raw) {
     let m; try { m = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)); } catch { return; }
+    if (!m || typeof m !== 'object') return;   // "null" or a bare number would throw below, outside the chain's catch
     const L = this.liveOf(ws);
     if (++L.queued > MAX_QUEUE) { try { ws.close(4008, 'too many messages'); } catch {} return; }
     this.stat('in'); this.stat('in_' + (typeof m.t === 'string' ? m.t.slice(0, 12) : '?'));
