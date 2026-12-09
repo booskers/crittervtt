@@ -53,13 +53,13 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - Accepted limits: a follower whose owner is offline is not replayed until they return; walks queued while the turn order runs (FOLQ) are lost on reload
 
 ## 5. Universal VTT map import
-- [ ] Drop `.dd2vtt` / `.uvtt` / `.df2vtt` on the board, or "Import map" in the scene menu; always a new scene
-- [ ] Picture via the existing background pipeline (size limits, sharing)
-- [ ] Grid size and offset from the file
-- [ ] Walls; portals → closed doors; windows → walls that pass light and vision
-- [ ] Lights → Critter light kinds with radius and colour
-- [ ] Preview: name, size in squares, counts of walls/doors/lights, tick boxes to skip lights or walls
-- [ ] Check: new scenes start fully fogged (verify current behaviour)
+- [x] Drop `.dd2vtt` / `.uvtt` / `.df2vtt` on the board, or "Import map" in the scene menu; always a new scene
+- [x] Picture via the existing background pipeline (size limits, sharing)
+- [x] Grid size and offset from the file
+- [x] Walls; portals → closed doors; windows → walls that pass light and vision
+- [x] Lights → Critter light kinds with radius and colour
+- [x] Preview: name, size in squares, counts of walls/doors/lights, tick boxes to skip lights or walls
+- [x] Check: new scenes start fully fogged (verify current behaviour) — plain new scenes start unfogged; imported maps turn fog on (see questions.md)
 
 ## 6. Encounter builder (5e, PF2e, Daggerheart)
 - [ ] Party from the seated characters' sheets, editable
