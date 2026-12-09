@@ -160,8 +160,8 @@ Plan rules: nearly everything goes in `crittervtt.html`; shared state through th
 
 - `opencode.jsonc` (repo root) pins the workhorse model `opencode-go/deepseek-v4-pro` and cheap models for
   `explore`/`general`/`verifier`. The `checker` and `reviewer` subagents live in `.opencode/agents/`.
-  For T2 (targets/damage) and T8 (camp), switch the session model to `opencode-go/glm-5.4` first.
-- Feature briefs: `tasks/README.md` — one **fresh session per brief**, order t2 → t1 → t3 → t4 → t5 → t6 → t7 → t8.
+  For T2 (targets/damage) and T8a (cards engine) and T9 (camp), switch the session model to `opencode-go/glm-5.4` first.
+- Feature briefs: `tasks/README.md` — one **fresh session per brief**, order t2 → t1 → t3 → t4 → t5 → t6 → t7 → t8a → t8b → t8c (cards) → t9 (camp).
   Prompt: "Implement tasks/tN-….md. Read AGENTS.md first." The worker calls `checker` for the done-criteria
   and `reviewer` for risky diffs; fixes go back to the same worker session.
 - Unused MCP servers (solidcraft, netlify, shadcn, daytona) are disabled **folder-wide** in `opencode.jsonc`.

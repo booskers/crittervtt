@@ -1,4 +1,4 @@
-# Critter VTT: table features 1–7 and the camp
+# Critter VTT: table features 1–8 and the camp
 
 Decided in a grilling session on 2026-12-05. Work one item at a time; tick it off when it is built **and** checked
 (targeted CDP checks on the local Homebase at desktop and 375×812, plus `npm test`; no full UI sweeps).
@@ -6,10 +6,10 @@ Nearly everything lives in `crittervtt/crittervtt.html`; shared state goes throu
 (`stateWrite`, `putShape`, `persistEnt`), so Homebase (`worker.js`, `server.mjs`) needs no protocol change.
 After each feature: deploy, republish the artifact, push (see the release routine).
 
-Systems: features 1, 3, 4, 5, 7 work for all 11 systems; 2 for systems with health (each in its own terms);
+Systems: features 1, 3, 4, 5, 7, 8 work for all 11 systems; 2 for systems with health (each in its own terms);
 6 for D&D 5e, PF2e and Daggerheart.
 
-Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp.
+Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (cards: 8a → 8b → 8c) → camp.
 
 ---
 
@@ -79,6 +79,73 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [ ] Money per system: 5e/PF2e cp/sp/gp/pp with change-making; Daggerheart handfuls/bags/chests; CoC/V5/SR/generic one number with its name; Blades Coin (+stash); PbtA/Savage/Fate one GM-named number or shops off
 - [ ] Party purse: a shared pot on the table
 - [ ] Loot card: coins split evenly, remainder to the purse; items claimed by players, unclaimed stay in the purse
+
+## 8. Cards
+Decided in a grilling session on 2026-12-09. One generic card engine for all 11 systems, no per-game rules.
+Model: a **design** (template: card list, back, size) → **piles** (live copies on a table, each with an owner:
+table, a person, or the GM) → zones: draw pile, discard, hands, cards on the board.
+- Secrecy is casual: every pile is a lobby doc `lobbies/<CODE>/cards/<pileId>` = `{design, owner, order:[cardIds], …}`;
+  the client hides others' hands and deck order (devtools can peek; say so in a short note in the deck settings)
+- One writer per pile: personal piles → the owner's client; shared piles → the GM's client (no GM online → the
+  lobby owner's; neither → read-only, "waiting for the GM"); players send draw/play requests over the existing `emit` room
+- No card actions (dice, conditions, damage) in v1; no hand limits, turn structure or win conditions
+- Savage Worlds initiative keeps `TRN.deck` and its logic untouched; only its cards are drawn with the engine's 52 faces
+
+### 8a. Engine and play
+- [ ] Pile docs + single-writer request path (GM / owner fallback, read-only when neither is online)
+- [ ] Played cards are board shapes: `kind: 'card'` via `putShape` with `{design, card, faceUp, owner}`; drag, rotate (tap), layers, scene, undo
+- [ ] Card tray: desktop bottom fan (hand) + small stacks for deck/discard; phone collapsed strip → swipeable sheet (like the dice panel); layout direction OK'd from a rough sketch (2026-12-09: board cards, shared pile, count badges, tray with deck tabs, phone strip); final approval on the built version with critter-design tokens
+- [ ] Built-in designs: standard 52 + 2 jokers, 78-card tarot — our own simple faces (pips + design-system icons), no borrowed art
+- [ ] Requests carry an id (a retry never applies twice); no answer in ~5 s → the card snaps back with "GM didn't answer"; lobby owner takes over as writer
+- [ ] A card move writes the pile doc and the card shape in one batch; scene undo restores both together (no duplicates); Rewind restores piles + shapes together
+- [ ] Face-down board cards: only the owner or GM may flip or peek; everyone else sees the back
+- [ ] Several decks per table: named piles, tray tabs per deck
+- [ ] Leaving or removed players: their piles stay, keyed by player id (`meId()`, never `S.uid`); GM gets "Return to deck"
+- [ ] Solo browser mode (no lobby) works through the `persistEnt` solo store; own client writes every pile
+- [ ] Accessibility: keyboard hand (arrows, Enter to play), screen-reader names ("Queen of hearts, face up"), four-colour suit option, shuffle/deal animations respect reduce motion
+- [ ] Check: two clients draw from one shared pile at the same moment → no duplicate; GM goes offline → owner fallback / read-only; tray at 375×812
+- [ ] Deck actions: shuffle, draw N, deal N to people, peek top N (owner/GM), put back top/bottom, reset (gather + reshuffle), search (owner/GM, logged)
+- [ ] Hand actions: play to board face-up/down, discard, give to a person, reveal to all / one person, sort
+- [ ] Board card actions: flip, rotate 90°, move, return to hand, discard, back onto deck (top / bottom / shuffled in)
+- [ ] Discard: anyone looks through; owner/GM takes a card back; reshuffle into the deck
+- [ ] Permissions: GM may act on any pile; players on their own piles and on shared piles when "Players draw freely" is on (per shared pile, default on)
+- [ ] Chat card lines: draws, deals, plays and reveals (card face inline, click to enlarge), searches, peeks, gives, discards from hand, resets; not sorting, board moves/rotations or private flips
+- [ ] Savage Worlds initiative shows its dealt cards with the 52 faces (turn order + small reveal)
+- [ ] Card shapes ignore walls, lights, elevation, follow and targeting, and stay out of the keyboard token list; fog hides them like drawings
+- [ ] Deleting a scene sends its board cards to their pile's discard
+- [ ] Board card size: default 2.5 squares wide × 3.5 tall (card ratio), scales with the grid; resize handle from 1 to 6 squares wide
+- [ ] Hand → board drag: fixed screen size in the hand (~90 px desktop, ~64 px phone); over the map it grows smoothly to its real board size at the current zoom; back over the tray it shrinks, dropping there cancels; reduce motion → instant switch
+- [ ] Look: flat 2D, design system elevation (rounded card, soft shadow; held/dragged card lifts like a flying token); face-down shows the deck back; tapped = 90°; eye icon on a face-down card only you can see
+- [ ] Counts: fan-of-backs badge "5" next to each person in the player list; also on their token's edge while cards are in play on that scene (GM can turn it off); click → which decks, never which cards
+- [ ] Piles: flat with faked depth — deck = top back + 1–4 offset edges by count + count chip; empty = dashed slot; discard = top face-up, slightly rotated, earlier edges peeking; short riffle on shuffle (off with reduce motion); shared piles can sit on the board as one object (deck + discard), personal piles stay in the tray; no 3D (board is 2D canvas, three.js stays Camp-only)
+- [ ] Big hands: fan overlaps tighter past ~10 cards, hover/tap enlarges; past ~20 the hand scrolls sideways; phone sheet shows two rows
+- [ ] GM "Clear cards": all board cards on the current scene go back to their discards in one undoable step
+- [ ] Fair shuffle: Fisher–Yates with `crypto.getRandomValues`, run by the pile's writer
+- [ ] Dev-build invariant: cards across a design's piles + board cards = deck size; warn on mismatch
+- [ ] Piles and board cards save with the table; in a campaign a player's hand carries to the next session; temporary lobbies discard everything
+- [ ] Card drags behave like token drags: only the final position is written; live movement at the ~8/s cursor rate, only when someone else is present
+- [ ] Discoverability: one hands-on tour step, help/command-list entry, CHANGELOG line, website feature line
+
+### 8b. Deck designer and library
+- [ ] Frame templates: per card title, optional picture, short markdown text, corner value, suit/category, copies ×N, optional back override
+- [ ] Per deck: name, back (picture or colour + icon pattern), size preset (poker / tarot / mini / square), frame accent (AA contrast check), description; mockup approved first
+- [ ] Fast entry: paste/import CSV (title, text, value, suit, copies); drop a folder of images → one card each, named after the file
+- [ ] Pictures through the existing picture pipeline (downscaled to ~400 px long side, same limits and sharing as handouts)
+- [ ] Library in the owner's private scope `u<uid>/decks/<id>`; "Add to table" copies the design to `lobbies/<CODE>/decks/<id>` (in autosaves, Rewind, table exports)
+- [ ] `.critterdeck` export/import (JSON with pictures embedded)
+- [ ] Limits: max 200 cards per design; pictures by reference, never inside pile docs; design text capped at a few hundred KB; a deal to many people is one batched write
+- [ ] Table copy is frozen: "Update from library" only when no pile of that design is in play (or after a reset); a design can't be deleted while piles from it exist
+- [ ] Only GMs design decks in v1; players own decks the GM gives them (a pile from a GM design, owned by the player)
+
+### 8c. GM tools
+- [ ] Make people draw / deal: choose people, source pile, count; face-down to them, revealed to the table, or GM-only (table sees "GM dealt 1 to Mira")
+- [ ] Hand visibility per pile, set at creation and locked once play starts: GM decks → GM sees hands; versus games → GM doesn't; GM always sees counts
+- [ ] Versus game setup (GM-hidden hands)
+- [ ] Card-mat scene setting: plain felt background, loose snap grid for card-only play
+
+### 8. Later (not in this plan)
+- Player-made deck designs (needs players to share pictures to the table; check the picture pipeline first)
+- Decks in Critter Notes (own repo `critter-notes/`, its own release)
 
 ## Camp (workshop in progress)
 - Look (12-05, replaces the round campfire diorama): a side-on paper stage. Flat picture layers (backdrop, far, middle, stage, front) facing the viewer, rendered in three.js for real parallax, firelight and shadows; the view only shifts a little; no circular arrangement and no 3D models
