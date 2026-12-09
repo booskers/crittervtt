@@ -3255,7 +3255,7 @@ function leaveLobby() {
   noteSubs.forEach(u => { try { u(); } catch {} }); noteSubs = []; NOTES.clear(); noteSubKey = ''; $('#noteView')?.remove();
   S.plist = []; S.claims = {}; S.plv = 0; S.nv = 0; S.lobbyLoaded = false; claimsReady = false; plPrompted = ''; $('#plPick')?.remove();
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); S.sel = null; S.selIds = new Set(); meas = null;
+  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); shapeHold.clear(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
   MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
@@ -3449,7 +3449,7 @@ async function enterLobby(code) {
   folFirstSnap = false;
   lobbySubs.push(db.collection(base + '/shapes').orderBy('ts', 'desc').limit(1000).onSnapshot(s => {
     const m = new Map(); s.docs.forEach(d => m.set(d.id, d.data()));
-    for (const [id, d] of shapePend) if (m.has(id)) shapePend.delete(id); else m.set(id, S.shapes.get(id) || d);
+    for (const [id, d] of shapePend) m.set(id, S.shapes.get(id) || d);
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
     reorder(); requestDraw(); folDiff(old, m);
   }, () => toast('Lost the live board. Reload to reconnect.')));
@@ -15046,8 +15046,10 @@ async function importMap(m, opt) {
   if (job.errs) { toast(`Imported ${opt.name}, but ${plural(job.errs, 'piece', 'pieces')} didn't save. Check the connection, then undo and import again.`); return; }
   toast(`Imported ${opt.name} with ${plural(nw, 'wall', 'walls')} and ${plural(ops.length - nr, 'light', 'lights')}. Only you see it until you reveal it.`);
 }
-// shapes made here but not written yet (a lobby snapshot keeps them on the board until they are)
-const shapePend = new Map();
+// shapes made or changed here but not written yet: a lobby snapshot keeps the board's copy until the write is through
+// (shapeHold says which paced job holds each one, so an older job's answer doesn't let go of a newer change)
+const shapePend = new Map(), shapeHold = new Map();
+const shapeLetGo = (sid, job) => { if (shapeHold.get(sid) === job) { shapeHold.delete(sid); shapePend.delete(sid); } };
 // many rows at once: 24 per message, a tenth of a second apart, so other writes get through between them.
 // Each op is [path inside the lobby, now]: now() gives the row as it is when its message goes out (null deletes it,
 // undefined skips it), so edits made meanwhile are kept. The job stays with the lobby it started in and stops
@@ -15055,24 +15057,27 @@ const shapePend = new Map();
 async function writePaced(ops, job = {}) {
   job.done = 0; job.errs = 0;
   if (!shared()) { job.done = ops.length; return job; }
-  const path = lobbyPath(), t0 = lobbyToken;
+  const path = lobbyPath(), t0 = lobbyToken, sidOf = rel => rel.startsWith('shapes/') ? rel.slice(7) : '';
+  // shapes changed here keep that change on the board until their row is written
+  for (const [rel] of ops) { const sid = sidOf(rel), d = sid && S.shapes.get(sid); if (d) { shapePend.set(sid, d); shapeHold.set(sid, job); } }
   for (let i = 0; i < ops.length; i += 24) {
     if (job.stop || !shared() || lobbyToken !== t0 || lobbyPath() !== path) { job.stop = true; break; }
     for (const [rel, now] of ops.slice(i, i + 24)) {
       let d; try { d = now(); } catch { d = undefined; }
-      if (d === undefined) continue;
-      const r = db.doc(path + '/' + rel); (d ? r.set(d) : r.delete()).catch(() => { job.errs++; });
+      const sid = sidOf(rel);
+      if (d === undefined) { if (sid) shapeLetGo(sid, job); continue; }
+      const r = db.doc(path + '/' + rel); (d ? r.set(d) : r.delete()).catch(() => { job.errs++; }).finally(() => { if (sid) shapeLetGo(sid, job); });
     }
     job.done = Math.min(ops.length, i + 24);
     if (job.done < ops.length) await new Promise(r => setTimeout(r, 100));
   }
+  if (job.stop) for (const [rel] of ops.slice(job.done)) { const sid = sidOf(rel); if (sid) shapeLetGo(sid, job); }
   return job;
 }
 // shape rows for writePaced: [id, data] writes the shape as it is by then (skipped if erased), [id, null] deletes it
 async function writeShapesPaced(ops, job) {
   if (!shared()) { saveLocalShapes(); job.done = ops.length; return; }
   await writePaced(ops.map(([sid, d]) => ['shapes/' + sid, d ? () => S.shapes.get(sid) : () => null]), job);
-  if (job.stop) for (const [sid] of ops) shapePend.delete(sid);
 }
 async function undoMapImport(id, ops, job, u, mkUndo, quiet) {
   // a revealed map is the players' table now: reveal another scene first (the undo stays)
