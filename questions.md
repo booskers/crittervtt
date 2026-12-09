@@ -18,4 +18,4 @@ up to 200 points (`a: [x0, y0, x1, y1, x2, y2, …]`). Doors stay two-point. Cli
 rows as invalid, so an installed 1.4.0 desktop app at the same table would not see imported walls.
 - A: ship it with the next release, and note it in the changelog: everyone on the table needs the new version (**recommended**)
 - B: keep one row per wall piece, and accept a ~30 s import for big maps
-**Decided 2026-12-09: A.** The next release changelog must say every table member needs the new version.
+**Decided 2026-12-09: A.** Next desktop build only after the whole plan (incl. cards and camp) is done; its changelog must say every table member needs the new version.
