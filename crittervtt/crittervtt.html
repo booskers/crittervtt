@@ -3365,7 +3365,7 @@ function leaveLobby() {
   noteSubs.forEach(u => { try { u(); } catch {} }); noteSubs = []; NOTES.clear(); noteSubKey = ''; $('#noteView')?.remove();
   S.plist = []; S.claims = {}; S.plv = 0; S.nv = 0; S.lobbyLoaded = false; claimsReady = false; plPrompted = ''; $('#plPick')?.remove();
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); shapeHold.clear(); S.sel = null; S.selIds = new Set(); meas = null;
+  folFirstSnap = false; S.lobby = null; S.made = 0; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); shapeHold.clear(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
   MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
@@ -3513,7 +3513,7 @@ async function enterLobby(code) {
   if (tok !== lobbyToken) return 'error';
   if (!snap.exists) return 'missing';
   leaveLobby();
-  S.lobby = code; S.owner = (snap.data() || {}).owner || null; lsSet('tt.lobby', code); try { sessionStorage.setItem('tt.tabLobby', code); } catch {}
+  S.lobby = code; S.owner = (snap.data() || {}).owner || null; S.made = +(snap.data() || {}).ts || 0; lsSet('tt.lobby', code); try { sessionStorage.setItem('tt.tabLobby', code); } catch {}
   updateOwnerUI();
   const base = lobbyPath();
   S.rules = sanitizeRules((snap.data() || {}).rules) || cloneRules(DEFAULT_RULES);
@@ -18257,7 +18257,7 @@ async function askGM(kind, data, ent) {
     const q = newId() + newId();
     if (!shared()) return await gmExec(q, kind, data, { uid: S.uid, who: meId(), host: true });
     return await new Promise(res => {
-      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: S.lobby, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Map() };
+      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: S.lobby + '|' + S.made, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Map() };
       GMQ.wait.set(q, r); r.uiT = setTimeout(() => gmWaitShow(r), 5000); gmSend(r);
     });
   } finally { GMQ.live.delete(key); }
@@ -18270,8 +18270,8 @@ const gmMaybe = (r, a, from) => a.x && [...r.had.keys()].some(p => p !== from) ?
 const gmHad = (r, p, n) => { const c = (r.had.get(p) || 0) + n; if (c > 0) r.had.set(p, c); else r.had.delete(p); };
 function gmSend(r) {
   clearTimeout(r.t); if (GMQ.wait.get(r.q) !== r) return;
-  // the same table (a reconnect re-enters it) keeps the ask alive; another table or none ends it
-  if (!shared() || r.lobby !== S.lobby) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
+  // the same table (a reconnect re-enters it) keeps the ask alive; another table, none, or one made again under the same code ends it
+  if (!shared() || r.lobby !== S.lobby + '|' + S.made) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
   const now = Date.now();
   // no final answer in a minute, or 15 s after Cancel: stop here, with a last cancel so a writer that hasn't run it won't
   if (now - r.t0 > 60000 || (r.x && now - r.xt > 15000)) {
