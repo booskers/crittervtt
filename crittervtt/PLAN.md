@@ -44,11 +44,11 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [x] Not in scope: templates, auras, lighting, walls ignore elevation
 
 ## 4. Follow the leader
-- [ ] Long-press → "Follow…" → pick a leader; players for their own tokens, GM for any / several ("Party follows …")
-- [ ] Followers walk the leader's recorded path in marching order (respecting walls/doors)
-- [ ] Marching order list in the leader's menu, drag to reorder
-- [ ] Moving your own token ends following; chain icon on followers; dotted line while dragging
-- [ ] Paused while the turn order runs
+- [x] Long-press → "Follow…" → pick a leader; players for their own tokens, GM for any / several ("Party follows …")
+- [x] Followers walk the leader's recorded path in marching order (respecting walls/doors)
+- [x] Marching order list in the leader's menu, drag to reorder
+- [x] Moving your own token ends following; chain icon on followers; dotted line while dragging
+- [x] Paused while the turn order runs
 
 ## 5. Universal VTT map import
 - [ ] Drop `.dd2vtt` / `.uvtt` / `.df2vtt` on the board, or "Import map" in the scene menu; always a new scene

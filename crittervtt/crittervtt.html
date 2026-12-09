@@ -88,6 +88,19 @@ a{color:var(--accent-text)}
 .menu > button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:9px;font-weight:700;display:flex;gap:10px;align-items:center}
 .menu > button:hover{background:var(--hover)}
 .menu > button small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+/* follow the leader: the leader picker and the marching-order list in a token's menu */
+.followlist{display:grid;gap:2px;max-height:40vh;overflow-y:auto}
+.followlist>button{border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:9px;font-weight:600;display:flex;align-items:center;gap:8px;min-height:40px;color:var(--ink)}
+.followlist>button:hover{background:var(--hover)}
+.marchlist{display:grid;gap:2px;max-height:38vh;overflow-y:auto}
+.marchrow{display:flex;align-items:center;gap:2px;min-height:40px;padding-right:4px;border-radius:9px;background:var(--hover)}
+.marchrow.drag{box-shadow:var(--shadow-2,0 5px 16px rgba(0,0,0,.45));opacity:.92}
+.marchrow .marchname{flex:1;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.marchrow .marchgrip,.marchrow .marchx{border:0;background:transparent;color:var(--muted);padding:8px 6px;border-radius:8px;display:flex;align-items:center;touch-action:none}
+.marchrow .marchgrip{cursor:grab}
+.marchrow .marchx{cursor:pointer}
+.marchrow .marchgrip:hover,.marchrow .marchx:hover{background:var(--hover);color:var(--ink)}
+.marchrow svg{width:15px;height:15px;flex:none}
 .swrow{display:flex;gap:6px;padding:2px 4px 6px;flex-wrap:wrap}
 .sw{width:30px;height:30px;display:grid;place-items:center;border:0;background:transparent;border-radius:50%}
 .sw span{width:20px;height:20px;border-radius:50%;background:var(--c)}
@@ -1615,6 +1628,7 @@ body.tab #panel .brand{min-height:40px;display:flex;align-items:center}
 body.tab #campTag .camptx{min-height:42px}
 body.tab .cmode,body.tab .chip,body.tab .icon-btn{min-height:40px}
 body.tab .menu > button{min-height:44px}
+body.tab .followlist>button,body.tab .marchrow{min-height:44px}
 body.tab #rollInput,body.tab #rollForm button{min-height:46px}
 body.tab .fwin .fwhead button,body.tab .fwin .fwhead .xbtn{min-width:42px;min-height:42px}
 body.tab #campTag .sessbtn{min-width:42px;min-height:42px}
@@ -1659,6 +1673,7 @@ body.mob .menu{max-width:calc(100vw - 16px);box-sizing:border-box}
 body.mob .menu > button:has(> small){flex-wrap:wrap;row-gap:2px}
 body.mob .menu > button > small{flex-basis:100%}
 body.mob .menu > button{min-height:44px}
+body.mob .followlist>button,body.mob .marchrow{min-height:44px}
 body.mob .ctxmenu{z-index:60}
 /* the chat log hides behind an arrow above the dice */
 body.mob .grab{height:30px}
@@ -3127,7 +3142,11 @@ function putShape(id, data) {
 }
 function removeShape(id) {
   S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); if (S.sel === id) S.sel = [...(S.selIds || [])][0] || null; reorder(); requestDraw();
-  if (shared()) db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr); else saveLocalShapes();
+  if (shared()) db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr); else {
+    // solo: followers whose leader is gone stop following (on a table the sync clears it for everyone)
+    for (const [fid, f] of [...S.shapes]) if (f.t === 'token' && f.fol && f.fol.lead === id) { const { fol, ...rest } = f; putShape(fid, rest); }
+    saveLocalShapes();
+  }
 }
 function addLog(entry, id) {
   if (chatReply && !entry.from && !entry.re && (entry.k === 'msg' || entry.k === 'roll')) { entry = { ...entry, re: chatReply }; setReply(null); }
@@ -3426,8 +3445,8 @@ async function enterLobby(code) {
   subscribeThreads(); loadHidden(); switchChat('table'); subscribeTable(); subscribeEnts(); subscribeHandouts(); subscribeTargets(); noteSubKey = '';
   lobbySubs.push(db.collection(base + '/shapes').orderBy('ts', 'desc').limit(1000).onSnapshot(s => {
     const m = new Map(); s.docs.forEach(d => m.set(d.id, d.data()));
-    S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
-    reorder(); requestDraw();
+    const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
+    reorder(); requestDraw(); folDiff(old, m);
   }, () => toast('Lost the live board. Reload to reconnect.')));
   if (room) {
     try {
@@ -5332,6 +5351,24 @@ function draw() {
   if (act && act.kind === 'bwall') drawBuilderShape({ t: 'wall', a: act.a, wk: builder.wk });
   if (flickering) setTimeout(requestDraw, 70);
   if (act && act.walk && (act.dx || act.dy) && act.path !== undefined) { const s = S.shapes.get(act.lead); if (s) drawMovePath(s, act.path || [[s.x, s.y], [act.tx, act.ty]], !act.path); }
+  // while a token is dragged, the follow links: a dotted line from each follower to the token it walks behind
+  if (act && act.kind === 'move') {
+    ctx.save(); ctx.setLineDash([4 / V.z, 5 / V.z]); ctx.lineWidth = 1.6 / V.z; ctx.strokeStyle = T.accent || '#c9a45c'; ctx.globalAlpha = 0.85;
+    const seen = new Set();
+    const folPt = fid => { const s2 = S.shapes.get(fid); if (!s2) return null; return moving && moving.has(fid) ? at(fid, s2) : tokPos(s2); };
+    for (const id of act.ids) {
+      const s2 = S.shapes.get(id); if (!s2 || s2.t !== 'token') continue;
+      const links = [];
+      if (s2.fol && s2.fol.lead) links.push([id, s2.fol.lead]);
+      for (const [fid, f] of S.order) if (f.t === 'token' && f.fol && f.fol.lead === id) links.push([fid, id]);
+      for (const [a, b] of links) {
+        const key = a < b ? a + '|' + b : b + '|' + a; if (seen.has(key)) continue; seen.add(key);
+        const pa = folPt(a), pb = folPt(b); if (!pa || !pb) continue;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
   if (mvd) { const ls = S.shapes.get(act.lead); drawMoveRuler(ls, mvd[0], mvd[1], ls && act.e0 !== undefined ? elevSquares(ls.elev) - act.e0 : 0); }
   for (const p of S.peers) { if (!p.sameTab && p.presence && p.presence.d && peerHere(p)) drawShape(p.presence.d, 0.5); }
   if (act && act.kind === 'draw') drawShape(act.shape, 1);
@@ -5709,9 +5746,11 @@ function endPointer(e) {
   else if (act.kind === 'move' && act.walk) {
     const before = S.shapes.get(act.lead), path = act.path;
     if (before && path && path.length > 1) {
-      const end = path[path.length - 1], { mv, ...b0 } = before, L = pathLen(path);
+      const end = path[path.length - 1], { mv, fol, ...b0 } = before, L = pathLen(path);
       putShape(act.lead, { ...b0, x: end[0], y: end[1], mv: { p: path.slice(0, 80), at: Date.now(), d: Math.round(Math.max(260, Math.min(2600, L / SQ * 110))), k: newId() } });
+      if (fol) unfollow(act.lead, fol.lead);   // moving your own token ends following for it
       pushUndo({ op: 'set', id: act.lead, before });
+      folOnLeaderWalk(act.lead);
     } else if (path === null && (act.dx || act.dy)) toast('No way through: walls or tokens block that spot. Hold Alt to drag freely.');
   }
   else if (act.kind === 'wallend') {
@@ -5724,7 +5763,12 @@ function endPointer(e) {
   }
   else if (act.kind === 'move' && (act.dx || act.dy)) {
     const d = moveDelta(S.shapes.get(act.lead), act.dx, act.dy), items = [];
-    if (d[0] || d[1]) for (const id of act.ids) { const before = S.shapes.get(id); if (before) { putShape(id, translated(before, d[0], d[1])); items.push({ id, before }); } }
+    if (d[0] || d[1]) for (const id of act.ids) {
+      const before = S.shapes.get(id); if (!before) continue;
+      const { fol, ...b0 } = before;   // moving your own token ends following for it
+      putShape(id, translated(b0, d[0], d[1])); items.push({ id, before });
+      if (fol) unfollow(id, fol.lead);
+    }
     if (items.length) pushUndo({ op: 'sets', items });
   } else if (act.kind === 'marquee' || act.kind === 'lasso') finishAreaSelect(act);
   else if (act.kind === 'erase' && act.items.length) pushUndo({ op: 'del', items: act.items });
@@ -9535,6 +9579,101 @@ function openTokMenu(id, x, y) {
     if (g && amGM()) { if (TRN.active) item('Roll group initiative', 'One roll for the whole group', () => groupInitiative(s.grp)); item('Ungroup', 'The tokens stay where they are', () => ungroup(s.grp)); }
   }
   const mine = amGM() || s.uid === meId() || (e && e.owner === meId());
+  // follow the leader: a player walks their own token(s) behind another token; the GM does it for any, several at once
+  if (!isSpectator() && (amGM() || mayTouch(s))) {
+    const targets = () => {
+      const cur = S.shapes.get(id); if (!cur) return [];
+      const sc = cur.sc || 'main';
+      return (S.selIds.has(id) ? [...S.selIds] : [id]).filter(x => { const t = S.shapes.get(x); return !!t && t.t === 'token' && mayTouch(t) && (t.sc || 'main') === sc; });
+    };
+    const cur0 = S.shapes.get(id);
+    const curLead = cur0 && cur0.fol && S.shapes.get(cur0.fol.lead);
+    const pickBtn = el('button', '', amGM() ? 'Party follows …' : 'Follow…');
+    pickBtn.type = 'button'; pickBtn.setAttribute('role', 'menuitem');
+    pickBtn.append(el('small', '', curLead ? `Walks behind ${clampStr(folName(curLead), 24)} — pick another or stop` : 'Walk behind another token; the party follows in marching order'));
+    pickBtn.onclick = () => {
+      m.textContent = ''; m.append(el('div', 'sec-label', 'Walk behind…'));
+      const ts = targets();
+      const c0 = S.shapes.get(id);
+      if (c0 && c0.fol) {
+        const stop = el('button', '', 'Stop following'); stop.type = 'button'; stop.setAttribute('role', 'menuitem');
+        stop.append(el('small', '', ts.length > 1 ? 'These tokens walk on their own again' : 'This token walks on its own again'));
+        stop.onclick = () => { ts.forEach(t => followSet(t, null)); closeTokMenu(); };
+        m.append(stop);
+      }
+      const list = el('div', 'followlist');
+      const cand = [...S.order].filter(([cid, c]) => c.t === 'token' && cid !== id && !ts.includes(cid) && !(c.gm && !amGM()));
+      if (!cand.length) list.append(el('p', 'hint pophint', 'No other token here to follow.'));
+      for (const [cid, c] of cand) {
+        const b = el('button', '', folName(c)); b.type = 'button'; b.setAttribute('role', 'menuitem');
+        b.onclick = () => {
+          const t2 = targets(); if (!t2.length) return;
+          t2.forEach(x => followSet(x, cid));
+          closeTokMenu(); requestDraw();
+          toast(t2.length > 1 ? `The party follows ${folName(c)}.` : `Following ${folName(c)}.`);
+        };
+        list.append(b);
+      }
+      m.append(list);
+      m.append(el('p', 'hint pophint', 'Followers walk the path the leader walked, in marching order. Moving a follower by hand ends its following.'));
+    };
+    m.append(pickBtn);
+    // the marching order: who walks behind this token and in what order; drag (or arrow keys) to reorder
+    const folIds = followersOf(id);
+    if (folIds.length) {
+      m.append(el('div', 'sec-label', amGM() ? 'Party follows' : 'Followed by'));
+      const list = el('div', 'marchlist');
+      const commitMarch = () => {
+        const L = S.shapes.get(id); if (!L) return;
+        const fset = new Set(followersOf(id));
+        const now = [...list.children].map(r => r.dataset.id).filter(x => fset.has(x));
+        if (now.join(',') !== marchOf(L).filter(x => fset.has(x)).join(',')) putShape(id, { ...L, march: now });
+      };
+      const order0 = marchOf(S.shapes.get(id)).filter(x => folIds.includes(x));
+      for (const fid of order0.concat(folIds.filter(x => !order0.includes(x)))) {
+        const f = S.shapes.get(fid); if (!f) continue;
+        const row = el('div', 'marchrow'); row.dataset.id = fid;
+        if (mine) {
+          const grip = el('button', 'marchgrip'); grip.type = 'button'; grip.innerHTML = icon('move');
+          grip.title = 'Drag to change the marching order, or use the arrow keys'; grip.setAttribute('aria-label', `Marching order for ${clampStr(folName(f), 20)}: drag, or use the arrow keys`);
+          grip.addEventListener('keydown', e2 => {
+            const d = e2.key === 'ArrowUp' ? -1 : e2.key === 'ArrowDown' ? 1 : 0; if (!d) return;
+            e2.preventDefault(); e2.stopPropagation();
+            const rr = [...list.children], i = rr.indexOf(row), j = i + d;
+            if (j < 0 || j >= rr.length) return;
+            if (d < 0) row.before(rr[j]); else row.after(rr[j]);
+            commitMarch(); grip.focus();
+          });
+          row.addEventListener('pointerdown', e2 => {
+            if (e2.target.closest('.marchx') || e2.button > 0) return;
+            e2.preventDefault();
+            const mv = e3 => {
+              let before = null;
+              for (const r of list.children) { if (r === row) continue; const b = r.getBoundingClientRect(); if (e3.clientY < b.top + b.height / 2) { before = r; break; } }
+              if (before) { if (row.nextElementSibling !== before) list.insertBefore(row, before); }
+              else if (list.lastElementChild !== row) list.append(row);
+            };
+            const up = () => {
+              row.classList.remove('drag');
+              window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+              commitMarch();
+            };
+            row.classList.add('drag');
+            try { row.setPointerCapture(e2.pointerId); } catch {}
+            // the window hears the whole drag, so a finger or mouse that slides off the row still reorders it
+            window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+          });
+          const x = el('button', 'marchx'); x.type = 'button'; x.innerHTML = icon('trash-can');
+          x.title = `Stop ${clampStr(folName(f), 20)} following`; x.setAttribute('aria-label', x.title);
+          x.onclick = () => { followSet(fid, null); closeTokMenu(); };
+          row.append(grip, el('span', 'marchname', folName(f)), x);
+        } else row.append(el('span', 'marchname', folName(f)));
+        list.append(row);
+      }
+      m.append(list);
+      if (mine) m.append(el('p', 'hint pophint', 'Drag to change the marching order; the first follower sets off first.'));
+    }
+  }
   if (mine) {
     // these open in place, so several conditions can be ticked without reopening the menu
     const panelBtn = (label, sub, fill) => { const b = el('button', '', label); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.append(el('small', '', sub)); b.onclick = () => { m.textContent = ''; m.append(el('div', 'sec-label', clampStr(s.name || 'Token', 30))); fill(m); }; m.append(b); };
@@ -12219,6 +12358,7 @@ function stateWrite(name, data) {
   if (shared()) db.doc(`${lobbyPath()}/state/${name}`).set(name === 'tracks' ? TRK : name === 'fx' ? FX : TRN).catch(writeErr);
   else saveSoloState();
   if (name === 'fx') { applyFx(); return; }
+  if (name === 'turns') folClockSync();
   renderTrackers(); renderTurns(); renderChatBar();
 }
 function turnPut(id, data) {
@@ -12259,6 +12399,7 @@ function subscribeTable() {
   lobbySubs.push(db.doc(`${lobbyPath()}/state/turns`).onSnapshot(s => {
     const d = s.exists ? s.data() : {}, was = TRN.active;
     TRN = { active: !!d.active, round: Math.max(1, Math.trunc(Number(d.round)) || 1), cur: typeof d.cur === 'string' ? d.cur : '', deck: Array.isArray(d.deck) ? d.deck : [] };
+    folClockSync();
     if (TRN.active && !was) { turnHidden = false; toast('The lobby owner started a fight. Roll or join the turn order.'); }
     renderTurns(); renderChatBar();
   }, () => {}));
@@ -14788,8 +14929,11 @@ function tokPos(s) {
   const m = s.mv; if (!m || !Array.isArray(m.p) || m.p.length < 2) return s;
   const key = m.k || ''; let t0 = walkStart.get(key);
   if (t0 === undefined) { t0 = (m.at && Date.now() - m.at < 1500) ? performance.now() : -1e9; walkStart.set(key, t0); if (walkStart.size > 200) walkStart.delete(walkStart.keys().next().value); }
-  const k = (performance.now() - t0) / (m.d || 600); if (k >= 1) return s;
-  requestDraw();
+  // a following replay (mv.f) waits its place in the marching order (mv.wait) and holds still while the turn order runs
+  let now = performance.now();
+  if (m.f) { folClockSync(); now = FOLC.hold ? FOLC.since - FOLC.acc : now - FOLC.acc; }
+  const k = (now - t0 - (m.wait || 0)) / (m.d || 600); if (k >= 1) return s;
+  if (!m.f || !FOLC.hold) requestDraw();
   // walk the path at an even pace
   const segs = []; let tot = 0; for (let i = 1; i < m.p.length; i++) { const L = Math.hypot(m.p[i][0] - m.p[i - 1][0], m.p[i][1] - m.p[i - 1][1]); segs.push(L); tot += L; }
   let d = tot * (1 - Math.pow(1 - Math.max(0, k), 2)), i = 0;
@@ -14882,6 +15026,102 @@ function drawMovePath(s, path, blockedTo) {
   ctx.restore();
   const label = blockedTo ? 'No way through' : moveText(sq, mv) + (so ? (spd === 0 ? ` · can't move (${so.why})` : ` of ${fmtNum(spd)}${mv.unit === 'in' ? '"' : ' ' + mv.unit}${so.why ? ` (${so.why})` : ''}`) : '') + (over && spd ? ' · over speed' : '');
   drawPill(end[0], end[1] - R - 20 / z, label, col);
+}
+
+/* ---------------- follow the leader: marching order and path replay ---------------- */
+// Following lives on the tokens themselves: a follower gets fol { lead }, the leader keeps march [ids] in order.
+// When the leader's walk lands (a fresh mv), whoever plays each follower writes that follower's END position
+// and a replay mv — the leader's recorded waypoints, stepped in from where the follower stands, staggered by
+// marching order (mv.wait). One write per move, never per frame; the replay itself plays on every page through
+// tokPos. A replayed walk (mv.f) is never replayed again, so following can't ping-pong. Following holds still
+// while the turn order runs (a turn is current): the pause clock freezes the replays and they pick up when it stops.
+const FOLLOW_GAP = 320;                    // ms between followers setting off, by marching order
+let FOLSEEN = new Set();                   // leader:mv.k pairs already handled, so echoes don't replay twice
+const FOLQ = new Set();                    // leaders that walked while the turn order was running
+const FOLC = { hold: false, since: 0, acc: 0 };
+const folHold = () => TRN.active && !!TRN.cur;
+function folClockSync() {
+  const h = folHold(), now = performance.now();
+  if (h === FOLC.hold) return;
+  if (h) { FOLC.hold = true; FOLC.since = now; }
+  else { FOLC.acc += now - FOLC.since; FOLC.hold = false; folFlush(); }
+  requestDraw();
+}
+const followersOf = leadId => { const out = []; for (const [id, s] of S.shapes) if (s.t === 'token' && s.fol && s.fol.lead === leadId) out.push(id); return out; };
+const marchOf = L => (L && Array.isArray(L.march) ? L.march.filter(x => S.shapes.has(x)) : []);
+const marchIndexOf = (L, fid) => { const m = marchOf(L), i = m.indexOf(fid); return i < 0 ? m.length : i; };
+const folName = s2 => clampStr((s2 && (s2.name || (s2.ent && ((ENTS.get(s2.ent) || {}).data || {}).name))) || 'Token', 30);
+// start (leadId) or stop (null) following: the follower's fol field and the leader's march list stay in step
+function followSet(fid, leadId) {
+  const f = S.shapes.get(fid); if (!f || fid === leadId) return;
+  const old = f.fol && f.fol.lead;
+  if (old && old !== leadId) { const O = S.shapes.get(old); if (O) putShape(old, { ...O, march: marchOf(O).filter(x => x !== fid) }); }
+  if (leadId) {
+    putShape(fid, { ...f, fol: { lead: leadId } });
+    const L = S.shapes.get(leadId);
+    if (L) putShape(leadId, { ...L, march: marchOf(L).filter(x => x !== fid).concat(fid) });
+  } else {
+    const { fol, ...rest } = f; putShape(fid, rest);
+    if (old) { const O = S.shapes.get(old); if (O) putShape(old, { ...O, march: marchOf(O).filter(x => x !== fid) }); }
+  }
+  requestDraw();
+}
+// the leader's march drops a follower whose fol was already stripped (a move by hand)
+function unfollow(fid, leadId) {
+  const L = S.shapes.get(leadId); if (!L) return;
+  const m = marchOf(L); if (m.includes(fid)) putShape(leadId, { ...L, march: m.filter(x => x !== fid) });
+}
+// one follower's replay: the leader's waypoints (never re-pathfound), stepped in from where it stands
+function folReplay(fid, L) {
+  const f = S.shapes.get(fid); if (!f || !L || !L.mv || !Array.isArray(L.mv.p) || L.mv.p.length < 2) return;
+  if (act && act.ids && act.ids.includes(fid)) return;   // it's being moved by hand right now
+  const path = L.mv.p, end = path[path.length - 1];
+  let p = path;
+  if (Math.hypot(f.x - path[0][0], f.y - path[0][1]) > 2) {
+    // step in from the follower's square, unless a wall is in the way — then it simply starts on the path
+    const crosses = sceneWalls().some(w => blocksMove(w) && segsCross(f.x, f.y, path[0][0], path[0][1], w.a[0], w.a[1], w.a[2], w.a[3]));
+    if (!crosses) p = [[r1(f.x), r1(f.y)], ...path];
+  }
+  const d = reduceMotion.matches ? 1 : Math.round(Math.max(260, Math.min(2600, pathLen(p) / SQ * 110)));
+  putShape(fid, { ...f, x: end[0], y: end[1], mv: { p: p.slice(0, 84), at: Date.now(), d, k: newId(), f: 1, wait: marchIndexOf(L, fid) * FOLLOW_GAP } });
+}
+// the leader walked: every follower this page plays replays it (the others' pages do the same for theirs).
+// Whoever plays the follower writes its replay; the GM steps in only for tokens nobody else plays, so a
+// player's token is written once, by the player's own page.
+const folForeign = f => {
+  if (f.pu) return f.pu !== meId();
+  const e = f.ent && ENTS.get(f.ent);
+  if (e) return e.owner !== meId();
+  return !!f.uid && f.uid !== (S.uid || 'local') && f.uid !== meId();
+};
+function folDrive(leadId) {
+  const L = S.shapes.get(leadId); if (!L || L.t !== 'token' || !L.mv || !Array.isArray(L.mv.p) || L.mv.p.length < 2) return;
+  for (const fid of followersOf(leadId)) {
+    const f = S.shapes.get(fid);
+    if (!f || !mayTouch(f) || (f.gm && !amGM()) || (amGM() && folForeign(f)) || ((f.sc || 'main') !== (L.sc || 'main'))) continue;
+    folReplay(fid, L);
+  }
+}
+function folOnLeaderWalk(leadId) {
+  const L = S.shapes.get(leadId);
+  if (!L || L.t !== 'token' || !L.mv || !Array.isArray(L.mv.p) || L.mv.p.length < 2 || L.mv.f) return;
+  const key = leadId + ':' + (L.mv.k || L.mv.at);
+  if (FOLSEEN.has(key)) return;
+  FOLSEEN.add(key); if (FOLSEEN.size > 300) FOLSEEN = new Set([...FOLSEEN].slice(-150));
+  if (folHold()) { FOLQ.add(leadId); return; }   // the turn order is running: the party waits for it to stop
+  folDrive(leadId);
+}
+function folFlush() { if (!FOLQ.size) return; const qs = [...FOLQ]; FOLQ.clear(); for (const leadId of qs) folDrive(leadId); }
+// what the board sync brought in: followers replay a leader's fresh walk; following whose leader is gone clears itself
+function folDiff(old, now) {
+  for (const [id, s] of now) {
+    if (s.t === 'token' && s.fol && s.fol.lead && !now.has(s.fol.lead) && mayTouch(s) && !(s.gm && !amGM())) { const { fol, ...rest } = s; putShape(id, rest); }
+  }
+  for (const [id, s] of now) {
+    if (s.t !== 'token' || !s.mv || !s.mv.k || !s.mv.at || Date.now() - s.mv.at > 15000) continue;
+    const o = old.get(id);
+    if (!o || !o.mv || o.mv.k !== s.mv.k) folOnLeaderWalk(id);
+  }
 }
 
 /* ---------------- the GM layer: things only the lobby owner sees ---------------- */
@@ -15217,6 +15457,16 @@ function drawTokenExtras(s) {
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, bh / 2); else ctx.rect(bx - bw / 2, by - bh / 2, bw, bh);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#f3efe6'; ctx.fillText(txt, bx, by + 0.5);
+    ctx.restore();
+  }
+  // the chain mark: this token walks behind another (follow the leader); it rides the drawn token, lifted or not
+  if (s.fol && s.fol.lead && S.shapes.has(s.fol.lead)) {
+    const im = condIconImg('manacles');
+    const bx = s.x - R * 0.74, by = cy + R * 0.74, rr = Math.max(6.5, SQ * 0.16);
+    ctx.save();
+    ctx.fillStyle = T.accent || '#c9a45c'; ctx.strokeStyle = 'rgba(10,11,14,.9)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(bx, by, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (im) ctx.drawImage(im, bx - rr * 0.62, by - rr * 0.62, rr * 1.24, rr * 1.24);
     ctx.restore();
   }
 }
