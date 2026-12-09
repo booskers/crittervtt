@@ -267,6 +267,14 @@ export class Hub extends DurableObject {
     try { return json({ data: await ddbRequest(m) }); } catch (e) { return json({ error: String((e && e.message) || e).slice(0, 300) }, 502); }
   }
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch {} }
+  // a private scope nobody listens to stays out of memory (a GM's deck library can be many MB in one hub):
+  // its documents are read one row at a time, and it is loaded whole only when someone subscribes
+  cold(scope) { return scope[0] === 'u' && !this.subs.has(scope) && !this.scopes.has(scope); }
+  docGet(scope, path) {
+    if (!this.cold(scope)) return this.scopeData(scope).get(path);
+    const r = this.sql.exec('SELECT data FROM docs WHERE k = ?', scope + SEP + path).toArray()[0];
+    return r ? JSON.parse(r.data) : undefined;
+  }
   scopeData(scope) {
     let m = this.scopes.get(scope);
     if (!m) {
@@ -319,8 +327,10 @@ export class Hub extends DurableObject {
     for (const [p, d] of data) {
       const s = JSON.stringify(d), h = (await hex(s)).slice(0, 24); size += s.length;
       if (where.has(h)) { man[p] = [h, where.get(h)]; continue; }
-      if (packSize && packSize + s.length > PACK_MAX) { packs.push([pk, pack]); pack = {}; packSize = 0; pk = newPack(); }
-      pack[h] = s; packSize += s.length; where.set(h, pk); man[p] = [h, pk];
+      // the pack is stored as JSON, so each document counts as it will be written there (its quotes escaped)
+      const sl = JSON.stringify(s).length + h.length + 4;
+      if (packSize && packSize + sl > PACK_MAX) { packs.push([pk, pack]); pack = {}; packSize = 0; pk = newPack(); }
+      pack[h] = s; packSize += sl; where.set(h, pk); man[p] = [h, pk];
     }
     if (packSize) packs.push([pk, pack]);
     const sig = (await hex(JSON.stringify(Object.fromEntries(Object.entries(man).map(([p, [h]]) => [p, h]))))).slice(0, 24);
@@ -382,8 +392,8 @@ export class Hub extends DurableObject {
       if (s.length > 300 * 1024) return 'too large';
       this.run('INSERT OR REPLACE INTO audio (id, data) VALUES (?, ?)', id, s); return;
     }
-    const scope = scopeOf(op.path), data = this.scopeData(scope);
-    const old = data.get(op.path), oldLen = old === undefined ? 0 : op.path.length + JSON.stringify(old).length;
+    const scope = scopeOf(op.path), cold = this.cold(scope), data = cold ? null : this.scopeData(scope);
+    const old = cold ? this.docGet(scope, op.path) : data.get(op.path), oldLen = old === undefined ? 0 : op.path.length + JSON.stringify(old).length;
     let d = null;
     if (op.op !== 'delete') {
       d = op.data && typeof op.data === 'object' ? op.data : {};
@@ -391,13 +401,13 @@ export class Hub extends DurableObject {
       if (isLobbyRoot(op.path)) d = guardLobbyRoot(data, op.path, ws.uid, op.op, d);
       const s = JSON.stringify(d);
       if (s.length > MAX_DOC) return 'too large';
-      const size = this.scopeSize(scope) - oldLen + op.path.length + s.length;
+      const size = cold ? 0 : this.scopeSize(scope) - oldLen + op.path.length + s.length;
       if (scope[0] === 'L' && size > oldLen && (size > MAX_LOBBY_BYTES || (old === undefined && data.size >= MAX_LOBBY_DOCS))) return 'quota: this table is full (64 MB). Remove pictures or Library entries to make room.';
-      data.set(op.path, d); this.run('INSERT OR REPLACE INTO docs (k, data) VALUES (?, ?)', scope + SEP + op.path, s);
-      this.sizes.set(scope, size);
+      if (data) { data.set(op.path, d); this.sizes.set(scope, size); }
+      this.run('INSERT OR REPLACE INTO docs (k, data) VALUES (?, ?)', scope + SEP + op.path, s);
     } else {
       if (isLobbyRoot(op.path) && guardLobbyRoot(data, op.path, ws.uid, 'delete', true) === undefined) return 'not allowed: only the owner can close this table';
-      data.delete(op.path); this.run('DELETE FROM docs WHERE k = ?', scope + SEP + op.path);
+      if (data) data.delete(op.path); this.run('DELETE FROM docs WHERE k = ?', scope + SEP + op.path);
       if (this.sizes.has(scope)) this.sizes.set(scope, this.sizes.get(scope) - oldLen);
     }
     for (const s of this.subs.get(scope) || []) this.send(s, { t: 'chg', scope, p: op.path, d });
@@ -437,7 +447,7 @@ export class Hub extends DurableObject {
         if (isAudio(m.path)) { const r = this.sql.exec('SELECT data FROM audio WHERE id = ?', m.path.slice(6)).toArray()[0]; return ack(r ? { exists: true, data: JSON.parse(r.data) } : { exists: false }); }
         if (!validPath(m.path)) return ack({ error: 'bad path' });
         const scope = scopeOf(m.path); if (!scope || !mayRead(ws.uid, scope)) return ack({ error: 'not allowed' });
-        const d = this.scopeData(scope).get(m.path);
+        const d = this.docGet(scope, m.path);
         return ack({ exists: d !== undefined, data: d });
       }
       case 'write': {

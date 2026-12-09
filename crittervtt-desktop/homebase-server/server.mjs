@@ -224,7 +224,7 @@ async function handle(ws, m) {
       if (isAudio(m.path)) { try { return ack({ exists: true, data: JSON.parse(await readFile(audioFile(m.path), 'utf8')) }); } catch { return ack({ exists: false }); } }
       if (!validPath(m.path)) return ack({ error: 'bad path' });
       const scope = scopeOf(m.path); if (!scope || !mayRead(ws.uid, scope)) return ack({ error: 'not allowed' });
-      const d = (await scopeData(scope)).get(m.path);
+      const d = (await scopeData(scope)).get(m.path); coolSoon(scope);
       return ack({ exists: d !== undefined, data: d });
     }
     case 'write': {
@@ -314,7 +314,7 @@ async function writeOne(ws, op) {
     if (isLobbyRoot(op.path) && guardLobbyRoot(data, op.path, ws.uid, 'delete', true) === undefined) return 'not allowed: only the owner can close this table';
     data.delete(op.path); if (sizes.has(scope)) sizes.set(scope, sizes.get(scope) - oldLen);
   }
-  saveSoon(scope); if (scope[0] === 'L') dirty.add(scope);
+  saveSoon(scope); if (scope[0] === 'L') dirty.add(scope); coolSoon(scope);
   for (const s of subs.get(scope) || []) send(s, { t: 'chg', scope, p: op.path, d });
 }
 // a scope nobody listens to any more is dropped from memory once it's on disk, so only open tables use memory
@@ -324,9 +324,16 @@ function unsubscribe(ws, scope) {
   set.delete(ws);
   if (set.size || scope === 'g') return;
   subs.delete(scope);
-  const drop = () => { if (subs.has(scope)) return; if (saveT.has(scope)) { setTimeout(drop, 2000); return; } scopes.delete(scope); sizes.delete(scope); };
+  dropSoon(scope);
+}
+const dropping = new Set();
+function dropSoon(scope) {
+  if (dropping.has(scope)) return; dropping.add(scope);
+  const drop = () => { if (subs.has(scope)) { dropping.delete(scope); return; } if (saveT.has(scope)) { setTimeout(drop, 2000); return; } dropping.delete(scope); scopes.delete(scope); sizes.delete(scope); };
   setTimeout(drop, 2000);
 }
+// a private scope nobody listens to (a GM's deck library can be many MB) is read for one call and let go again
+const coolSoon = scope => { if (scope && scope[0] === 'u' && !subs.has(scope)) dropSoon(scope); };
 function leaveRoom(ws, room) {
   const peer = ws.rooms.get(room); if (!peer) return;
   ws.rooms.delete(room); const r = rooms.get(room); if (r) { r.delete(peer); if (!r.size) rooms.delete(room); else announcePeers(room); }
