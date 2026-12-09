@@ -876,7 +876,7 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .badge.tone-info{background:var(--accent-soft);color:var(--accent-text)}
 
 /* the target strip on a roll card */
-.tgs{display:grid;gap:6px;margin-top:6px;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.tgs{display:grid;gap:6px;margin-top:6px;padding:8px 9px;border-radius:8px;background:var(--panel-2);box-shadow:var(--shadow-1)}
 .tgshead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
 .tgshead .gi{width:16px;height:16px;color:var(--accent-text)}
 .tgshead .tglabel{font-size:12.5px;font-weight:700;color:var(--accent-text)}
@@ -884,17 +884,17 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .tgsrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .tgsname{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:14ch}
 .tgsnum{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.tgbtn{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
+.tgbtn{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 9px;border:0;border-radius:7px;background:var(--panel);box-shadow:var(--shadow-1);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s}
 .tgbtn .gi{width:14px;height:14px;color:var(--muted)}
 .tgbtn:hover{background:var(--hover)}
 .tgbtn.healbtn{color:var(--good)}
 .tgbtn.healbtn .gi{color:var(--good)}
-.tgbtn.undobtn{color:var(--accent-text);border-color:var(--accent-soft)}
-.tgbtn.tgall{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-soft)}
+.tgbtn.undobtn{color:var(--accent-text)}
+.tgbtn.tgall{background:var(--accent-soft);color:var(--accent-text)}
 .tgshead .ssel{min-width:0;max-width:150px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);color:var(--ink);font:inherit;font-size:12px}
 .tgtbtn{display:inline-flex;align-items:center;gap:5px}
 .tgtbtn .gi{width:15px;height:15px;color:var(--accent-text)}
-@media (max-width:520px){.tgsrow{gap:6px}.tgbtn{min-height:38px;padding:7px 10px;font-size:12px}}
+@media (max-width:520px){.tgsrow{gap:6px}.tgbtn{min-height:44px;padding:7px 10px;font-size:12px}}
 
 /* roller */
 .roller{border-top:1px solid var(--line);padding:10px 12px 12px;display:grid;gap:9px;flex:none;max-height:64%;overflow-y:auto;background:color-mix(in srgb,var(--panel-2) 70%,transparent)}
@@ -3242,6 +3242,7 @@ let lobbySubs = [], lobbyToken = 0;
 function leaveLobby() {
   flushNotes();   // (notes being typed go to the table they were written at)
   // the lobby owner leaving ends the session that was running
+  dropMyTargets();
   if (SESS && S.lobby && isOwner()) stopSession(true);
   lobbySubs.forEach(u => { try { u(); } catch {} }); lobbySubs = [];
   if (lobbyRoom) { lobbyRoom.leave().catch(() => {}); lobbyRoom = null; }
@@ -7998,7 +7999,7 @@ const SHEETS = {
         HB.grid('hdr', HB.text('name', 'Character name', 'big'), HB.grid('hdr-sub', HB.text('ancestry', 'Ancestry & heritage'), HB.text('background', 'Background'), HB.text('class', 'Class'), HB.num('level', 'Level', 1, '', 1, 20), HB.num('dc', 'Target DC (optional)', '', '', 0, 60))),
         HB.box('Ability modifiers', 'pf-abil', AB.map(([k, l]) => HB.el('div', 'pfab', el('span', 'abl', l), HB.out(() => sgn(sn(k, 0)), 'abm', () => [`1d20${plus(sn(k, 0))}${vsDC()}`, l + ' check', { rt: 'check', ab: k }]), HB.num(k, 'Modifier', 0, 'abs', -5, 10)))),
         HB.grid('pf-mid',
-          HB.box('Defenses', '', HB.grid('combat3', HB.num('ac', 'Armor class', 10, 'shield'), HB.num('hp', 'Hit points', 10, 'big'), HB.num('hpmax', 'Max HP', 10)),
+          HB.box('Defenses', '', HB.grid('combat3', HB.num('ac', 'Armor class', 10, 'shield'), HB.num('hp', 'Hit points', 10, 'big'), HB.num('hpmax', 'Max HP', 10), HB.num('hptemp', 'Temp HP', 0)),
             rankRow('fort', 'Fortitude', 'con'), rankRow('ref', 'Reflex', 'dex'), rankRow('will', 'Will', 'wis'), rankRow('perc', 'Perception', 'wis'),
             HB.el('div', 'dsrow', el('span', 'pn', 'Hero points'), HB.dots('hero', 3, 'diamond', 'Hero points')),
             HB.el('div', 'dsrow', el('span', 'pn', 'Dying'), HB.dots('dying', 4, 'sq', 'Dying'), HB.num('wounded', 'Wounded', 0, 'tiny', 0, 9)),
@@ -12698,6 +12699,7 @@ async function claimPlayer(pid, pw, back) {
   const ts = Date.now();
   for (const [id, c] of Object.entries(S.claims)) if (c.uid === S.uid && id !== pid) { delete S.claims[id]; db.doc(`${lobbyPath()}/claims/${id}`).delete().catch(() => {}); }
   S.claims[pid] = { uid: S.uid, ts };
+  dropMyTargets();
   try { await db.doc(`${lobbyPath()}/claims/${pid}`).set({ uid: S.uid, ts }); } catch (e) { writeErr(e); return 'error'; }
   lsSet('tt.pl.' + S.lobby, pid); heldSeat = { lobby: S.lobby, pid };
   onIdentity(); if (!back) toast(`You're playing ${pl.name}.`);
@@ -12707,6 +12709,7 @@ function leavePlayer() {
   const pid = whoOf(S.uid); if (!isPid(pid)) return;
   lsSet('tt.pl.' + S.lobby, null); heldSeat = null; plFree(pid); toast('You are watching now.');
 }
+  dropMyTargets();
 function publishMe() {
   if (!S.me) return;
   if (db && S.uid) db.doc('players/' + S.uid).set({ ...S.me, ...(E2E.pub ? { pub: E2E.pub } : {}), ts: Date.now() }).catch(() => {});
@@ -15555,7 +15558,7 @@ function condPicker(sys, get, set, ent, shapeId) {
         db.onclick = ev => { ev.stopPropagation(); sel = d.k; selV = cur.v; DUR_SEL.set(keyOf(d.k), true); paintDur(); };
         b.append(db);
       }
-      grid.append(b);
+      grid.append(cell);
     }
     for (const [k, x] of on) if (x.src === 'sheet') { const d = condOf(sys, k); if (!d) continue; const b = el('span', 'condb fromsheet'); b.style.setProperty('--c', d.c || CC.bad); b.setAttribute('aria-pressed', 'true'); b.title = d.note; const ic = el('span', 'condic'); ic.innerHTML = icon(d.ic); b.append(ic, el('span', 'condn', d.n + (d.max || k === 'woundmod' ? ' ' + x.v : '') + ' (from the sheet)')); grid.append(b); }
   };
@@ -15653,24 +15656,30 @@ function subscribeTargets() {
   for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k];
   if (!shared()) { const ids = tgtIds(lsGet(tgtKey(), null)); MY_TARGETS = new Set(ids); TGT_SEATS[meId()] = ids; mergeTargets(); return; }
   targetSubs.push(db.collection(`${lobbyPath()}/targets`).onSnapshot(s => {
-    for (const d of s.docs) { const ids = tgtIds(d.data()); if (ids.length) TGT_SEATS[d.id] = ids; else delete TGT_SEATS[d.id]; }
+    for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k];
+    for (const d of s.docs) { const ids = tgtIds(d.data()); if (ids.length) TGT_SEATS[d.id] = ids; }
     MY_TARGETS = new Set(TGT_SEATS[meId()] || []);
     mergeTargets();
   }, () => {}));
 }
-addEventListener('pagehide', () => { if (shared()) db.doc(`${lobbyPath()}/targets/${meId()}`).delete().catch(() => {}); });
+// leaving the table, changing seat or closing the page: this seat's rings go
+function dropMyTargets() { if (shared() && S.lobby) db.doc(`${lobbyPath()}/targets/${meId()}`).delete().catch(() => {}); }
+addEventListener('pagehide', dropMyTargets);
 
 /* ---------------- what a roll does to a target ---------------- */
 const DMG_TYPES = ['', 'bludgeoning', 'piercing', 'slashing', 'fire', 'cold', 'lightning', 'poison', 'necrotic', 'radiant', 'force', 'psychic', 'physical', 'stun'];
 // resistance lines written on the sheet ("resistant to fire, immune to poison, vulnerable to cold"), read by damage type
 function resistOf(e, type) {
   if (!e || !type) return 1;
-  const d = e.data || {}, t = String(type).toLowerCase();
-  const txt = String(d.resist || d.traits || d.notes || d.features || d.abilities || d.desc || d.motives || '').toLowerCase();
-  if (!txt || !t) return 1;
-  if (new RegExp('immune[^.]{0,40}' + t).test(txt) || new RegExp(t + '[^.]{0,40}immune').test(txt)) return 0;
-  if (new RegExp('vulnerab[^.]{0,40}' + t).test(txt)) return 2;
-  if (new RegExp('resist[^.]{0,40}' + t).test(txt)) return 0.5;
+  const d = e.data || {}, t = String(type).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const txt = [d.resist, d.traits, d.notes, d.features, d.abilities, d.desc, d.motives].map(x => String(x || '')).join('\n').toLowerCase();
+  if (!txt.trim()) return 1;
+  // one clause at a time, so "resistant to fire, immune to poison" doesn't make fire immune
+  const clauses = txt.split(/[.;,\n]+/);
+  const tw = new RegExp('\\b' + t + '\\b');
+  if (clauses.some(c => /immun/.test(c) && tw.test(c))) return 0;
+  if (clauses.some(c => /vulnerab/.test(c) && tw.test(c))) return 2;
+  if (clauses.some(c => /resist/.test(c) && tw.test(c))) return 0.5;
   return 1;
 }
 const sheetEnt = id => { const s = S.shapes.get(id); return s && s.ent ? ENTS.get(s.ent) : null; };
@@ -15687,43 +15696,63 @@ function sysApply(e, n, kind) {
   const d = e.data || {}, sys = e.sys || S.rules.sys, heal = kind === 'heal';
   if (sys === 'dnd5e' || sys === 'generic' || sys === 'pf2e') {
     const max = fin(+d.hpmax) ? +d.hpmax : (fin(+d.hp) ? +d.hp : 0);
-    if (heal) { const cur = fin(+d.hp) ? +d.hp : 0, cap = fin(+d.hpmax) ? +d.hpmax : 0; if (!cap) { d.hp = cur + n; return `+${n} → ${d.hp} hit points`; } d.hp = Math.min(cap, cur + n); return `+${n} → ${d.hp}/${cap}`; }
-    if (sys !== 'pf2e' && +d.hptemp > 0) { const use = Math.min(+d.hptemp, n); d.hptemp = +d.hptemp - use; n -= use; }
-    const cur = Math.max(0, (fin(+d.hp) ? +d.hp : max) - n);
+    const hp0 = fin(+d.hp) ? +d.hp : max, wasDown = fin(+d.hp) && hp0 <= 0;
+    if (heal) {
+      const cur = fin(+d.hp) ? +d.hp : 0, cap = fin(+d.hpmax) ? +d.hpmax : 0;
+      d.hp = cap ? Math.min(cap, cur + n) : cur + n;
+      let extra = '';
+      if (cur <= 0 && d.hp > 0) {
+        sheetCond(e, 'unconscious', 0);
+        if (sys === 'pf2e') { sheetCond(e, 'dying', 0); extra = ' — no longer dying'; }
+        if (sys === 'dnd5e') { d.ds_s = 0; d.ds_f = 0; extra = ' — back on their feet, death saves cleared'; }
+      }
+      return cap ? `+${n} → ${d.hp}/${cap}${extra}` : `+${n} → ${d.hp} hit points${extra}`;
+    }
+    if (+d.hptemp > 0) { const use = Math.min(+d.hptemp, n); d.hptemp = +d.hptemp - use; n -= use; }
+    if (wasDown && n > 0) {
+      if (sys === 'dnd5e') {
+        if (max > 0 && n >= max) { d.ds_f = 3; return `Hit at 0 hit points for ${n}, at least their maximum — dead outright.`; }
+        d.ds_f = Math.min(3, (+d.ds_f || 0) + 1);
+        return `Hit at 0 hit points: a death save failure (${d.ds_f}/3; a critical hit counts as two)` + (d.ds_f >= 3 ? ' — dead.' : '.');
+      }
+      if (sys === 'pf2e') {
+        const dy = Math.min(4, sheetCondV(e, 'dying') + 1); sheetCond(e, 'dying', dy);
+        return `Hit while dying → Dying ${dy}` + (dy >= 4 ? ' — dead.' : ' (a critical hit adds another).');
+      }
+    }
+    const cur = Math.max(0, hp0 - n);
     d.hp = cur;
     if (cur <= 0) {
       if (sys === 'dnd5e') { sheetCond(e, 'unconscious', 1); return `Down at 0 hit points — death saving throws.`; }
-      if (sys === 'pf2e') { sheetCond(e, 'dying', 1); return `Down at 0 hit points — Dying 1.`; }
+      if (sys === 'pf2e') { const dy = 1 + sheetCondV(e, 'wounded'); sheetCond(e, 'dying', Math.min(4, dy)); sheetCond(e, 'unconscious', 1); return `Down at 0 hit points — Dying ${Math.min(4, dy)}.`; }
       sheetCond(e, 'unconscious', 1); return 'Down: unconscious.';
     }
     return `−${n} → ${cur}/${max}` + (+d.hptemp > 0 ? ` (+${d.hptemp} temp)` : '');
   }
   if (sys === 'coc') {
+const sheetCondV = (e, k) => { const x = e.data && e.data.conds && typeof e.data.conds === 'object' ? e.data.conds[k] : 0; return x && typeof x === 'object' ? (+x.v || 0) : (+x || 0); };
     const max = e.kind === 'npc' ? (fin(+d.hpmax) ? +d.hpmax : (fin(+d.hp) ? +d.hp : 10)) : Math.floor(((+d.con || 50) + (+d.siz || 50)) / 10);
     const was = fin(+d.hp) ? +d.hp : max;
-    const cur = Math.max(0, was - (heal ? -n : n));
+    if (heal) { d.hp = Math.min(max, was + n); if (d.hp > 0) sheetCond(e, 'unconscious', 0); return `+${n} → ${d.hp}/${max}`; }
+    const cur = Math.max(0, was - n);
     d.hp = cur;
-    if (!heal && n >= Math.ceil(was / 2)) {
-      sheetCond(e, 'majorwound', 1);
-      if (cur <= 0) { sheetCond(e, 'dying', 1); return `Down — that is a major wound (half or more of their hit points in one hit).`; }
-      return `−${n} → ${cur}/${max}, and that is a major wound (half or more of their hit points in one hit).`;
-    }
-    if (cur <= 0) { sheetCond(e, 'dying', 1); return 'Down: dying.'; }
-    return `${heal ? '+' : '−'}${n} → ${cur}/${max}`;
+    // a major wound is half the MAXIMUM hit points or more in one blow; the Keeper marks it (the card only says so)
+    const major = n * 2 >= max;
+    if (n >= max) { return `−${n} → ${cur}/${max} — at least their maximum in one blow: dead outright, unless the Keeper rules otherwise.`; }
+    const hasMajor = major || sheetCondV(e, 'majorwound') > 0;
+    if (cur <= 0) { sheetCond(e, hasMajor ? 'dying' : 'unconscious', 1); return hasMajor ? 'Down at 0 with a major wound — dying.' : 'Down at 0 hit points: unconscious.'; }
+    return `−${n} → ${cur}/${max}` + (major ? ', and that is a major wound (half their maximum or more in one hit): add the Major wound condition and roll CON to stay conscious.' : '');
   }
   if (sys === 'daggerheart') {
     const max = Math.max(1, Math.min(20, +d.hpmax || (e.kind === 'npc' ? 5 : 6)));
     let marked = Math.max(0, Math.min(max, +d.hp_marked || 0));
-    let extra = 0;
-    const cur = max - marked;
-    if (heal) marked = Math.max(0, marked - n);
-    else {
-      const over = n - cur;
-      marked = Math.min(max, marked + n);
-      extra = over >= 2 * max ? 3 : over >= max ? 2 : over > 0 ? 1 : 0;
-    }
+    if (heal) { marked = Math.max(0, marked - n); d.hp_marked = marked; return `${max - marked}/${max} slots`; }
+    // damage below Major marks 1 slot, from Major 2, from Severe 3 (below the sheet's Minor, nothing)
+    const tmin = fin(+d.t_minor) ? +d.t_minor : 1, tmaj = fin(+d.t_major) ? +d.t_major : 7, tsev = fin(+d.t_severe) ? +d.t_severe : 13;
+    const slots = n < tmin ? 0 : n < tmaj ? 1 : n < tsev ? 2 : 3;
+    marked = Math.min(max, marked + slots);
     d.hp_marked = marked;
-    return `${max - marked}/${max} slots${marked >= max ? ' — down' + (extra ? `, ${extra} mark${extra > 1 ? 's' : ''} of overkill.` : '.') : ''}`;
+    return `${n} damage (thresholds ${tmaj} / ${tsev}) marks ${slots} slot${slots === 1 ? '' : 's'} → ${max - marked}/${max}${marked >= max ? ' — down: a death move.' : ''}`;
   }
   if (sys === 'v5') {
     const max = e.kind === 'npc' ? (+d.healthmax || 6) : Math.min(15, (+d.v_Stamina || 1) + 3);
@@ -15734,22 +15763,32 @@ function sysApply(e, n, kind) {
     return `${kind === 'superficial' ? 'superficial' : 'aggravated'} −${amt} → ${left}/${max} health` + (h > max ? ` — past health by ${h - max}, so incapacitated at least.` : '');
   }
   if (sys === 'shadowrun') {
-    const k = kind === 'stun' ? 'stun' : 'phys', max = 8 + Math.ceil((+d.body || 3) / 2);
-    const val = Math.max(0, Math.min(max, (+d[k] || 0) + (heal ? -n : n)));
+    const k = kind === 'stun' ? 'stun' : 'phys', body = +d.body || 3;
+    const max = 8 + Math.ceil((k === 'stun' ? (+d.willpower || 3) : body) / 2);
+    const raw = (+d[k] || 0) + (heal ? -n : n), val = Math.max(0, Math.min(max, raw));
     d[k] = val;
-    if (!heal && val >= max) { sheetCond(e, k === 'phys' ? 'dead' : 'unconscious', 1); return `${k === 'phys' ? 'physical' : 'stun'} damage past ${max} condition boxes — ${k === 'phys' ? 'dead.' : 'unconscious.'}`; }
+    if (!heal && raw >= max) {
+      const over = raw - max;
+      if (k === 'stun') { sheetCond(e, 'unconscious', 1); return `stun track full (${max}) — unconscious.`; }
+      if (over > body) return `physical track full and ${over} over, past Body ${body} — dead.`;
+      sheetCond(e, 'unconscious', 1); return `physical track full (${max}) — down and dying (${over} over; dead past ${body}).`;
+    }
+    if (heal && val < max) sheetCond(e, 'unconscious', 0);
     return `${heal ? '+' : '−'}${n} ${k === 'stun' ? 'stun' : 'physical'} → ${max - val}/${max} condition`;
   }
   if (sys === 'savage') {
-    if (heal) { d.wounds = Math.max(0, (+d.wounds || 0) - n); sheetCond(e, 'shaken', 0); return `healed → ${d.wounds}/3 wounds`; }
-    const derived = fin(+d.vigor) ? 2 + Math.floor(+d.vigor / 4) + (+d.armorv || 0) : 0;
+    if (heal) { d.wounds = Math.max(0, (+d.wounds || 0) - n); return `healed → ${d.wounds}/3 wounds`; }
+    const derived = 2 + Math.floor((fin(+d.vigor) ? +d.vigor : 4) / 2) + (+d.armorv || 0);
     const tough = Math.max(0, fin(+d.toughness) ? +d.toughness : derived);
     const over = n - tough;
-    if (over <= 0) return `Toughness ${tough} soaks it: nothing happens.`;
-    const w = Math.ceil(over / 2);
-    d.wounds = Math.min(3, (+d.wounds || 0) + w);
+    if (over < 0) return `Toughness ${tough} soaks it: nothing happens.`;
+    const wasShaken = sheetCondV(e, 'shaken') > 0;
+    let w = Math.floor(over / 4);
+    if (!w && wasShaken) w = 1;
     sheetCond(e, 'shaken', 1);
-    return `${w} wound${w > 1 ? 's' : ''} past Toughness ${tough}, and Shaken → ${d.wounds}/3 wounds`;
+    if (!w) return `Meets Toughness ${tough}: Shaken.`;
+    d.wounds = Math.min(3, (+d.wounds || 0) + w);
+    return `${w} wound${w > 1 ? 's' : ''} past Toughness ${tough}${wasShaken && over < 4 ? ' (already Shaken)' : ''}, Shaken → ${d.wounds}/3 wounds` + (+d.wounds >= 3 ? ' — Incapacitated at the next.' : '');
   }
   if (sys === 'blades') {
     const lvl = heal ? 0 : (n >= 3 ? 3 : n >= 2 ? 2 : 1);
@@ -15778,8 +15817,15 @@ function applyTarget(shapeId, amount, kind, type) {
   const note = sysApply(e, n, kind);
   if (note === null) return null;
   persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary();
-  const undo = () => { e.data = before; persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary(); toast('Undone.'); };
-  UNDO_LAST.set(shapeId + ':' + meId(), { undo, ts: Date.now(), kind, n });
+  // only the fields this application touched go back, so edits made since by someone else stay; 10 seconds, then it is final
+  const after = JSON.parse(JSON.stringify(e.data || {})), t0 = Date.now();
+  const touched = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+  const undo = () => {
+    if (Date.now() - t0 > 10000) { toast('Too late to undo that.'); return; }
+    for (const k of touched) { if (before[k] === undefined) delete e.data[k]; else e.data[k] = JSON.parse(JSON.stringify(before[k])); }
+    persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary(); toast('Undone.');
+  };
+  UNDO_LAST.set(shapeId + ':' + meId(), { undo, ts: t0, kind, n });
   pushUndo({ op: 'fn', said: `the damage on ${e.name}`, undo });
   addLog({ k: 'msg', text: `${clampStr((S.me || {}).name || 'Someone', 30)} ${kind === 'heal' ? 'heals' : 'applies'} ${note} (${clampStr(targetName(shapeId), 24)})` });
   return { note, undo };
@@ -15791,11 +15837,14 @@ function concentrationSave(shapeId, dmg) {
   const mod = Math.floor(((+e.data.con || 10) - 10) / 2);
   doRoll(`1d20${plus(mod)}`, `${e.name || 'It'}: concentration vs ${dc}`, { ctx: { rt: 'save', ab: 'con' } });
 }
-// a soak roll where the system has one: Shadowrun's body + armour dice, Savage Worlds' armour
+// a soak roll where the system has one: Shadowrun's Body + armour dice (hits on 5 and 6 each take 1 off), Savage
+// Worlds' Vigor roll (each success and raise removes a wound — the card applies it as wounds taken back)
 function soakOf(e) {
   const d = e.data || {};
-  if (e.sys === 'shadowrun') { const pool = Math.max(1, Math.min(12, (+d.body || 3) + (+d.armor || 0))); const r = doRoll(`${pool}d6`, `${e.name}: soak`, { open: true, table: true }); return r ? Math.round(+r.total || 0) : 0; }
-  if (e.sys === 'savage') return Math.max(0, +d.armorv || 0);
+  if (e.sys === 'shadowrun') {
+    const pool = Math.max(1, Math.min(24, (+d.body || 3) + (+d.armor || 0)));
+    const r = doRoll(`sr${pool}`, `${e.name}: soak (hits on 5 and 6)`, { open: true, table: true }); return r ? Math.max(0, Math.round(+r.total || 0)) : 0;
+  }
   return 0;
 }
 // the buttons on a roll card that put its total on the targets
@@ -15804,21 +15853,27 @@ function targetStrip(m) {
   if (!tg.length) return null;
   const n = Math.max(0, Math.round(+m.total || 0));
   const wrap = el('div', 'tgs');
-  const head = el('div', 'tgshead'); head.innerHTML = icon('eye-target'); head.append(el('span', 'tglabel', m.uid === (S.uid || 'local') ? 'Apply to your targets' : 'Targets'));
+  const head = el('div', 'tgshead'); head.innerHTML = icon('eye-target'); head.append(el('span', 'tglabel', m.uid === meId() ? 'Apply to your targets' : 'Targets'));
   const hasResist = tg.some(id => { const d = (sheetEnt(id) || {}).data || {}; return String(d.resist || d.traits || d.notes || d.features || d.abilities || d.motives || '').trim() !== ''; });
   let type = '';
   if (hasResist) {
-    const sel = el('select', 'ssel');
+    const sel = el('select', 'ssel'); sel.setAttribute('aria-label', 'Damage type');
     const o0 = el('option', '', 'no damage type'); o0.value = ''; sel.append(o0);
     for (const t of DMG_TYPES.filter(x => x)) { const o = el('option', '', t); o.value = t; sel.append(o); }
     sel.onchange = () => { type = sel.value; paint(); };
     head.append(sel);
   }
   const rows = el('div', 'tgsrows');
+// Savage Worlds soak: a Vigor roll, each success and raise (4 over 4) removes a wound
+function savageSoak(e) {
+  const d = e.data || {}, die = fin(+d.vigor) ? +d.vigor : 4;
+  const r = doRoll(`sw${die}`, `${e.name}: Vigor soak`, { open: true, table: true }); if (!r) return 0;
+  const t = Math.round(+r.total || 0); return t >= 4 ? 1 + Math.floor((t - 4) / 4) : 0; // 4 is a success, each 4 more a raise
+}
   const btn = (label, ic, fn, cls) => { const b = el('button', 'tgbtn ' + (cls || '')); b.type = 'button'; b.innerHTML = icon(ic); b.append(label); b.onclick = fn; return b; };
   function doApply(id, amount, kind, dmgType) {
-    if (!applyTarget(id, amount, kind, dmgType)) return;
-    paint();
+    if (!applyTarget(id, amount, kind, dmgType)) return false;
+    paint(); return true;
   }
   function paint() {
     rows.textContent = '';
@@ -15831,6 +15886,8 @@ function targetStrip(m) {
       if (!n) { row.append(el('span', 'hint', 'nothing to apply')); rows.append(row); continue; }
       if (!mayApply(e)) { row.append(el('span', 'badge tone-info', e && e.kind === 'npc' ? 'waiting for the GM' : 'not yours to change')); rows.append(row); continue; }
       const sys = (e && e.sys) || S.rules.sys;
+  // the GM sees which of a player's cards is waiting on them (the player sees "waiting for the GM" on the same rows)
+  if (amGM() && m.uid !== meId() && n && tg.some(id => { const e = sheetEnt(id); return e && e.kind !== 'char' && !S.monsterDmg; })) head.append(el('span', 'badge tone-info', 'waiting for you'));
       if (sys === 'v5') {
         row.append(btn(`superficial −${Math.ceil(n / 2)}`, 'shield', () => doApply(id, n, 'superficial', type)));
         row.append(btn(`aggravated −${n}`, 'plain-dagger', () => doApply(id, n, 'aggravated', type)));
@@ -15840,7 +15897,13 @@ function targetStrip(m) {
         row.append(btn('soak first', 'rolling-dices', () => doApply(id, Math.max(0, n - soakOf(e)), 'phys', type)));
       } else if (sys === 'savage') {
         row.append(btn(`wounds −${n}`, 'bleeding-wound', () => doApply(id, n, 'damage', type)));
-        row.append(btn('soak first', 'rolling-dices', () => doApply(id, Math.max(0, n - soakOf(e)), 'damage', type)));
+        row.append(btn('then soak (Vigor)', 'rolling-dices', () => {
+          const w0 = +(e.data.wounds || 0);
+          if (!doApply(id, n, 'damage', type)) return;
+          const back = Math.min(savageSoak(e), Math.max(0, (+e.data.wounds || 0) - w0));
+          if (back > 0) { e.data.wounds = Math.max(0, (+e.data.wounds || 0) - back); persistEnt(e); refreshEntWin(e.id, true); toast(`Soaked ${back} wound${back > 1 ? 's' : ''}.`); }
+          paint();
+        }));
       } else {
         row.append(btn(`−${n}`, 'plain-dagger', () => doApply(id, n, 'damage', type)));
         row.append(btn('½', 'measure-tape', () => doApply(id, Math.max(1, Math.round(n / 2)), 'damage', type)));
