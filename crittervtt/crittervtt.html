@@ -251,8 +251,8 @@ button.seat:hover{border-color:var(--accent-line)}
 /* elevation in the token menu: − and + around the current height, tall enough to tap on a phone */
 .elevrow{display:flex;align-items:center;gap:6px;padding:2px 6px}
 .elevrow .elevval{flex:1;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-.elevrow .elevbtn{min-width:44px;min-height:44px;font-size:20px;font-weight:800;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink)}
-.elevrow .elevbtn:hover{background:var(--hover)}
+.elevrow .elevbtn{min-width:44px;min-height:44px;border-radius:9px;display:grid;place-items:center}
+.elevrow .elevbtn.down .gi{transform:rotate(180deg)}
 body.mob .elevrow .elevbtn{min-width:48px;min-height:48px}
 .encwin{left:calc(50% - 200px);top:calc(60px + var(--sat,env(safe-area-inset-top,0px)));width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 120px))}
 .muswin{left:24px;bottom:calc(76px + var(--sab,env(safe-area-inset-bottom,0px)));width:min(380px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 140px))}
@@ -5025,9 +5025,9 @@ function elevFx(s) {
   };
 }
 // A soft shadow on the true square under a token that flies; smaller and fainter the higher it goes
-function drawTokenShadow(p) {
+function drawTokenShadow(p, alpha) {
   const k = Math.min(1, Math.abs(elevSquares(p.elev)) / 3), r = SQ * (0.44 - 0.13 * k), a = 0.4 - 0.18 * k;
-  ctx.save();
+  ctx.save(); ctx.globalAlpha = alpha === undefined ? 1 : alpha;
   const g = ctx.createRadialGradient(p.x, p.y, r * 0.15, p.x, p.y, r);
   g.addColorStop(0, `rgba(8,9,11,${a})`); g.addColorStop(1, 'rgba(8,9,11,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.85, 0, 0, Math.PI * 2); ctx.fill();
@@ -5035,15 +5035,15 @@ function drawTokenShadow(p) {
 }
 // Raise or lower tokens by one grid step (one square of the table's distance); 0 comes off the shape again
 function bumpElev(ids, dir) {
-  const step = moveRules().per || 1; let changed = false;
+  const step = moveRules().per || 1; const done = [];
   for (const id of ids) {
     const s = S.shapes.get(id); if (!s || s.t !== 'token' || !mayTouch(s)) continue;
     const nv = Math.max(-9999, Math.min(9999, Math.round(((fin(s.elev) ? s.elev : 0) + dir * step) * 100) / 100));
     const next = { ...s }; if (nv) next.elev = nv; else delete next.elev;
-    if ((next.elev || 0) !== (s.elev || 0)) { putShape(id, next); changed = true; }
+    if ((next.elev || 0) !== (s.elev || 0)) { putShape(id, next); done.push({ id, before: s }); }
   }
-  if (changed) requestDraw();
-  return changed;
+  if (done.length) { pushUndo({ op: 'sets', items: done }); requestDraw(); }
+  return done.length > 0;
 }
 // Squares between two points when height counts too, under the table's diagonal rule: the longest axis
 // counts whole squares and the other two count as halves, like diagonals; straight-line just measures.
@@ -5074,12 +5074,12 @@ function speedOf(s, mv) {
   for (const [k, v] of condsOf(e)) { const d = condOf(e.sys, k); if (d && d.speed) { const n = d.speed(sp, v); if (n < sp) { sp = n; why = d.n; } } }
   return { sp, why };
 }
-function drawMoveRuler(s, dx, dy, dz) {
+function drawMoveRuler(s, dx, dy) {
   const mv = moveRules();
-  if (!s || s.t !== 'token' || !mv.on || (!dx && !dy && !dz)) return;
+  if (!s || s.t !== 'token' || !mv.on || (!dx && !dy)) return;
   const x0 = s.x, y0 = s.y, x1 = s.x + dx, y1 = s.y + dy, z = V.z, R = SQ / 2;
-  // dz is the height gained or lost during the drag (in squares); it counts under the diagonal rule
-  const sq = moveSquaresH(Math.abs(dx) / SQ, Math.abs(dy) / SQ, Math.abs(dz || 0), mv.diag), dist = mv.unit === 'sq' || mv.unit === 'dh' ? sq : sq * mv.per;
+  // a drag stays on its own height, so only the measure tools count height
+  const sq = moveSquares(Math.abs(dx), Math.abs(dy), mv.diag), dist = mv.unit === 'sq' || mv.unit === 'dh' ? sq : sq * mv.per;
   const so = speedOf(s, mv), spd = so ? so.sp : 0, over = !!so && dist > spd;
   const col = over ? '#e0564a' : (T.accent || '#c9a45c');
   ctx.save();
@@ -5332,10 +5332,10 @@ function draw() {
     const sh = at(id, s);
     if (lit && lit.has(id)) drawTokenGlow(sh, lit.get(id)); else if (aLit.has(id)) drawTokenGlow(sh, aLit.get(id));
     const rings = TARGETS.get(id);
-    if (rings) { ctx.save(); rings.slice(0, 3).forEach((col, i) => { ctx.strokeStyle = col; ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sh.x, sh.y, SQ / 2 + 4 + i * 3, 0, Math.PI * 2); ctx.stroke(); }); ctx.restore(); }
-    if (active.has(id)) { const k = 0.5 + 0.5 * Math.sin(now / 260); ctx.save(); ctx.strokeStyle = T.accent || '#c9a45c'; ctx.globalAlpha = 0.45 + 0.45 * k; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sh.x, sh.y, SQ / 2 + 7 + 3 * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    if (rings) { ctx.save(); rings.slice(0, 3).forEach((col, i) => { ctx.strokeStyle = col; ctx.globalAlpha = 0.9; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(sh.x, sh.y + elevFx(sh).dy, SQ / 2 + 4 + i * 3, 0, Math.PI * 2); ctx.stroke(); }); ctx.restore(); }
+    if (active.has(id)) { const k = 0.5 + 0.5 * Math.sin(now / 260); ctx.save(); ctx.strokeStyle = T.accent || '#c9a45c'; ctx.globalAlpha = 0.45 + 0.45 * k; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sh.x, sh.y + elevFx(sh).dy, SQ / 2 + 7 + 3 * k, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     // a flying token casts its shadow on its true square, even with reduce motion (the lift itself is skipped)
-    if (s.t === 'token' && elevSquares(s.elev) > 0) drawTokenShadow(sh);
+    if (s.t === 'token' && elevSquares(s.elev) > 0) drawTokenShadow(sh, s.gm ? 0.45 : 1);
     drawShape(sh, s.gm ? 0.45 : 1);
     if (s.t === 'token' && validShape(sh)) drawTokenExtras(sh);
   };
@@ -5372,7 +5372,7 @@ function draw() {
     }
     ctx.restore();
   }
-  if (mvd) { const ls = S.shapes.get(act.lead); drawMoveRuler(ls, mvd[0], mvd[1], ls && act.e0 !== undefined ? elevSquares(ls.elev) - act.e0 : 0); }
+  if (mvd) { const ls = S.shapes.get(act.lead); drawMoveRuler(ls, mvd[0], mvd[1]); }
   for (const p of S.peers) { if (!p.sameTab && p.presence && p.presence.d && peerHere(p)) drawShape(p.presence.d, 0.5); }
   if (act && act.kind === 'draw') drawShape(act.shape, 1);
   measures.forEach(x => drawMeasure(x.m, x.col, lit));
@@ -5645,7 +5645,7 @@ cv.addEventListener('pointerdown', e => {
       // shift adds or removes; alt picks one token out of its group
       if (e.shiftKey) { const ids = e.altKey ? [id] : withGroups([id]), has = S.selIds.has(id); setSel(has ? [...S.selIds].filter(x => !ids.includes(x)) : [...S.selIds, ...ids]); return; }
       if (!S.selIds.has(id)) setSel(e.altKey ? [id] : withGroups([id]));
-      act = { kind: 'move', ids: [...S.selIds], lead: id, sx: w.x, sy: w.y, dx: 0, dy: 0, e0: elevSquares((S.shapes.get(id) || {}).elev) };
+      act = { kind: 'move', ids: [...S.selIds], lead: id, sx: w.x, sy: w.y, dx: 0, dy: 0 };
       // one token walks: it waits where it is while you pick the spot, then follows a path round walls and tokens (Alt drags it freely)
       if (act.ids.length === 1 && S.shapes.get(id).t === 'token' && !e.altKey) act.walk = true;
     } else if (S.selMode === 'rect') act = { kind: 'marquee', x0: w.x, y0: w.y, x1: w.x, y1: w.y, add: e.shiftKey };
@@ -9700,7 +9700,8 @@ function openTokMenu(id, x, y) {
     const elevText = sh => { const v = sh && fin(sh.elev) ? sh.elev : 0; return v ? (v > 0 ? '↑ ' : '↓ ') + fmtNum(Math.abs(v)) : 'Ground level'; };
     const evRow = el('div', 'elevrow'), evVal = el('span', 'elevval');
     const evBtn = (dir, lab) => {
-      const b = el('button', 'elevbtn', dir > 0 ? '+' : '−');
+      const b = el('button', 'tb elevbtn' + (dir < 0 ? ' down' : ''));
+      b.innerHTML = icon('upgrade');
       b.type = 'button'; b.title = lab; b.setAttribute('aria-label', lab);
       b.onclick = () => { if (bumpElev([id], dir)) evVal.textContent = elevText(S.shapes.get(id)); };
       return b;
@@ -15464,8 +15465,8 @@ function drawTokenExtras(s) {
   if (ev) {
     ctx.save();
     const txt = (ev > 0 ? '↑ ' : '↓ ') + fmtNum(Math.abs(ev));
-    ctx.font = `800 10px ${FONT.b}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const bw = ctx.measureText(txt).width + 10, bh = 15, bx = s.x + R * 0.71, by = cy + R * 0.71;
+    ctx.font = `800 12px ${FONT.b}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const bw = ctx.measureText(txt).width + 10, bh = 18, bx = s.x + R * 0.71, by = cy + R * 0.71;
     ctx.fillStyle = 'rgba(12,13,16,.92)'; ctx.strokeStyle = T.ink; ctx.lineWidth = 1.2;
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, bh / 2); else ctx.rect(bx - bw / 2, by - bh / 2, bw, bh);
     ctx.fill(); ctx.stroke();
@@ -15979,8 +15980,11 @@ function tokSeen(s) {
 function tokLabel(s) {
   const [c, r] = sqOf(s), ev = fin(s.elev) ? s.elev : 0;
   // the height is said aloud too: it is otherwise only visible as the badge and the lift
-  const u = { sq: 'squares', ft: 'feet', m: 'metres', yd: 'yards', in: 'inches', dh: 'feet' }[moveRules().unit] || 'units';
-  return `${s.name || 'Token'}, column ${c}, row ${r}${s.gm ? ', hidden from players' : ''}${ev ? `, ${fmtNum(Math.abs(ev))} ${u} ${ev > 0 ? 'up' : 'down'}` : ''}${mayTouch(s) ? '' : ', not yours to move'}`;
+  const unit = moveRules().unit, ae = Math.abs(ev);
+  const u = { sq: 'squares', ft: 'feet', m: 'metres', yd: 'yards', in: 'inches', dh: 'feet' }[unit] || 'units';
+  // Daggerheart has no feet at the table: say the range band the height falls in
+  const band = unit === 'dh' ? (ae <= 5 ? 'melee' : ae <= 10 ? 'very close' : ae <= 30 ? 'close' : ae <= 100 ? 'far' : 'very far') : '';
+  return `${s.name || 'Token'}, column ${c}, row ${r}${s.gm ? ', hidden from players' : ''}${ev ? `, ${band ? band + ' range ' : fmtNum(ae) + ' ' + u + ' '}${ev > 0 ? 'up' : 'down'}` : ''}${mayTouch(s) ? '' : ', not yours to move'}`;
 }
 function tokListSoon() { if (!TOKL || TOKL.t) return; TOKL.t = setTimeout(renderTokList, 250); }
 function renderTokList() {

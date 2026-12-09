@@ -40,7 +40,7 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [x] Below: drawn smaller, faded, dashed rim
 - [x] Reduce motion: no lift; shadow + badge only
 - [x] Grab by the drawn token or its shadow; the shadow square is the true position
-- [x] Ruler and turn-reminder range count height with the table's diagonal rule (the reminder card shows durations, not ranges — height counts in the move ruler and the measure tools)
+- [x] Ruler and turn-reminder range count height with the table's diagonal rule (the reminder card shows durations, not ranges — height counts only in the measure tools; a drag stays on its own height, so the move ruler is flat)
 - [x] Not in scope: templates, auras, lighting, walls ignore elevation
 
 ## 4. Follow the leader
