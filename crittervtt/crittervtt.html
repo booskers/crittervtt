@@ -15158,7 +15158,7 @@ async function importMap(m, opt) {
   if (failed) { const k = undoStack.indexOf(job.u); if (k >= 0) undoStack.splice(k, 1); await undoMapImport(id, ops, job, { said: '' }, mkUndo, true); toast(`Couldn't import ${opt.name}: the picture didn't upload. Check the connection and try again.`); return; }
   await writeShapesPaced(ops, job);
   if (job.stop) return;
-  if (job.errs) { toast(`Imported ${opt.name}, but ${plural(job.errs, 'piece', 'pieces')} didn't save. Check the connection, then undo and import again.`); return; }
+  if (job.errs) { toast(`Imported ${opt.name}, but ${plural(job.errs, 'piece', 'pieces')} may not have saved. Check the connection; if the map looks wrong, undo and import again.`); return; }
   toast(`Imported ${opt.name} with ${plural(nw, 'wall', 'walls')} and ${plural(ops.length - nr, 'light', 'lights')}. Only you see it until you reveal it.`);
 }
 // shapes made or changed here but not written yet: a lobby snapshot keeps the board's copy until the write is through
@@ -17359,7 +17359,7 @@ let encGrpEntsC = null;
 const encGrpEnts = () => { if (!encGrpEntsC) { encGrpEntsC = new Set(); for (const [, t] of S.shapes) if (t.t === 'token' && t.grp && t.ent) encGrpEntsC.add(t.ent); queueMicrotask(() => { encGrpEntsC = null; }); } return encGrpEntsC; };
 const encIsCopy = e => !!(e.data && (e.data.encCopy || (e.kind === 'npc' && / \d+$/.test(e.data.name || e.name || '') && encGrpEnts().has(e.id))));
 // a paced encounter write that lost rows says so (they would be on this board only)
-const encErrs = j => { if (j && j.errs) toast(`${plural(j.errs, 'change', 'changes')} to the encounter didn't save. Check the connection and try again.`); };
+const encErrs = j => { if (j && j.errs) toast(`${plural(j.errs, 'change', 'changes')} to the encounter may not have saved. Check the connection and try again if the board looks wrong.`); };
 // whether any of the last encounter's creatures stand in the open (Reveal, or its undo, decides)
 const encShown = () => !!encLast && encLast.ids.some(id => { const s = S.shapes.get(id); return s && !s.gm; });
 async function encDrop() {
