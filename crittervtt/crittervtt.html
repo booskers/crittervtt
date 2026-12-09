@@ -207,6 +207,8 @@ button.seat:hover{border-color:var(--accent-line)}
 .rtedit input,.rtedit textarea{width:100%}
 .condgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-width:320px}
 .condb{display:flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;color:var(--ink);padding:4px 6px;border-radius:6px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.condcell{display:flex;align-items:center;gap:3px;min-width:0}
+.condcell .condb{flex:1;min-width:0}
 .condb:hover{background:var(--hover)}
 .condb[aria-pressed="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 .condic{width:22px;height:22px;border-radius:50%;background:var(--c);color:#101216;display:grid;place-items:center;flex:none}
@@ -238,7 +240,7 @@ button.seat:hover{border-color:var(--accent-line)}
 .dursub select{min-height:34px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px}
 .turnrem{display:grid;gap:5px;margin-top:10px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
 .turnrem h4{margin:0;font-size:12px;color:var(--muted);font-weight:600}
-.remrow{display:flex;gap:8px;align-items:center;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border-radius:7px;padding:6px 8px;font-size:12.5px}
+.remrow{display:flex;gap:8px;align-items:center;box-shadow:inset 4px 0 0 var(--c),var(--shadow-1);background:color-mix(in srgb,var(--c) 14%,var(--panel));border-radius:7px;padding:6px 8px;font-size:12.5px}
 .remrow .grow{flex:1;min-width:0}
 .remrow .hint{display:block;font-size:11.5px;margin-top:2px}
 .tcond{display:flex;gap:3px;align-items:center;flex:none}
@@ -3240,9 +3242,9 @@ async function loadPresets() {
 /* ---------------- lobbies ---------------- */
 let lobbySubs = [], lobbyToken = 0;
 function leaveLobby() {
+  dropMyTargets();
   flushNotes();   // (notes being typed go to the table they were written at)
   // the lobby owner leaving ends the session that was running
-  dropMyTargets();
   if (SESS && S.lobby && isOwner()) stopSession(true);
   lobbySubs.forEach(u => { try { u(); } catch {} }); lobbySubs = [];
   if (lobbyRoom) { lobbyRoom.leave().catch(() => {}); lobbyRoom = null; }
@@ -12697,9 +12699,9 @@ async function claimPlayer(pid, pw, back) {
   // (back: taking back the seat this page held a moment ago, its password already given)
   if (pl.pw && !back && plHash(pid, pw || '') !== pl.pw) return 'wrong';
   const ts = Date.now();
+  dropMyTargets();
   for (const [id, c] of Object.entries(S.claims)) if (c.uid === S.uid && id !== pid) { delete S.claims[id]; db.doc(`${lobbyPath()}/claims/${id}`).delete().catch(() => {}); }
   S.claims[pid] = { uid: S.uid, ts };
-  dropMyTargets();
   try { await db.doc(`${lobbyPath()}/claims/${pid}`).set({ uid: S.uid, ts }); } catch (e) { writeErr(e); return 'error'; }
   lsSet('tt.pl.' + S.lobby, pid); heldSeat = { lobby: S.lobby, pid };
   onIdentity(); if (!back) toast(`You're playing ${pl.name}.`);
@@ -12707,9 +12709,9 @@ async function claimPlayer(pid, pw, back) {
 }
 function leavePlayer() {
   const pid = whoOf(S.uid); if (!isPid(pid)) return;
+  dropMyTargets();
   lsSet('tt.pl.' + S.lobby, null); heldSeat = null; plFree(pid); toast('You are watching now.');
 }
-  dropMyTargets();
 function publishMe() {
   if (!S.me) return;
   if (db && S.uid) db.doc('players/' + S.uid).set({ ...S.me, ...(E2E.pub ? { pub: E2E.pub } : {}), ts: Date.now() }).catch(() => {});
@@ -15280,10 +15282,11 @@ function setCond(ent, shapeId, k, v, meta) {
   if (ent) {
     if (!canEdit(ent)) { toast('Only the lobby owner or whoever plays this can change that.'); return; }
     const c = { ...(ent.data.conds && typeof ent.data.conds === 'object' ? ent.data.conds : {}) };
-    if (v > 0) c[k] = timed ? { v, ...m } : v; else delete c[k];
+    if (v > 0) c[k] = timed ? { ...m, v } : v; else delete c[k];
     ent.data.conds = c; persistEnt(ent); refreshEntWin(ent.id, true); requestDraw(); return;
   }
   const s = S.shapes.get(shapeId); if (!s) return;
+  if (!mayTouch(s)) { toast('That token is not yours to change.'); return; }
   const list = new Set(Array.isArray(s.cond) ? s.cond : []); if (v > 0) list.add(k); else list.delete(k);
   const cm = { ...(s.cmeta && typeof s.cmeta === 'object' ? s.cmeta : {}) };
   if (v > 0 && timed) cm[k] = m; else delete cm[k];
@@ -15310,7 +15313,8 @@ const turnTag = () => (TRN.cur || '') + ':' + (TRN.round || 1);
 function turnEnt(id) {
   const t = TENT[id]; if (!t) return null;
   if (t.entId && ENTS.get(t.entId)) return ENTS.get(t.entId);
-  const uids = [t.uid, String(id).startsWith('p_') ? id.slice(2) : '', meId()].filter(Boolean);
+  const uids = [t.uid, String(id).startsWith('p_') ? id.slice(2) : ''].filter(Boolean);
+  if (!uids.length) return null;
   for (const e of ENTS.values()) if (e.kind === 'char' && uids.includes(e.owner) && (e.sys === S.rules.sys || !e.sys)) return e;
   return null;
 }
@@ -15330,13 +15334,19 @@ function tickTokenConds() {
   }
 }
 // the token standing for a sheet (first one wins)
-function tokenOf(ent) { if (!ent) return null; for (const s of S.shapes.values()) if (s.t === 'token' && s.ent === ent.id) return s.id; return null; }
+function tokenOf(ent, turnId) {
+  if (!ent) return null;
+  const grp = String(turnId || '').startsWith('grp_') ? String(turnId).slice(4) : '';
+  let first = null;
+  for (const s of S.shapes.values()) if (s.t === 'token' && s.ent === ent.id) { if (grp && s.grp === grp) return s.id; if (!first) first = s.id; }
+  return first;
+}
 // a condition that repeats: roll its dice and push the result through the damage path
-function repeatCond(ent, def, rep, auto) {
+function repeatCond(ent, def, rep, auto, turnId) {
   const dice = clampStr(rep.dice || '1d6', 12), what = rep.what === 'heal' ? 'heal' : rep.what === 'roll' ? '' : 'damage';
   const r = doRoll(dice, `${clampStr(ent.data.name || ent.name || 'It', 30)}: ${def.n}${what ? (what === 'heal' ? ' heals' : ' damage') : ' roll'}`, { open: true, table: true });
   if (!r || !what) return;
-  const sid = tokenOf(ent);
+  const sid = tokenOf(ent, turnId);
   if (!sid) { addLog({ k: 'msg', t: `${def.n} repeats on ${ent.data.name || ent.name}, but it has no token on the board to apply it to.` }); return; }
   if (!mayApply(ent)) { addLog({ k: 'msg', t: `${def.n} repeats on ${clampStr(ent.data.name || ent.name || 'it', 30)} — the GM applies that damage.` }); return; }
   applyTarget(sid, r.total, what, rep.type || '');
@@ -15350,7 +15360,7 @@ function tickConds(turnId, when, tag) {
     if (!raw || typeof raw !== 'object') continue;
     const def = condOf(ent.sys, k); if (!def) continue;
     const m = condMeta(ent, null, k);
-    if (when === 'start' && m.rep) repeatCond(ent, def, m.rep, true);
+    if (when === 'start' && m.rep && (m.rep.when === 'start' || m.rep.when === 'both')) repeatCond(ent, def, m.rep, true, turnId);
     if (when === 'end') {
       if (m.d === 'rounds') {
         raw.left = Math.max(0, (+raw.left || 0) - 1);
@@ -15360,7 +15370,7 @@ function tickConds(turnId, when, tag) {
         if ((raw.at || '') === (tag || turnTag())) { raw.at = ''; changed = true; }
         else { delete c[k]; addLog({ k: 'msg', t: `${def.n} ends on ${clampStr(ent.data.name || ent.name || 'it', 30)}.` }); changed = true; }
       }
-      if (m.rep && (m.rep.when === 'end' || m.rep.when === 'both')) repeatCond(ent, def, m.rep, true);
+      if (m.rep && (m.rep.when === 'end' || m.rep.when === 'both')) repeatCond(ent, def, m.rep, true, turnId);
     }
   }
   if (changed) { ent.data.conds = c; persistEnt(ent); requestDraw(); }
@@ -15477,7 +15487,8 @@ function drawTokenExtras(s) {
 const DUR_SEL = new Map();
 // the condition chips: click to switch on and off; conditions with a value count up on each click, then switch off.
 // switching one on opens the duration row: how long it lasts, and whether it repeats each turn.
-function condPicker(sys, get, set, ent, shapeId) {
+const D20_SAVE = ['dnd5e', 'pf2e', 'generic'];
+function condPicker(sys, get, set, ent, shapeId, readonly) {
   const grid = el('div', 'condgrid'), dur = el('div', 'durrow'); dur.hidden = true;
   const keyOf = k => (ent ? 'e' + ent.id : 's' + (shapeId || '')) + ':' + k;
   let sel = condList(sys).map(d => d.k).find(k => DUR_SEL.get(keyOf(k))) || null, selV = 1;
@@ -15491,7 +15502,8 @@ function condPicker(sys, get, set, ent, shapeId) {
     dur.hidden = false;
     dur.append(el('h4', '', `${d.n}: how long does it last?`));
     const tiles = el('div', 'durtiles');
-    const kinds = [['perm', 'hourglass', 'Until removed'], ['rounds', 'cycle', 'Rounds'], ...(turnless() ? [] : [['next', 'player-next', 'Next turn'], ['save', 'shield', 'Save ends']])];
+    // a token with no sheet only counts rounds (it has no turn of its own); "Save ends" needs the system to have a d20 save
+    const kinds = [['perm', 'hourglass', 'Until removed'], ['rounds', 'cycle', 'Rounds'], ...(turnless() || !ent ? [] : [['next', 'player-next', 'Next turn'], ...(D20_SAVE.includes(sys) ? [['save', 'shield', 'Save ends']] : [])])];
     for (const [k, ic, lab] of kinds) {
       const b = el('button', 'durtile'); b.type = 'button'; b.setAttribute('aria-pressed', String(m.d === k)); b.title = lab; b.setAttribute('aria-label', lab);
       b.innerHTML = icon(ic); b.append(el('span', '', lab));
@@ -15526,6 +15538,7 @@ function condPicker(sys, get, set, ent, shapeId) {
     [['damage', 'as damage'], ['heal', 'as healing'], ['roll', 'just a roll in chat']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; what.append(o); });
     what.value = m.rep ? m.rep.what || 'damage' : 'damage';
     sub.append(el('span', '', 'Repeats'), rep);
+    if (!ent) rep.disabled = true;
     if (rep.value) {
       sub.append(dice, what);
       const repNow = () => write({ ...m, rep: { when: rep.value, dice: dice.value || '2d6', what: what.value || 'damage' } });
@@ -15536,6 +15549,7 @@ function condPicker(sys, get, set, ent, shapeId) {
       sub.append(go);
     } else rep.onchange = () => { write({ ...m, rep: null }); paintDur(); };
     dur.append(sub);
+    if (readonly) dur.querySelectorAll('button,input,select').forEach(x => { x.disabled = true; });
   };
   const paint = () => {
     grid.textContent = '';
@@ -15552,11 +15566,15 @@ function condPicker(sys, get, set, ent, shapeId) {
         if (nv) DUR_SEL.set(keyOf(d.k), true); else DUR_SEL.delete(keyOf(d.k));
         sel = nv ? d.k : null; selV = nv; paint(); paintDur();
       };
+      const cell = el('div', 'condcell');
+      if (readonly) b.disabled = true;
+      cell.append(b);
       if (cur) {
         const db = el('button', 'condtime'); db.type = 'button'; db.innerHTML = icon('hourglass');
         db.title = `How long ${d.n} lasts`; db.setAttribute('aria-label', `Duration of ${d.n}`);
         db.onclick = ev => { ev.stopPropagation(); sel = d.k; selV = cur.v; DUR_SEL.set(keyOf(d.k), true); paintDur(); };
-        b.append(db);
+        if (readonly) db.disabled = true;
+        cell.append(db);
       }
       grid.append(cell);
     }
@@ -15581,8 +15599,7 @@ function conditionsBox() {
       eff.append(r);
     }
   };
-  const picker = condPicker(ent.sys, () => condsOf(ENTS.get(ent.id) || ent), (k, v, m) => { setCond(ENTS.get(ent.id) || ent, null, k, v, m); }, ENTS.get(ent.id) || ent, null);
-  if (c.readonly) picker.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  const picker = condPicker(ent.sys, () => condsOf(ENTS.get(ent.id) || ent), (k, v, m) => { setCond(ENTS.get(ent.id) || ent, null, k, v, m); }, ENTS.get(ent.id) || ent, null, !!c.readonly);
   const det = el('details', 'condpick'), open = c.openGroups || (c.openGroups = new Set()); det.open = open.has('condpick');
   det.ontoggle = () => { if (det.open) open.add('condpick'); else open.delete('condpick'); };
   det.append(el('summary', 'hint', 'Add or remove conditions'), picker);
@@ -15691,6 +15708,7 @@ function sheetCond(e, k, v) {
   if (v > 0) { const cur = c[k]; c[k] = cur && typeof cur === 'object' ? { ...cur, v } : v; } else delete c[k];
   e.data.conds = c;
 }
+const sheetCondV = (e, k) => { const x = e.data && e.data.conds && typeof e.data.conds === 'object' ? e.data.conds[k] : 0; return x && typeof x === 'object' ? (+x.v || 0) : (+x || 0); };
 // write one application to the sheet, in that system's own terms; returns what happened, or null for no change
 function sysApply(e, n, kind) {
   const d = e.data || {}, sys = e.sys || S.rules.sys, heal = kind === 'heal';
@@ -15730,7 +15748,6 @@ function sysApply(e, n, kind) {
     return `−${n} → ${cur}/${max}` + (+d.hptemp > 0 ? ` (+${d.hptemp} temp)` : '');
   }
   if (sys === 'coc') {
-const sheetCondV = (e, k) => { const x = e.data && e.data.conds && typeof e.data.conds === 'object' ? e.data.conds[k] : 0; return x && typeof x === 'object' ? (+x.v || 0) : (+x || 0); };
     const max = e.kind === 'npc' ? (fin(+d.hpmax) ? +d.hpmax : (fin(+d.hp) ? +d.hp : 10)) : Math.floor(((+d.con || 50) + (+d.siz || 50)) / 10);
     const was = fin(+d.hp) ? +d.hp : max;
     if (heal) { d.hp = Math.min(max, was + n); if (d.hp > 0) sheetCond(e, 'unconscious', 0); return `+${n} → ${d.hp}/${max}`; }
@@ -15847,6 +15864,12 @@ function soakOf(e) {
   }
   return 0;
 }
+// Savage Worlds soak: a Vigor roll, each success and raise (4 over 4) removes a wound
+function savageSoak(e) {
+  const d = e.data || {}, die = fin(+d.vigor) ? +d.vigor : 4;
+  const r = doRoll(`sw${die}`, `${e.name}: Vigor soak`, { open: true, table: true }); if (!r) return 0;
+  const t = Math.round(+r.total || 0); return t >= 4 ? 1 + Math.floor((t - 4) / 4) : 0; // 4 is a success, each 4 more a raise
+}
 // the buttons on a roll card that put its total on the targets
 function targetStrip(m) {
   const tg = (Array.isArray(m.tg) ? m.tg : []).map(t => (t && typeof t.id === 'string') ? t.id : '').filter(tgtOk).filter(id => S.shapes.has(id)).slice(0, 24);
@@ -15863,13 +15886,9 @@ function targetStrip(m) {
     sel.onchange = () => { type = sel.value; paint(); };
     head.append(sel);
   }
+  // the GM sees which of a player's cards is waiting on them (the player sees "waiting for the GM" on the same rows)
+  if (amGM() && m.uid !== meId() && n && tg.some(id => { const e = sheetEnt(id); return e && e.kind !== 'char' && !S.monsterDmg; })) head.append(el('span', 'badge tone-info', 'waiting for you'));
   const rows = el('div', 'tgsrows');
-// Savage Worlds soak: a Vigor roll, each success and raise (4 over 4) removes a wound
-function savageSoak(e) {
-  const d = e.data || {}, die = fin(+d.vigor) ? +d.vigor : 4;
-  const r = doRoll(`sw${die}`, `${e.name}: Vigor soak`, { open: true, table: true }); if (!r) return 0;
-  const t = Math.round(+r.total || 0); return t >= 4 ? 1 + Math.floor((t - 4) / 4) : 0; // 4 is a success, each 4 more a raise
-}
   const btn = (label, ic, fn, cls) => { const b = el('button', 'tgbtn ' + (cls || '')); b.type = 'button'; b.innerHTML = icon(ic); b.append(label); b.onclick = fn; return b; };
   function doApply(id, amount, kind, dmgType) {
     if (!applyTarget(id, amount, kind, dmgType)) return false;
@@ -15886,8 +15905,6 @@ function savageSoak(e) {
       if (!n) { row.append(el('span', 'hint', 'nothing to apply')); rows.append(row); continue; }
       if (!mayApply(e)) { row.append(el('span', 'badge tone-info', e && e.kind === 'npc' ? 'waiting for the GM' : 'not yours to change')); rows.append(row); continue; }
       const sys = (e && e.sys) || S.rules.sys;
-  // the GM sees which of a player's cards is waiting on them (the player sees "waiting for the GM" on the same rows)
-  if (amGM() && m.uid !== meId() && n && tg.some(id => { const e = sheetEnt(id); return e && e.kind !== 'char' && !S.monsterDmg; })) head.append(el('span', 'badge tone-info', 'waiting for you'));
       if (sys === 'v5') {
         row.append(btn(`superficial −${Math.ceil(n / 2)}`, 'shield', () => doApply(id, n, 'superficial', type)));
         row.append(btn(`aggravated −${n}`, 'plain-dagger', () => doApply(id, n, 'aggravated', type)));
@@ -18303,7 +18320,7 @@ function advanceTurn(dir) {
   if (i < 0) i = dir > 0 ? -1 : 0;
   i += dir;
   if (dir > 0 && TRN.cur) tickConds(TRN.cur, 'end', turnTag());
-  if (i >= list.length) { i = 0; round++; tickTokenConds(); if (turnMode() === 'cards') { dealCards(round); return; } }
+  if (i >= list.length) { i = 0; round++; tickTokenConds(); if (turnMode() === 'cards') { const f = dealCards(round); if (dir > 0 && f) tickConds(f, 'start'); return; } }
   if (i < 0) { i = list.length - 1; round = Math.max(1, round - 1); }
   stateWrite('turns', { cur: list[i].id, round });
   if (dir > 0) tickConds(list[i].id, 'start');
@@ -18318,6 +18335,7 @@ function dealCards(round) {
   if (!shared()) saveSoloState();
   const first = sortedTurns()[0];
   stateWrite('turns', { deck, round: round || TRN.round, cur: first ? first.id : '' });
+  return first ? first.id : '';
 }
 function startTurns() { stateWrite('turns', { active: true, round: 1, cur: '', deck: [] }); turnHidden = false; }
 function endTurns() {
@@ -18361,6 +18379,7 @@ function reminderCard() {
   }
   return box;
 }
+let remNoted = '';
 function renderTurns() {
   const w = $('#turnWin'); if (!w) return;
   const host = isHost(), m = turnMode(), sys = S.rules.sys;
@@ -18369,6 +18388,12 @@ function renderTurns() {
     lastTurnCur = TRN.cur;
     if (TRN.cur === myTurnId()) { toast("It's your turn."); clack(0.6); buzz(0.9); if (FEEL.turn && (document.hidden || window.__critterAway)) turnAlert(); }
     if (followOn()) setTimeout(() => followTurn(true), 50);
+    // whoever plays this creature (the GM, for NPCs) hears once per turn that something is ticking on it
+    const rte = turnEnt(TRN.cur);
+    if (rte && (rte.owner === meId() || (amGM() && rte.kind !== 'char')) && remNoted !== turnTag()) {
+      const nr = condsOf(rte).filter(([k]) => { const mm = condMeta(rte, null, k); return mm.d !== 'perm' || mm.rep; });
+      if (nr.length) { remNoted = turnTag(); toast(`${clampStr(rte.data.name || rte.name || 'It', 30)}: ${nr.map(([k]) => (condOf(rte.sys, k) || {}).n || k).join(', ')} to deal with this turn.`); }
+    }
     requestDraw();
   }
   $('#turnTitle').textContent = m === 'spot' ? `Spotlight · scene ${TRN.round}` : `Turn order · round ${TRN.round}`;
@@ -18404,7 +18429,12 @@ function renderTurns() {
       }
     }
     li.append(act);
-    if (host) { li.classList.add('pick'); li.onclick = ev => { if (!ev.target.closest('button,input')) stateWrite('turns', { cur: e.id }); }; }
+    if (host) { li.classList.add('pick'); li.onclick = ev => {
+      if (ev.target.closest('button,input')) return;
+      // jumping to a row counts the one who was up as done and starts this one (rewinding keeps what already ticked)
+      if (e.id !== TRN.cur) { if (TRN.cur) tickConds(TRN.cur, 'end', turnTag()); tickConds(e.id, 'start'); }
+      stateWrite('turns', { cur: e.id });
+    }; }
     ol.append(li);
   });
   if (!list.length) ol.append(el('li', 'hint', 'Nobody has joined yet.'));
