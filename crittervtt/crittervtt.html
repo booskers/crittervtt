@@ -2091,7 +2091,7 @@ body.mob.chatoff #panel{transform:none;pointer-events:auto}
 .btn.danger:active{filter:brightness(.94)}
 .obui{margin-top:10px}
 /* cards: the tray above the chat, cards on the chat, the turn-order face */
-.ctray{position:fixed;left:72px;bottom:calc(64px + var(--sab,env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 72px - 420px);z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--panel);border-radius:10px;box-shadow:var(--shadow);--cw:90px}
+.ctray{position:fixed;box-sizing:border-box;left:72px;bottom:calc(64px + var(--sab,env(safe-area-inset-bottom,0px)));max-width:max(240px,calc(100vw - 492px));z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--panel);border-radius:10px;box-shadow:var(--shadow);--cw:90px;--card-paper:#fbfaf6}
 .ctray.shut{padding:4px 8px 4px 4px}
 .ctray .ctop{display:flex;align-items:center;gap:6px;min-width:0}
 .ctray .ccount{font-size:13px;color:var(--muted)}
@@ -2102,7 +2102,7 @@ body.mob.chatoff #panel{transform:none;pointer-events:auto}
 .ctray .cstack{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);flex:none;border:0;padding:0;background:transparent;cursor:pointer;border-radius:6px}
 .ctray .cstack .cimg,.ctray .cslot{position:absolute;inset:0;width:100%;height:100%;border-radius:6px}
 .ctray .cslot{border:2px dashed var(--line);box-sizing:border-box}
-.ctray .cunder{position:absolute;inset:0;border-radius:6px;background:#fbfaf6;box-shadow:0 1px 2px rgba(0,0,0,.35);transform:translate(calc(var(--i)*2px),calc(var(--i)*-2px))}
+.ctray .cunder{position:absolute;inset:0;border-radius:6px;background:var(--card-paper);box-shadow:var(--shadow-1);transform:translate(calc(var(--i)*2px),calc(var(--i)*-2px))}
 .ctray .cnum{position:absolute;right:-6px;bottom:-6px;min-width:22px;padding:1px 6px;border-radius:11px;background:var(--accent);color:var(--on-accent,#fff);font-size:12px;font-weight:700;box-sizing:border-box;text-align:center}
 .ctray .chand{display:flex;align-items:flex-end;min-width:0;padding:10px 6px 2px;overflow-x:auto;overflow-y:visible}
 .ctray .chand .hcard{width:var(--cw);flex:none;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:grab;transition:transform .12s ease;touch-action:none}
@@ -3562,6 +3562,9 @@ async function enterLobby(code) {
     for (const [id, d] of shapePend) m.set(id, S.shapes.get(id) || d);
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
     reorder(); requestDraw(); folDiff(old, m);
+    // board cards changed (added, gone or moved by a late write): the cards writer checks nothing is in two places
+    const csig = mm => [...mm].filter(([, d]) => d.t === 'card').map(([i, d]) => i + d.card).sort().join();
+    if (csig(old) !== csig(m)) { cardsHeal(); cardsCheckSoon(); }
     // the encounter folder counts tokens on the board
     if (libTab === 'npc' && !$('#libWin').hidden) { clearTimeout(libShapeT); libShapeT = setTimeout(renderLibrary, 300); }
   }, () => toast('Lost the live board. Reload to reconnect.')));
@@ -5547,12 +5550,16 @@ const undoStack = [];
 function pushUndo(u) { undoStack.push(u); if (undoStack.length > 100) undoStack.shift(); }
 function undo() {
   const u = undoStack.pop(); if (!u) { toast('Nothing to undo.'); return; }
+  // a board card that has since gone into a pile (picked up, discarded, put back) is not brought back: it would be in two places
+  const cardMoved = (id, sh, gone) => !!sh && sh.t === 'card' && ((gone && !S.shapes.has(id)) || [...CARDS.values()].some(p => p.deck === sh.deck && p.order && p.order.includes(sh.card)));
+  let skipped = 0; const put = (id, sh, gone) => { if (cardMoved(id, sh, gone)) skipped++; else putShape(id, sh); };
   if (u.op === 'add') removeShape(u.id);
-  else if (u.op === 'set') putShape(u.id, u.before);
-  else if (u.op === 'sets') u.items.forEach(it => putShape(it.id, it.before));
-  else if (u.op === 'del') u.items.forEach(it => putShape(it.id, it.shape));
+  else if (u.op === 'set') put(u.id, u.before, true);
+  else if (u.op === 'sets') u.items.forEach(it => put(it.id, it.before, true));
+  else if (u.op === 'del') u.items.forEach(it => put(it.id, it.shape, false));
   else if (u.op === 'swap') { u.add.forEach(removeShape); u.del.forEach(it => putShape(it.id, it.shape)); }
   else if (u.op === 'fn') { Promise.resolve().then(u.undo).then(() => { if (u.said) toast('Undone: ' + u.said); }).catch(writeErr); }
+  if (skipped) toast(skipped === 1 ? 'That card has left the board since: nothing to undo for it.' : 'Those cards have left the board since: nothing to undo for them.');
 }
 
 /* ---------------- board: input ---------------- */
@@ -7488,7 +7495,8 @@ async function restoreTable() {
   const encIn = (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60), encKeep = new Set(encIn.map(x => x && x.id));
   for (const id of [...ENCS.keys()]) if (!encKeep.has(id)) encDelete(id);
   // the backup's decks, hands and discards replace the table's own (its board cards came back with the board)
-  if (Array.isArray(o.cards)) { const ps = o.cards.slice(0, 200).map(p => p && [String(p.id || ''), cleanPile(String(p.id || ''), p)]).filter(x => x && x[1] && /^[\w-]{1,120}$/.test(x[0])), keep = new Set(ps.map(x => x[0])); for (const id of [...CARDS.keys()]) if (!keep.has(id)) cardsWrite(id, null); for (const [id, p] of ps) cardsWrite(id, p); }
+  // in a lobby the cards writer puts them in place, so a player's move in flight can't half-overwrite them
+  if (Array.isArray(o.cards)) { if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); if (r && !r.ok && r.msg) toast(r.msg); } else cardsRestorePiles(o.cards); }
   for (const x of encIn) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
   // trackers and the turn order, as they were when the backup was made
   if (o.trackers && typeof o.trackers === 'object') stateWrite('tracks', { fear: Math.max(0, Math.min(12, Math.trunc(Number(o.trackers.fear)) || 0)), clocks: Array.isArray(o.trackers.clocks) ? cleanSheet(o.trackers.clocks.slice(0, 16)) : [] });
@@ -18604,18 +18612,28 @@ function cleanPile(id, d) {
 const designOf = deck => (pileOf(deck) || {}).design || 'std';
 const cardsSaveSolo = () => lsSet('tt.cards', { piles: [...CARDS].map(([id, p]) => ({ ...p, id })) });
 // a change of one pile: shown at once, then written; a server copy that comes in while our write is on its way is held
+// a backup's piles replace the table's own; returns the writes
+function cardsRestorePiles(list) {
+  const ps = list.slice(0, 200).map(p => p && [String(p.id || ''), cleanPile(String(p.id || ''), p)]).filter(x => x && x[1] && /^[\w-]{1,120}$/.test(x[0])), keep = new Set(ps.map(x => x[0])), w = [];
+  for (const id of [...CARDS.keys()]) if (!keep.has(id)) w.push(cardsWrite(id, null));
+  for (const [id, p] of ps) w.push(cardsWrite(id, p));
+  return w;
+}
 function cardsWrite(id, p) {
   const cur = CARDS.get(id);
   if (p) { p = { ...p, ts: docTs(cur && cur.ts) }; CARDS.set(id, p); if (p.role === 'cfg') CARDCFG = { badges: p.badges }; } else CARDS.delete(id);
   cardsChanged();
   if (!shared()) { cardsSaveSolo(); return null; }
-  let c = CPEND.get(id); if (!c) CPEND.set(id, c = { n: 0, ts: 0, held: undefined });
-  c.n++; c.ts = Math.max(c.ts, p ? p.ts : 0);
+  // a delete counts as newer than the pile it removes, so a snapshot from before it can't bring the pile back
+  let c = CPEND.get(id); if (!c) CPEND.set(id, c = { n: 0, ts: 0, held: undefined, del: false });
+  c.n++; c.del = !p; c.ts = Math.max(c.ts, p ? p.ts : (cur && cur.ts) || 0);
   const ref = db.doc(`${lobbyPath()}/cards/${id}`), w = p ? ref.set(p) : ref.delete();
   w.catch(writeErr).finally(() => {
     if (--c.n) return;
     CPEND.delete(id);
-    if (c.held && c.held.ts >= c.ts) { CARDS.set(id, c.held); cardsChanged(); }
+    // held: the last snapshot's pile (null: it had none). The server's answer comes after its echo, so this is current
+    if (c.held === null) { if (CARDS.has(id)) { CARDS.delete(id); cardsChanged(); } }
+    else if (c.held && (c.held.ts > c.ts || (!c.del && c.held.ts >= c.ts))) { CARDS.set(id, c.held); cardsChanged(); }
   });
   return w;
 }
@@ -18624,9 +18642,10 @@ function onCardsSnap(docs) {
   for (const [id, raw] of docs) {
     const d = cleanPile(id, raw); if (!d) continue; seen.add(id);
     const c = CPEND.get(id);
-    if (c) { if (d.ts > c.ts) { c.ts = d.ts; c.held = undefined; CARDS.set(id, d); } else c.held = d; continue; }
+    if (c) { if (d.ts > c.ts) { c.ts = d.ts; c.held = undefined; c.del = false; CARDS.set(id, d); } else c.held = d; continue; }
     CARDS.set(id, d);
   }
+  for (const [id, c] of CPEND) if (!seen.has(id)) c.held = null;
   for (const id of [...CARDS.keys()]) if (!seen.has(id) && !CPEND.has(id)) CARDS.delete(id);
   const cfg = CARDS.get('cfg'); CARDCFG = { badges: !cfg || cfg.badges !== false };
   cardsChanged();
@@ -18666,6 +18685,7 @@ gmHandles('cards', (data, from, q) => {
   const me = cardWho(who);
   // spectators only watch: cards are for the GM and the players
   if (!host && !isPid(who)) return fail('Spectators only watch. Ask the lobby owner for a player to play cards.');
+  if (op === 'restore') { if (!host) return fail('Only the GM restores a backup.'); return { ok: true, msg: '', w: cardsRestorePiles(Array.isArray(data.piles) ? data.piles : []) }; }
   if (op === 'badges') { if (!host) return fail(''); w.push(cardsWrite('cfg', { role: 'cfg', badges: !!data.on })); return { ok: true, msg: data.on ? 'Card badges are on.' : 'Card badges are off.', w }; }
   if (op === 'new') {
     if (!host) return fail('Only the GM can put out a deck.');
@@ -18756,6 +18776,8 @@ gmHandles('cards', (data, from, q) => {
       const p = get(it.f, fr, did, fr === 'hand' ? { owner: handOwner(it.f) } : {});
       if (!p.order.includes(it.c)) return fail(`${cardName(design, it.c)} has moved: nothing changed.`);
       if (fr === 'deck' && !mayDeck) return fail('The GM deals from this deck.');
+      // players take from a deck only off the top (undoing their own put-back); searching it is the GM's
+      if (fr === 'deck' && !host) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail('Only the GM searches a deck.'); }
       if (fr === 'hand' && !host && p.owner !== who) return fail('That is someone else\'s hand.');
       if (fr === 'discard' && !host && p.by[it.c] !== who) return fail('Only the GM can take that card back.');
     }
@@ -18810,13 +18832,14 @@ async function cardsAsk(data, undo) {
 function cardsMove(deck, items, at, said, noUndo) {
   const inv = noUndo ? null : { said, data: { op: 'move', deck, at: 'top', sc: S.scene, items: items.map(it => { const s = it.f === 'b' ? S.shapes.get(boardId(deck, it.c)) : null; return { c: it.c, f: it.t, t: it.f, ...(s ? { x: s.x, y: s.y, up: s.up, rot: s.rot, cs: s.cs } : {}) }; }) } };
   // what the asker sees while waiting: the hand card gone, a see-through card on the board
+  // a card already on its way (a double click, a second drag): this move waits for nothing and changes nothing
+  if (items.some(it => CT.hide.has(deck + '|' + it.c))) return Promise.resolve({ ok: false, msg: '' });
   const ghosts = items.filter(it => it.t === 'b');
   for (const it of items) CT.hide.add(deck + '|' + it.c);
   for (const it of ghosts) CT.ghost.set(boardId(deck, it.c), { t: 'card', x: it.x, y: it.y, cs: it.cs || 2.5, rot: it.rot || 0, design: designOf(deck), deck, card: it.c, up: !!it.up, owner: meId(), w: 0, sc: S.scene, t0: Date.now() });
   renderCardTray(); requestDraw();
-  const gt = ghosts.length ? setTimeout(() => { let any = false; for (const it of ghosts) any = CT.ghost.delete(boardId(deck, it.c)) || any; if (any) { requestDraw(); toast('The GM didn\'t answer yet: the card stays in your hand until they do.'); } }, 5000) : 0;
   return cardsAsk({ op: 'move', deck, at: at || 'top', sc: S.scene, items }, inv).finally(() => {
-    clearTimeout(gt); for (const it of items) { CT.hide.delete(deck + '|' + it.c); CT.ghost.delete(boardId(deck, it.c)); }
+    for (const it of items) { CT.hide.delete(deck + '|' + it.c); CT.ghost.delete(boardId(deck, it.c)); }
     renderCardTray(); requestDraw();
   });
 }
@@ -18888,7 +18911,17 @@ let healT = 0;
 // a board card whose card is also in a pile (a write that came in late) goes, once it has stayed that way for 3 s
 function cardsHeal() {
   clearTimeout(healT); if (!cardsWriterHere()) return;
-  const dupes = () => { const inPile = new Set(); for (const p of CARDS.values()) if (p.order) for (const c of p.order) inPile.add(p.deck + '|' + c); return [...S.shapes].filter(([, s]) => s.t === 'card' && (inPile.has(s.deck + '|' + s.card) || !pileOf(s.deck))).map(([id]) => id); };
+  const dupes = () => { const inPile = new Set(); for (const p of CARDS.values()) if (p.order) for (const c of p.order) inPile.add(p.deck + '|' + c); const out = [], keep = new Map();
+    for (const [id, s] of S.shapes) {
+      if (s.t !== 'card') continue;
+      const key = s.deck + '|' + s.card;
+      if (inPile.has(key) || !pileOf(s.deck)) { out.push(id); continue; }
+      // the same card twice on the board (an undo or a late write): the newest stays
+      const k = keep.get(key); if (!k) { keep.set(key, id); continue; }
+      const ks = S.shapes.get(k), newer = (s.ts || 0) > (ks.ts || 0) || ((s.ts || 0) === (ks.ts || 0) && id > k);
+      if (newer) { out.push(k); keep.set(key, id); } else out.push(id);
+    }
+    return out; };
   const first = dupes(); if (!first.length) return;
   healT = setTimeout(() => { if (!cardsWriterHere() || CPEND.size) return; for (const id of dupes()) if (first.includes(id)) removeShape(id); }, 3000);
 }
@@ -18896,7 +18929,7 @@ function cardsHeal() {
 const CARDS_DEV = !window.CRITTER_VERSION || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 let checkT = 0, lastBad = '';
 // development builds: a handle for checks from the console
-if (CARDS_DEV) window.__cards = { piles: () => Object.fromEntries([...CARDS].map(([id, p]) => [id, p.order ? p.order.length : p])), board: () => [...S.shapes.values()].filter(s => s.t === 'card').map(s => s.card + (s.up ? '^' : 'v')), ask: d => askGM('cards', d), move: (deck, items, at) => cardsMove(deck, items, at, 'test'), hand: deck => myHand(deck), decks: () => cardDecks().map(k => k.deck), me: () => meId(), bad: () => window.__cardsBad };
+if (CARDS_DEV) window.__cards = { piles: () => Object.fromEntries([...CARDS].map(([id, p]) => [id, p.order ? p.order.length : p])), board: () => [...S.shapes.values()].filter(s => s.t === 'card').map(s => s.card + (s.up ? '^' : 'v')), ask: d => askGM('cards', d), move: (deck, items, at) => cardsMove(deck, items, at, 'test'), hand: deck => myHand(deck), decks: () => cardDecks().map(k => k.deck), me: () => meId(), flip: id => cardFlip(id), to: (ids, d) => cardsBoardTo(ids, d), undo: () => undo(), put: (id, s) => putShape(id, s), shape: id => S.shapes.get(id), bad: () => window.__cardsBad };
 function cardsCheckSoon() {
   if (!CARDS_DEV) return; clearTimeout(checkT);
   checkT = setTimeout(() => {
@@ -19018,9 +19051,9 @@ function cardDeckMenu(deck, x, y) {
   const k = pileOf(deck); if (!k) return;
   const gm = amGM(), may = gm || k.free, n = k.order.length;
   openCtx(x, y, [
-    may ? { label: 'Draw a card', icon: 'card-random', disabled: !n, fn: () => cardsAsk({ op: 'draw', deck, n: 1, k: newId() }) } : null,
-    may ? { label: 'Draw several…', icon: 'card-random', disabled: n < 2, fn: () => cardNumDlg('Draw cards', `How many from ${k.name}?`, Math.min(10, n), v => cardsAsk({ op: 'draw', deck, n: v, k: newId() })) } : null,
-    may ? { label: 'Shuffle', icon: 'cycle', disabled: n < 2, fn: () => cardsAsk({ op: 'shuffle', deck, k: newId() }) } : null,
+    may ? { label: 'Draw a card', icon: 'card-random', disabled: !n, fn: () => cardsAsk({ op: 'draw', deck, n: 1 }) } : null,
+    may ? { label: 'Draw several…', icon: 'card-random', disabled: n < 2, fn: () => cardNumDlg('Draw cards', `How many from ${k.name}?`, Math.min(10, n), v => cardsAsk({ op: 'draw', deck, n: v })) } : null,
+    may ? { label: 'Shuffle', icon: 'cycle', disabled: n < 2, fn: () => cardsAsk({ op: 'shuffle', deck }) } : null,
     gm ? { label: 'Deal…', icon: 'paper-plane', disabled: !n, fn: () => cardDealDlg(deck) } : null,
     gm ? { label: 'Look at the top cards…', icon: 'eyeball', disabled: !n, fn: () => cardNumDlg('Look at the top', 'How many cards?', Math.min(10, n), v => cardLookDlg(deck, 'top', v)) } : null,
     gm ? { label: 'Search the deck', icon: 'magnifying-glass', disabled: !n, fn: () => cardLookDlg(deck, 'all') } : null,
@@ -19068,7 +19101,7 @@ function cardsGmMenu(x, y) {
   openCtx(x, y, [
     { label: 'New deck…', icon: 'card-ace-spades', fn: cardNewDlg },
     { label: 'Clear the cards off this scene', icon: 'broom', disabled: !n, fn: () => cardsAsk({ op: 'clear', sc: S.scene }) },
-    ...cardDecks().flatMap(k => heldBy && handsOf(k.deck).filter(h => h.order.length).map(h => ({ label: `${k.name}: ${cardWho(h.owner)}'s hand back`, icon: 'anticlockwise-rotation', fn: () => cardsAsk({ op: 'return', deck: k.deck, who: h.owner }) }))).slice(0, 8),
+    ...cardDecks().flatMap(k => handsOf(k.deck).filter(h => h.order.length).map(h => ({ label: `${k.name}: ${cardWho(h.owner)}'s hand back`, icon: 'anticlockwise-rotation', fn: () => cardsAsk({ op: 'return', deck: k.deck, who: h.owner }) }))).slice(0, 8),
     'sep',
     { label: CARDCFG.badges ? 'Card badges on tokens: on' : 'Card badges on tokens: off', icon: 'id-card', fn: () => cardsAsk({ op: 'badges', on: !CARDCFG.badges }) },
     { label: CARDS4 ? 'Four-colour suits (this device): on' : 'Four-colour suits (this device): off', icon: 'palette', fn: () => setCards4(!CARDS4) },
@@ -19111,7 +19144,7 @@ function cardDealDlg(deck) {
   for (const p of tablePeople()) { const lab = el('label', 'clearrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = p.id !== meId(); cb.value = p.id; boxes.push(cb); lab.append(cb, el('span', 'clearname', clampStr(p.name, 40))); list.append(lab); }
   cardDlg(`Deal from ${k.name}`, 'paper-plane', [HB.el('label', 'f', 'Cards each', n), el('p', 'hint', 'One at a time, round the table, face down into each hand.'), list], 'Deal', () => {
     const to = boxes.filter(b => b.checked).map(b => b.value); if (!to.length) { toast('Pick who gets cards.'); return false; }
-    cardsAsk({ op: 'deal', deck, n: Math.max(1, Math.min(10, Math.floor(+n.value) || 1)), to, k: newId() });
+    cardsAsk({ op: 'deal', deck, n: Math.max(1, Math.min(10, Math.floor(+n.value) || 1)), to });
   });
 }
 // looking through cards: the discard (anyone), the top of the deck or the whole deck (the GM; said in the chat)
