@@ -3143,7 +3143,7 @@ function putShape(id, data) {
   if (shared()) db.doc(lobbyPath() + '/shapes/' + id).set(data).catch(writeErr); else saveLocalShapes();
 }
 function removeShape(id) {
-  S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); if (S.sel === id) S.sel = [...(S.selIds || [])][0] || null; reorder(); requestDraw();
+  shapePend.delete(id); S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); if (S.sel === id) S.sel = [...(S.selIds || [])][0] || null; reorder(); requestDraw();
   if (shared()) db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr); else {
     // solo: followers whose leader is gone stop following (on a table the sync clears it for everyone)
     for (const [fid, f] of [...S.shapes]) if (f.t === 'token' && f.fol && f.fol.lead === id) { const { fol, ...rest } = f; putShape(fid, rest); }
@@ -3255,7 +3255,7 @@ function leaveLobby() {
   noteSubs.forEach(u => { try { u(); } catch {} }); noteSubs = []; NOTES.clear(); noteSubKey = ''; $('#noteView')?.remove();
   S.plist = []; S.claims = {}; S.plv = 0; S.nv = 0; S.lobbyLoaded = false; claimsReady = false; plPrompted = ''; $('#plPick')?.remove();
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); S.sel = null; S.selIds = new Set(); meas = null;
+  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
   MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
@@ -3449,6 +3449,7 @@ async function enterLobby(code) {
   folFirstSnap = false;
   lobbySubs.push(db.collection(base + '/shapes').orderBy('ts', 'desc').limit(1000).onSnapshot(s => {
     const m = new Map(); s.docs.forEach(d => m.set(d.id, d.data()));
+    for (const [id, d] of shapePend) if (m.has(id)) shapePend.delete(id); else m.set(id, S.shapes.get(id) || d);
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
     reorder(); requestDraw(); folDiff(old, m);
   }, () => toast('Lost the live board. Reload to reconnect.')));
@@ -9754,7 +9755,7 @@ const srdNpc = p => { const r = p.srd && p.kind === 'npc' ? srdRecord(p.srd) : n
 function wireBoardDrop() {
   // a Universal VTT map file dropped on the board becomes a new scene
   const mapIn = ev => [...((ev.dataTransfer && ev.dataTransfer.items) || [])].some(x => x.kind === 'file' && (!x.type || /json/.test(x.type)));
-  cv.addEventListener('dragover', ev => { if (!dragNow && amGM() && mapIn(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  cv.addEventListener('dragover', ev => { if (dragNow || !amGM() || ![...((ev.dataTransfer && ev.dataTransfer.items) || [])].some(x => x.kind === 'file')) return; ev.preventDefault(); ev.dataTransfer.dropEffect = mapIn(ev) ? 'copy' : 'none'; });
   cv.addEventListener('drop', ev => {
     const files = [...((ev.dataTransfer && ev.dataTransfer.files) || [])]; if (!files.length || !amGM()) return;
     ev.preventDefault(); const f = files.find(isMapFile);
@@ -13140,7 +13141,7 @@ async function deleteScene(id) {
   } });
   if (S.scene === id) setView(S.live);
   for (const [sid, s] of [...S.shapes]) if (s.sc === id) removeShape(sid);
-  if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let k = 0; k < Math.ceil((bg.src || '').length / BG_CHUNK); k++) db.doc(`${lobbyPath()}/scenebg/${id}_${k}`).delete().catch(() => {}); }
+  if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let k = 0; k < 12; k++) db.doc(`${lobbyPath()}/scenebg/${id}_${k}`).delete().catch(() => {}); }
   else localStorage.removeItem('tt.scenebg.' + id);
   STASH.delete(id); thumbs.delete(id);
   setScenes({ scenes: S.scenes.filter(x => x.id !== id) });
@@ -15027,45 +15028,59 @@ async function importMap(m, opt) {
   const bg = sanitizeBg({ mode: 'board', size, dim: 0, grid: true, x: bx + m.org[0] * SQ, y: by + m.org[1] * SQ, w: pic.w, h: pic.h, v: newId() });
   STASH.set(id, { bg, src: pic.src, img: pic.img, ready: true, loading: null });
   const job = { stop: false, done: 0, pic: null };
-  const mkUndo = () => { const u = { op: 'fn', said: `importing ${opt.name}`, undo: () => undoMapImport(id, ops, job, u, mkUndo) }; return u; };
+  const mkUndo = () => { const u = { op: 'fn', said: `importing ${opt.name}`, undo: () => undoMapImport(id, ops, job, u, mkUndo) }; job.u = u; return u; };
   pushUndo(mkUndo());
   setView(id);
   V.x = bx + (m.org[0] + m.sq[0] / 2) * SQ - innerWidth / 2 / V.z; V.y = by + (m.org[1] + m.sq[1] / 2) * SQ - innerHeight / 2 / V.z;
   if (size < 10 || size > 400) toast('This map\'s squares are very large or small; the picture may not line up with the grid.');
   if (ops.length > 40) toast(`Importing ${opt.name}…`);
-  for (const [sid, d] of ops) S.shapes.set(sid, d);
+  for (const [sid, d] of ops) { S.shapes.set(sid, d); if (shared()) shapePend.set(sid, d); }
   reorder(); requestDraw();
   // the picture, then the shapes a few at a time (written to the new scene's own id, whatever is on screen by then)
-  job.pic = stashWrite(id, bg, pic.src).catch(writeErr); await job.pic;
+  let failed = false;
+  job.pic = stashWrite(id, bg, pic.src).catch(() => { failed = true; }); await job.pic;
   if (job.stop) return;
+  if (failed) { const k = undoStack.indexOf(job.u); if (k >= 0) undoStack.splice(k, 1); await undoMapImport(id, ops, job, { said: '' }, mkUndo, true); toast(`Couldn't import ${opt.name}: the picture didn't upload. Check the connection and try again.`); return; }
   await writeShapesPaced(ops, job);
   if (job.stop) return;
+  if (job.errs) { toast(`Imported ${opt.name}, but ${plural(job.errs, 'piece', 'pieces')} didn't save. Check the connection, then undo and import again.`); return; }
   toast(`Imported ${opt.name} with ${plural(nw, 'wall', 'walls')} and ${plural(ops.length - nr, 'light', 'lights')}. Only you see it until you reveal it.`);
 }
+// shapes made here but not written yet (a lobby snapshot keeps them on the board until they are)
+const shapePend = new Map();
 // many shape rows at once: 24 per message, a tenth of a second apart, so other writes get through between them
 async function writeShapesPaced(ops, job) {
   if (!shared()) { saveLocalShapes(); job.done = ops.length; return; }
+  const path = lobbyPath(); job.errs = 0;
   for (let i = 0; i < ops.length && !job.stop; i += 24) {
-    for (const [sid, d] of ops.slice(i, i + 24)) { const r = db.doc(lobbyPath() + '/shapes/' + sid); (d ? r.set(d) : r.delete()).catch(writeErr); }
+    // the lobby changed or went solo: the rest would land in the wrong place
+    if (!shared() || lobbyPath() !== path) { for (const [sid] of ops) shapePend.delete(sid); break; }
+    for (let [sid, d] of ops.slice(i, i + 24)) {
+      // write the shape as it is now: edited or erased since the import, it keeps that
+      if (d) { d = S.shapes.get(sid); if (!d) continue; }
+      const r = db.doc(path + '/shapes/' + sid); (d ? r.set(d) : r.delete()).catch(() => { job.errs++; });
+    }
     job.done = Math.min(ops.length, i + 24);
     if (job.done < ops.length) await new Promise(r => setTimeout(r, 100));
   }
 }
-async function undoMapImport(id, ops, job, u, mkUndo) {
+async function undoMapImport(id, ops, job, u, mkUndo, quiet) {
   // a revealed map is the players' table now: reveal another scene first (the undo stays)
-  if (id === S.live) { toast('Reveal another scene first, then undo the import.'); u.said = ''; pushUndo(mkUndo()); return; }
+  if (id === S.live && !quiet) { toast('Reveal another scene first, then undo the import.'); u.said = ''; pushUndo(mkUndo()); return; }
   job.stop = true;
   if (S.scene === id) setView(S.live);
-  const written = ops.slice(0, job.done).map(([sid]) => [sid, null]);
-  for (const [sid, s] of [...S.shapes]) if (s.sc === id) { S.shapes.delete(sid); if (S.selIds) S.selIds.delete(sid); }
+  // the import's rows and anything added to the map since (tokens, drawings, walls)
+  const gone = new Set(ops.slice(0, job.done).map(([sid]) => sid));
+  for (const [sid, s] of [...S.shapes]) if (s.sc === id) gone.add(sid);
+  const written = [...gone].map(sid => [sid, null]);
+  for (const [sid, s] of [...S.shapes]) if (s.sc === id) { shapePend.delete(sid); S.shapes.delete(sid); if (S.selIds) S.selIds.delete(sid); }
   if (S.sel && !S.shapes.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
   reorder(); requestDraw();
   const L = FOG.scenes; if (L[id]) { const { [id]: _, ...rest } = L; FOG = sanitizeFog({ scenes: rest }); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   setScenes({ scenes: S.scenes.filter(x => x.id !== id) });
   // the picture may still be on its way up: remove it once it's there
   await job.pic;
-  const st = STASH.get(id), chunks = st && st.src ? Math.ceil(st.src.length / BG_CHUNK) : 0;
-  if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let i = 0; i < chunks; i++) db.doc(`${lobbyPath()}/scenebg/${id}_${i}`).delete().catch(() => {}); }
+  if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let i = 0; i < 12; i++) db.doc(`${lobbyPath()}/scenebg/${id}_${i}`).delete().catch(() => {}); }
   else localStorage.removeItem('tt.scenebg.' + id);
   STASH.delete(id); thumbs.delete(id);
   await writeShapesPaced(written, { stop: false, done: 0 });
