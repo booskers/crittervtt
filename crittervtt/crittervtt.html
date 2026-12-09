@@ -15213,11 +15213,12 @@ async function undoMapImport(id, ops, job, u, mkUndo, quiet) {
   const L = FOG.scenes; if (L[id]) { const { [id]: _, ...rest } = L; FOG = sanitizeFog({ scenes: rest }); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   setScenes({ scenes: S.scenes.filter(x => x.id !== id) });
   // the picture may still be on its way up: remove it once it's there (in the lobby the undo started in)
-  const t0 = lobbyToken;
+  const t0 = lobbyToken, wasShared = shared(), path = wasShared ? lobbyPath() : '';
   await job.pic;
+  // the old lobby's picture rows go even after a lobby switch, so they don't stay behind as orphans
+  if (wasShared) { db.doc(`${path}/scenes/${id}`).delete().catch(() => {}); for (let i = 0; i < 12; i++) db.doc(`${path}/scenebg/${id}_${i}`).delete().catch(() => {}); }
   if (lobbyToken !== t0) return;
-  if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let i = 0; i < 12; i++) db.doc(`${lobbyPath()}/scenebg/${id}_${i}`).delete().catch(() => {}); }
-  else localStorage.removeItem('tt.scenebg.' + id);
+  if (!wasShared) localStorage.removeItem('tt.scenebg.' + id);
   STASH.delete(id); thumbs.delete(id);
   await writeShapesPaced(written, { stop: false, done: 0 });
 }
