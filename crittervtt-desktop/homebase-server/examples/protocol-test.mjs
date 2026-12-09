@@ -73,6 +73,18 @@ check('lan room shared, named "lan"', lp && lp.room === 'lan' && lp.peers.length
 const bad = await L1.req({ t: 'emit', room: 'lan_' + 'x'.repeat(32), peer: 'x', topic: 'hi' });
 check('a lan_ name is refused', bad.error === 'not allowed');
 
+// a 3 MB message closes only the sender's socket; the hub keeps running for everyone else
+const X = client(['each']); await X.ready();
+const xClosed = new Promise(r => { X.ws.onclose = ev => r(ev.code); setTimeout(() => r('open'), 5000); });
+X.send(JSON.stringify({ t: 'write', each: true, rid: 1, ops: [{ op: 'set', path: `lobbies/${code}/shapes/big`, data: { pad: 'x'.repeat(3 * 1024 * 1024) } }] }));
+const xCode = await xClosed;
+// self-hosted closes the socket (1009); Cloudflare's larger frame limit lets it through and the hub refuses the doc instead
+check('a 3 MB message closes that socket (or is refused, Cloudflare)', xCode !== 'open' || !process.env.NOSTATS, 'close code ' + xCode);
+const alive = await Promise.race([A.req({ t: 'get', path: `lobbies/${code}/shapes/s1` }), sleep(3000).then(() => null)]);
+check('the hub survives a 3 MB message', !!alive && alive.exists && (await fetch(base + '/health').then(r => r.ok, () => false)), JSON.stringify(alive));
+const big = await Promise.race([A.req({ t: 'get', path: `lobbies/${code}/shapes/big` }), sleep(3000).then(() => null)]);
+check('the oversized write was not stored', !!big && !big.exists);
+
 // stats (the Cloudflare hub only)
 if (!process.env.NOSTATS) {
 const st = await (await fetch(base + '/stats')).json();

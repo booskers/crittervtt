@@ -3388,7 +3388,7 @@ function leaveLobby() {
   noteSubs.forEach(u => { try { u(); } catch {} }); noteSubs = []; NOTES.clear(); noteSubKey = ''; $('#noteView')?.remove();
   S.plist = []; S.claims = {}; S.plv = 0; S.nv = 0; S.lobbyLoaded = false; claimsReady = false; plPrompted = ''; $('#plPick')?.remove();
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); shapeHold.clear(); S.sel = null; S.selIds = new Set(); meas = null;
+  folFirstSnap = false; S.lobby = null; S.made = 0; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); shapePend.clear(); shapeHold.clear(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
   MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
@@ -3538,7 +3538,7 @@ async function enterLobby(code) {
   if (tok !== lobbyToken) return 'error';
   if (!snap.exists) return 'missing';
   leaveLobby();
-  S.lobby = code; S.owner = (snap.data() || {}).owner || null; lsSet('tt.lobby', code); try { sessionStorage.setItem('tt.tabLobby', code); } catch {}
+  S.lobby = code; S.owner = (snap.data() || {}).owner || null; S.made = +(snap.data() || {}).ts || 0; lsSet('tt.lobby', code); try { sessionStorage.setItem('tt.tabLobby', code); } catch {}
   updateOwnerUI();
   const base = lobbyPath();
   S.rules = sanitizeRules((snap.data() || {}).rules) || cloneRules(DEFAULT_RULES);
@@ -7487,13 +7487,15 @@ async function restoreTable() {
   // If the piles can't be restored, today's cards stay as they are, board cards included.
   let cardsBack = false;
   if (Array.isArray(o.cards)) {
-    if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); cardsBack = !!(r && r.ok); if (r && !r.ok) toast(r.msg || 'The cards stayed as they were: no GM answered.'); }
+    if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); cardsBack = !!(r && r.ok); if (r && !r.ok) toast(r.msg || 'The GM did not confirm the cards: each card stays where its deck says.'); }
     else { cardsRestorePiles(o.cards); cardsBack = true; }
   }
   // the card designs come back with the cards or not at all (decks and their designs belong together)
   if (Array.isArray(o.decks) && (cardsBack || !Array.isArray(o.cards))) await deckRestore(o.decks);
+  // no clear yes (no GM, a give-up, a cancel): the piles may still change to the backup's, so every card keeps or gets
+  // its board place (one id per card, no doubles) and the writer's heal takes off each one its pile holds once they settle
   const keepCard = s => s && s.t === 'card' && !cardsBack;
-  const shapes = (Array.isArray(o.board) ? o.board : []).filter(validShape).filter(s => !keepCard(s)).slice(0, 1000);
+  const shapes = (Array.isArray(o.board) ? o.board : []).filter(validShape).slice(0, 1000);
   for (const [id, s] of [...S.shapes]) if (!keepCard(s)) removeShape(id);
   S.scene = 'main';   // shapes keep the scenes they were saved with
   for (const s of shapes) { const { id, ...rest } = s; putShape(/^[A-Za-z0-9_-]{1,40}$/.test(String(id)) ? String(id) : newId(), { ...rest, ts: Number(rest.ts) || Date.now() }); }
@@ -18281,7 +18283,7 @@ async function askGM(kind, data, ent) {
     const q = newId() + newId();
     if (!shared()) return await gmExec(q, kind, data, { uid: S.uid, who: meId(), host: true });
     return await new Promise(res => {
-      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: S.lobby, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Map() };
+      const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: S.lobby + '|' + S.made, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false, had: new Map() };
       GMQ.wait.set(q, r); r.uiT = setTimeout(() => gmWaitShow(r), 5000); gmSend(r);
     });
   } finally { GMQ.live.delete(key); }
@@ -18294,8 +18296,8 @@ const gmMaybe = (r, a, from) => a.x && [...r.had.keys()].some(p => p !== from) ?
 const gmHad = (r, p, n) => { const c = (r.had.get(p) || 0) + n; if (c > 0) r.had.set(p, c); else r.had.delete(p); };
 function gmSend(r) {
   clearTimeout(r.t); if (GMQ.wait.get(r.q) !== r) return;
-  // the same table (a reconnect re-enters it) keeps the ask alive; another table or none ends it
-  if (!shared() || r.lobby !== S.lobby) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
+  // the same table (a reconnect re-enters it) keeps the ask alive; another table, none, or one made again under the same code ends it
+  if (!shared() || r.lobby !== S.lobby + '|' + S.made) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
   const now = Date.now();
   // no final answer in a minute, or 15 s after Cancel: stop here, with a last cancel so a writer that hasn't run it won't
   if (now - r.t0 > 60000 || (r.x && now - r.xt > 15000)) {
@@ -18652,7 +18654,7 @@ function cleanPile(id, d) {
   const p = { role: d.role, deck: d.deck, order, ts: fin(d.ts) ? d.ts : 0 };
   if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || (cardDesign(design) || { short: 'Cards' }).short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
   if (d.role === 'hand') p.owner = clampStr(d.owner || '', 60);
-  if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) : {};
+  if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 80)])) : {};
   return p;
 }
 const designOf = deck => (pileOf(deck) || {}).design || 'std';
@@ -18792,7 +18794,7 @@ gmHandles('cards', (data, from, q) => {
     if (!to.length) return fail('Pick who gets cards.');
     const k = get(did), got = new Map(to.map(x => [x, 0]));
     if (!k.order.length) return fail(`${dname} is empty.`);
-    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; { const c = k.order.pop(); if (k.by) delete k.by[c]; get(handId(did, x), 'hand', did, { owner: x }).order.push(c); } got.set(x, got.get(x) + 1); }
+    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; { const c = k.order.pop(); if (k.by) k.by = {}; get(handId(did, x), 'hand', did, { owner: x }).order.push(c); } got.set(x, got.get(x) + 1); }
     flush();
     const tot = [...got.values()].reduce((a, b) => a + b, 0), short = tot < n * to.length ? ` ${dname} ran out.` : '';
     if (op === 'draw') { log(`${me} drew ${plural(tot, 'card', 'cards')} from ${dname}.${short}`); return { ok: true, msg: `You drew ${plural(tot, 'card', 'cards')}.${short}`, w }; }
@@ -18823,9 +18825,12 @@ gmHandles('cards', (data, from, q) => {
     else {
       const p = get(it.f, fr, did, fr === 'hand' ? { owner: handOwner(it.f) } : {});
       if (!p.order.includes(it.c)) return fail(`${cardName(design, it.c)} has moved: nothing changed.`);
-      if (fr === 'deck' && !mayDeck) return fail('The GM deals from this deck.');
+      // undoing their own put-back: the same person, within 2 minutes, and nobody has drawn from the deck since
+      const pb = fr === 'deck' && !host && p.by && typeof p.by[it.c] === 'string' ? p.by[it.c].split('|') : null;
+      const putBack = !!pb && pb[0] === who && Date.now() - (+pb[1] || 0) < 120000;
+      if (fr === 'deck' && !mayDeck && !putBack) return fail('The GM deals from this deck.');
       // players take from a deck only off the top (undoing their own put-back); searching it is the GM's
-      if (fr === 'deck' && !host && !(p.by && p.by[it.c] === who)) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
+      if (fr === 'deck' && !host && !putBack) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
       if (fr === 'hand' && !host && p.owner !== who) return fail('That is someone else\'s hand.');
       if (fr === 'discard' && !host && p.by[it.c] !== who) return fail('Only the GM can take that card back.');
     }
@@ -18846,7 +18851,7 @@ gmHandles('cards', (data, from, q) => {
     else p.order.push(...cs.map(it => it.c).reverse());
     if (tr === 'discard') for (const it of cs) if (it.fr === 'hand' || it.fr === 'board') p.by[it.c] = it.fr === 'board' ? it.shape.owner || who : handOwner(it.f);
     // a player's put-back: they may take that very card out again (their undo); the GM searches anyway
-    if (tr === 'deck' && !host) { p.by = p.by || {}; for (const it of cs) p.by[it.c] = who; }
+    if (tr === 'deck' && !host) { p.by = p.by || {}; for (const it of cs) p.by[it.c] = who + '|' + Date.now(); }
   }
   for (const it of out.filter(it => it.tr === 'board')) {
     const old = it.shape || {};

@@ -166,11 +166,20 @@ function startServer(base) {
   }
   // a moment's changes (moving six tokens, a chat line and the oldest one going) as one message: the server checks each
   // on its own, so one refused change doesn't take the others with it
+  // Each message stays under MAX_MSG bytes: Cloudflare closes a socket on anything over 1 MiB, the own server too.
   let wq = [], wqT = 0;
+  const MAX_MSG = 900 * 1024, enc = new TextEncoder();
   function flushWrites() {
     wqT = 0;
     while (wq.length) {
-      const part = wq.splice(0, 100);
+      const part = []; let bytes = 64;   // room for {"t":"write","each":true,"rid":…,"ops":[]}
+      while (wq.length && part.length < 100) {
+        const size = enc.encode(JSON.stringify(wq[0].op)).length + 1;
+        if (size + 64 > MAX_MSG) { wq.shift().reject(errCode({ message: 'This change is too big to save (over 900 KB).' })); continue; }
+        if (part.length && bytes + size > MAX_MSG) break;
+        part.push(wq.shift()); bytes += size;
+      }
+      if (!part.length) continue;
       request({ t: 'write', each: true, ops: part.map(x => x.op) }).then(r => {
         const errs = (r && r.errs) || {};
         part.forEach((x, i) => { if (errs[i]) x.reject(errCode({ message: errs[i] })); else x.resolve(); });

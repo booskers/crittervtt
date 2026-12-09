@@ -369,7 +369,9 @@ const server = createServer(async (req, res) => {
   res.setHeader('content-type', TYPES[extname(file)] || 'application/octet-stream');
   res.end(await readFile(file));
 });
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2 * 1024 * 1024 });
+// 1 MiB, like Cloudflare: a bigger message closes only that socket (code 1009); the client splits its batches to stay under it
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024 * 1024 });
+wss.on('error', e => console.error('websocket server:', e.message));
 wss.on('connection', (ws, req) => {
   ws.ip = addrOf(req);
   const ip = ipOf(ws.ip);
@@ -378,6 +380,8 @@ wss.on('connection', (ws, req) => {
   ws.scopes = new Set(); ws.rooms = new Map(); ws.alive = true; ws.caps = [];
   ws.rl = { msg: bucket(LIMITS.msg), write: bucket(LIMITS.write), sub: bucket(LIMITS.sub) };
   ws.on('pong', () => { ws.alive = true; });
+  // without this, one oversized or broken frame would throw and stop the whole server
+  ws.on('error', e => { console.error('socket from ' + ws.ip + ':', e.message); try { ws.terminate(); } catch {} });
   // one message at a time per connection, so nothing sent right after "hello" arrives before the player is known
   let chain = Promise.resolve(), queued = 0;
   ws.on('message', raw => {
