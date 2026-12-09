@@ -39,3 +39,9 @@ The SRD stat blocks list average HP but no hit dice. "Rolled HP" picks the die f
 Waiting on it: nothing.
 
 FYI: the 5e budget is the "XP Budget per Character" table from SRD 5.2 (CC-BY-4.0), checked in the SRD 5.2 PDF. The old 2014 thresholds and the group multiplier (not in the SRD) are gone. PF2e budgets are from GM Core (ORC).
+
+## T7 GM requests: a second owner tab puts the lobby away
+Found while testing the GM request helper: opening the table in a second owner tab (or browser) can "put away" the open lobby on start (existing `reclaimLobby` behaviour when the tab's remembered lobby differs). Not caused by the new helper.
+- A: leave it for now, look at it in a later pass (**recommended**)
+- B: fix it on t7-shops now
+Waiting on it: nothing.

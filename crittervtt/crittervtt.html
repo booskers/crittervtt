@@ -3229,6 +3229,8 @@ function savePresets() {
   if (db && S.uid) db.doc(`data/users/${S.uid}/presets`).set({ items: S.presets }).catch(writeErr);
 }
 let myPresence = {};
+// a hidden table tab (a phone put away) stops being the GM's writer for everyone (docs/gm-requests.md)
+document.addEventListener('visibilitychange', () => { if (!lobbyRoom) return; setPresence({ vis: document.hidden ? 0 : 1 }); gmPeersIn(); });
 function setPresence(p) {
   for (const [k, v] of Object.entries(p)) { if (v === null) delete myPresence[k]; else myPresence[k] = v; }
   if (lobbyRoom) lobbyRoom.presence(p).catch(() => {});
@@ -3515,14 +3517,14 @@ async function enterLobby(code) {
       const r = await room.join('lobby-' + code.toLowerCase());
       if (tok !== lobbyToken) { r.leave().catch(() => {}); return true; }
       lobbyRoom = r;
-      r.onPeers(ch => { S.peers = ch.peers.filter(p => !(p.presence && p.presence.dj)); if (gmPeer() !== myPeer()) GMQ.fresh = false; mlvPeers(ch.peers); renderSeats(); renderCursors(); requestDraw(); updateStatus(); }, () => {});
+      r.onPeers(ch => { S.peers = ch.peers.filter(p => !(p.presence && p.presence.dj)); gmPeersIn(); mlvPeers(ch.peers); renderSeats(); renderCursors(); requestDraw(); updateStatus(); }, () => {});
       r.onConnection(() => updateStatus(), () => {});
       r.on('roll', onRemoteRoll, () => {});
       r.on('ask', onAsk, () => {}); r.on('ask-x', onAskX, () => {}); r.on('ask-re', onAskRe, () => {});
       r.on('music', onMusicCmd, () => {});
       r.on('music-live', mlvMsg, () => {});
       if (typeof r.peers === 'function') mlvPeers(r.peers());
-      r.presence({ ...myPresence, gmq: 1, ...(S.me ? { n: S.me.name, a: S.me.avatar, c: S.me.color } : {}) }).catch(() => {});
+      r.presence({ ...myPresence, gmq: 1, vis: document.hidden ? 0 : 1, ...(S.me ? { n: S.me.name, a: S.me.avatar, c: S.me.color } : {}) }).catch(() => {});
     } catch { /* cursors stay off; rolls and drawings still sync */ }
   }
   renderSeats(); updateStatus();
@@ -12546,7 +12548,7 @@ function subscribeTable() {
   TRK = { fear: 0, clocks: [] }; TRN = { active: false, round: 1, cur: '', deck: [] }; TENT = {}; FX = {};
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
   FOG = { scenes: {} }; TABLES = { list: [] }; SHOP = sanitizeShop({}); PURSE = sanitizePurse({}); STOCK = {}; LOOT = { coins: '', items: [], pick: {} };
-  PEND.purse = { n: 0, ts: 0, held: null }; PEND.stock = { n: 0, ts: 0, held: null }; STOCK_TS = 0; GMQ.done.clear(); GMQ.undone.clear(); GMQ.ready = GMQ.fresh = false;
+  PEND.purse = { n: 0, ts: 0, held: null }; PEND.stock = { n: 0, ts: 0, held: null }; STOCK_TS = 0; GMQ.done.clear(); GMQ.undone.clear(); GMQ.skip.clear(); GMQ.seen.clear(); GMQ.since = 0; GMQ.was = null;
   if (!shared()) {
     SHOP = sanitizeShop(lsGet('tt.shop', {})); PURSE = sanitizePurse(lsGet('tt.purse', {})); STOCK = sanitizeStock(lsGet('tt.shopstock', {}));
     const s = soloState(); if (s.TRK) TRK = s.TRK; if (s.TRN) TRN = s.TRN; if (s.TENT) TENT = s.TENT;
@@ -18011,42 +18013,53 @@ const flushEnt = id => { const f = entSaveFn.get(id); if (f) { clearTimeout(entS
 
 /* ---- asking the GM: one client decides what several people change at once ---- */
 // the shop's stock and the party purse (and card piles later): everyone asks the elected writer over the lobby room,
-// it checks, writes and answers. gmHandles(kind, (data, from, q) => ({ ok, msg, w })) on every client, w being the
-// handler's write promises; askGM(kind, data, ent) → { ok, msg }, settled only by a final answer.
+// it checks, writes and answers. Design and reasons: docs/gm-requests.md.
+// gmHandles(kind, (data, from, q) => ({ ok, msg, w })) on every client, w being the handler's write promises;
+// askGM(kind, data, ent) → { ok, msg }, settled only by a final answer (or the give-up after a minute).
 // from: { uid, who (player id or 'gm'), host (owner or co-owner) }
-// - the writer: the lobby owner if present, else the present co-owner with the lowest uid (its lowest peer id if it has
-//   several tabs). Only table tabs count (presence gmq), never Music Link or another app on the same account. Every
-//   client works it out from the server's peer list; a client that isn't it answers "retry" and the asker asks the
-//   writer it sees then.
-// - a writer that leaves three sends unanswered (an asleep phone tab) is passed over for a minute: the asker sends its
-//   skip list along and the next host takes it. A writer still working on an id answers "busy", so it isn't passed over.
-// - one id (q) per user action, sent again unchanged until a final answer comes. The writer records the ids it applied
-//   or cancelled in state/gmdone (the newest 50), so any writer, a new one after a handover too, answers the same id
-//   again with the first result instead of running it twice. A writer answers "retry" until it has that doc, reads it
-//   fresh when it becomes the writer, and also takes a chat line with the id as "done". A buy's item tag and the chat
-//   line's id are q too.
-// - a request about a sheet goes after the asker's own pending save of it landed and carries the sheet's ts; a writer
-//   whose copy is older answers "retry" (and reads the sheet again after 10 s).
-// - no answer in 5 s: "Waiting for the GM…" with Cancel. Cancel asks the writer to refuse that id; if it already ran,
-//   the answer says what happened. No final answer in a minute, or 15 s after Cancel: the asker stops and says the GM
-//   didn't answer, so check the chat.
+// - the writer (gmPeer): a table tab (presence gmq) of the owner or a co-owner; visible tabs first, then the owner, then
+//   the lowest uid, then the lowest peer id. Every client works it out from the peer list; a tab that isn't it answers
+//   "retry". Nobody runs a request outside this, the owner included (solo play is its own writer).
+// - an asker whose writer left three sends unanswered skips that peer until it shows life (presence) or leaves.
+// - the one rule against stale data: every request the writer runs starts with a sync round trip to Homebase (an emit to
+//   nobody, answered after every change the server took before it), then the dedupe, then the handler. A tab that just
+//   woke, or just became the writer, works on current copies. db.doc().get() would not do: it answers from the local copy.
+// - one id (q) per user action, sent again unchanged until a final answer comes. The writer records ids it applied or
+//   cancelled in state/gmdone (the newest 50) in the same batch as the handler's writes, so any writer answers the same
+//   id with the first result; a chat line with that id counts too. Requests run one at a time, each after the previous
+//   one's writes are acknowledged. A tab that became the writer under a second ago answers "retry".
+// - no answer in 5 s: "Waiting for the GM…" with Cancel (asks the writer to refuse that id). No final answer in a minute,
+//   or 15 s after Cancel: the asker stops and says the GM didn't answer, so check the chat.
 // Casual model: the server takes lobby-doc writes from anyone in the lobby, so a modified client can still write the
 // stock or the purse directly. This keeps honest clients from writing over each other; it isn't enforcement.
-const GMQ = { fns: Object.create(null), run: new Map(), done: new Map(), wait: new Map(), live: new Set(), undone: new Set(), chain: Promise.resolve(), skip: new Map(), stale: new Map(), ready: false, fresh: false, fetching: null };
+const GMQ = { fns: Object.create(null), run: new Map(), done: new Map(), wait: new Map(), live: new Set(), undone: new Set(), chain: Promise.resolve(), skip: new Map(), seen: new Map(), since: 0, was: null };
 const gmHandles = (kind, fn) => { GMQ.fns[kind] = fn; };
 const myPeer = () => (S.peers.find(p => p.sameTab) || {}).peer || null;
 const hostUid = uid => !!uid && (uid === S.owner || roleOf(uid) === 'co');
-const gmSkipList = () => { const now = Date.now(); for (const [p, t] of GMQ.skip) if (now - t > 60000) GMQ.skip.delete(p); return [...GMQ.skip.keys()].slice(-8); };
+const presKey = p => JSON.stringify((p && p.presence) || {});
+const gmSkipList = () => [...GMQ.skip.keys()].slice(-8);
 // skip: the peers the asker passed over
 function gmPeer(skip) {
-  const all = S.peers.filter(p => hostUid(p.by) && (p.sameTab || (p.presence && p.presence.gmq))); if (!all.length) return null;
+  const now = Date.now(), fresh = p => !Object.keys(p.presence || {}).length && now - (GMQ.seen.get(p.peer) || now) < 3000;
+  // a table tab, or a tab whose presence isn't here yet (just joined)
+  const all = S.peers.filter(p => hostUid(p.by) && (p.sameTab || (p.presence && p.presence.gmq) || fresh(p))); if (!all.length) return null;
   const sk = new Set([...gmSkipList(), ...(Array.isArray(skip) ? skip : [])]);
-  let hosts = all.filter(p => !sk.has(p.peer)); if (!hosts.length) hosts = all;
-  const by = hosts.some(p => p.by === S.owner) ? S.owner : hosts.map(p => p.by).sort()[0];
-  return hosts.filter(p => p.by === by).map(p => p.peer).sort()[0];
+  let c = all.filter(p => !sk.has(p.peer)); if (!c.length) c = all;
+  const key = p => [(p.sameTab ? document.hidden : p.presence && p.presence.vis === 0) ? 1 : 0, p.by === S.owner ? 0 : 1, p.by, p.peer];
+  const cmp = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < 4; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
+  return c.sort(cmp)[0].peer;
+}
+// the peer list changed: when each peer appeared, skips that end (the peer showed life or left), when we became the writer
+function gmPeersIn() {
+  const now = Date.now(), ids = new Set(S.peers.map(p => p.peer));
+  for (const p of S.peers) if (!GMQ.seen.has(p.peer)) GMQ.seen.set(p.peer, now);
+  for (const k of [...GMQ.seen.keys()]) if (!ids.has(k)) GMQ.seen.delete(k);
+  for (const [k, v] of [...GMQ.skip]) { const p = S.peers.find(x => x.peer === k); if (!p || presKey(p) !== v) GMQ.skip.delete(k); }
+  const w = gmPeer(), me = myPeer(); if (w && w === me && GMQ.was !== me) GMQ.since = now; GMQ.was = w;
 }
 const GM_CANCELLED = { ok: false, msg: 'Cancelled: nothing changed.' };
 const GM_GIVEUP = { ok: false, msg: 'The GM didn\'t answer. Check the chat before trying again.' };
+const GM_FAIL = { ok: false, msg: 'That didn\'t work, so nothing changed.' };
 const GM_DONE_MAX = 50;
 // → the write promise (null in solo)
 function gmDone(q, a) {
@@ -18058,59 +18071,40 @@ function gmDone(q, a) {
 function onGmDoneDoc(d) {
   for (const x of (d && Array.isArray(d.l) ? d.l : []).slice(-GM_DONE_MAX)) if (Array.isArray(x) && typeof x[0] === 'string' && x[0].length <= 40 && !GMQ.done.has(x[0])) GMQ.done.set(x[0], { ok: x[1] === 1, x: x[1] === 2, msg: clampStr(x[2] || '', 60) });
   while (GMQ.done.size > GM_DONE_MAX) GMQ.done.delete(GMQ.done.keys().next().value);
-  GMQ.ready = true;
 }
-// the writer's side: an id seen before gets its first answer; requests run one at a time, so each sees what the one before wrote
+// a round trip to Homebase: once it answers, every change it took before is in our copies (false: no answer, offline)
+const gmSync = () => new Promise(res => {
+  if (!lobbyRoom || !lobbyRoom.connected()) { res(false); return; }
+  const t = setTimeout(() => res(false), 5000), end = v => { clearTimeout(t); res(v); };
+  lobbyRoom.emit('gm-sync', 0, 'nobody').then(() => end(true), () => end(false));
+});
+// the writer's side; requests run one at a time, each after the one before has its writes in
 function gmExec(q, kind, data, from, cancel) {
-  const old = GMQ.done.get(q); if (old) return Promise.resolve(old.x ? GM_CANCELLED : { ok: old.ok, msg: old.msg });
   const running = GMQ.run.get(q); if (running) return running;
-  if (shared()) {
-    // not before we have the record of what ran, and a fresh read of it when we just became the writer
-    if (!GMQ.ready) return Promise.resolve({ retry: 1 });
-    if (!GMQ.fresh) {
-      if (!GMQ.fetching) GMQ.fetching = db.doc(`${lobbyPath()}/state/gmdone`).get().then(x => { onGmDoneDoc(x.exists ? x.data() : {}); GMQ.fresh = true; }, () => {}).finally(() => { GMQ.fetching = null; });
-      return Promise.resolve({ retry: 1 });
-    }
-    const said = S.log.find(x => x.id === q); if (said) return Promise.resolve({ ok: true, msg: clampStr(said.text || '', 160) });
-  }
-  if (cancel) { gmDone(q, { ...GM_CANCELLED, x: true }); return Promise.resolve(GM_CANCELLED); }
-  const fn = GMQ.fns[kind]; if (!fn || !data || typeof data !== 'object') return Promise.resolve({ ok: false, msg: '' });
-  // our copy of the sheet must be at least as new as the one it was asked with; still older after 10 s: read it again
-  const mine = typeof data.ent === 'string' && ENTS.get(data.ent);
-  if (mine && fin(data.ts) && data.ts > (mine.ts || 0)) {
-    const st = GMQ.stale.get(q) || { t: Date.now(), got: false }; GMQ.stale.set(q, st);
-    if (shared() && !st.got && Date.now() - st.t > 10000) {
-      st.got = true; const id = data.ent;
-      db.doc(`${lobbyPath()}/ents/${id}`).get().then(x => {
-        const e = x.exists && sanitizeEnt(id, x.data() || {}), cur = ENTS.get(id);
-        if (e && cur && (e.ts || 0) > (cur.ts || 0) && !entSaveT.has(id)) { ENTS.set(id, e); entBase.set(id, entClone(e.data)); refreshEntWin(id); }
-      }, () => {});
-    }
-    return Promise.resolve({ retry: 1 });
-  }
-  GMQ.stale.delete(q);
-  const p = GMQ.chain.then(() => fn(data, from, q)).then(r => r || { ok: true, msg: '' }, e => { console.error(e); return { ok: false, msg: 'That didn\'t work, so nothing changed.' }; });
-  GMQ.chain = p;
-  const out = p.then(async r => {
-    let a = { ok: !!r.ok, msg: r.msg || '' };
-    const dw = r.ok ? gmDone(q, a) : null;   // goes in the same write batch as the handler's writes
-    const bad = (await Promise.allSettled([...(r.w || []), dw].filter(Boolean))).some(x => x.status === 'rejected');
-    if (bad) { a = { ok: false, msg: `${a.msg} But it saved only partly: tell the GM.`.trim() }; if (r.ok) gmDone(q, a); }
-    return a;
-  }).finally(() => GMQ.run.delete(q));
-  GMQ.run.set(q, out); return out;
+  const out = GMQ.chain.then(() => gmRun(q, kind, data, from, cancel)).catch(e => { console.error(e); return GM_FAIL; });
+  GMQ.chain = out; GMQ.run.set(q, out); out.finally(() => { if (GMQ.run.get(q) === out) GMQ.run.delete(q); });
+  return out;
 }
-// the writer asking itself: "retry" (record not loaded yet) waits a moment
-async function gmLocal(q, kind, data, me) {
-  for (let i = 0; i < 40; i++) { const a = await gmExec(q, kind, data, me); if (!a.retry) return a; await new Promise(res => setTimeout(res, 500)); }
-  return { ok: false, msg: 'The table isn\'t ready yet, so nothing changed. Try again.' };
+async function gmRun(q, kind, data, from, cancel) {
+  if (shared() && (Date.now() - GMQ.since < 1000 || !(await gmSync()))) return { retry: 1 };
+  // an id seen before gets its first answer
+  const old = GMQ.done.get(q); if (old) return old.x ? GM_CANCELLED : { ok: old.ok, msg: old.msg };
+  const said = shared() && S.log.find(x => x.id === q); if (said) return { ok: true, msg: clampStr(said.text || '', 160) };
+  if (cancel) { await Promise.resolve(gmDone(q, { ...GM_CANCELLED, x: true })).catch(() => {}); return GM_CANCELLED; }
+  const fn = GMQ.fns[kind]; if (!fn || !data || typeof data !== 'object') return { ok: false, msg: '' };
+  // our copy of the sheet must be at least as new as the one it was asked with
+  const mine = typeof data.ent === 'string' && ENTS.get(data.ent);
+  if (mine && fin(data.ts) && data.ts > (mine.ts || 0)) return { retry: 1 };
+  let r; try { r = fn(data, from, q) || { ok: true, msg: '' }; } catch (e) { console.error(e); return GM_FAIL; }
+  let a = { ok: !!r.ok, msg: r.msg || '' };
+  const dw = r.ok ? gmDone(q, a) : null;   // goes in the same write batch as the handler's writes
+  const bad = (await Promise.allSettled([...(r.w || []), dw].filter(Boolean))).some(x => x.status === 'rejected');
+  if (bad) { a = { ok: false, msg: `${a.msg} But it saved only partly: tell the GM.`.trim() }; if (r.ok) gmDone(q, a); }
+  return a;
 }
 async function askGM(kind, data, ent) {
   const key = kind + JSON.stringify(data) + (ent ? ent.id : ''); if (GMQ.live.has(key)) return { ok: false, msg: '' };   // a double click
-  const me = { uid: S.uid, who: meId(), host: !shared() || amGM() };
-  // the GM may write alone only with no other host who could be writing: no co-owners
-  const alone = isOwner() && !Object.values(S.roles || {}).includes('co');
-  if (shared() && !(lobbyRoom ? lobbyRoom.connected() : alone)) return { ok: false, msg: 'Not connected to the table, so nothing changed.' };
+  if (shared() && !(lobbyRoom && lobbyRoom.connected())) return { ok: false, msg: 'Not connected to the table, so nothing changed.' };
   GMQ.live.add(key);
   try {
     if (ent) {
@@ -18119,16 +18113,14 @@ async function askGM(kind, data, ent) {
       const x = ENTS.get(ent.id); data = { ...data, ent: ent.id, ts: x ? x.ts || 0 : 0 };
     }
     const q = newId() + newId();
-    if (!shared()) return await gmLocal(q, kind, data, me);
-    const to = gmPeer();
-    if (amGM() && (to ? to === myPeer() : alone)) return await gmLocal(q, kind, data, me);
-    if (!lobbyRoom) return { ok: false, msg: 'Not connected to the table, so nothing changed.' };
+    if (!shared()) return await gmExec(q, kind, data, { uid: S.uid, who: meId(), host: true });
     return await new Promise(res => {
       const r = { q, kind, data, res, x: false, t: 0, row: null, lobby: lobbyToken, t0: Date.now(), xt: 0, to: null, miss: 0, acking: false };
       GMQ.wait.set(q, r); r.uiT = setTimeout(() => gmWaitShow(r), 5000); gmSend(r);
     });
   } finally { GMQ.live.delete(key); }
 }
+const gmMe = () => ({ uid: S.uid, who: meId(), host: amGM() });
 function gmSend(r) {
   clearTimeout(r.t); if (GMQ.wait.get(r.q) !== r) return;
   if (!shared() || r.lobby !== lobbyToken) { gmSettle(r, { ok: false, msg: 'You left the table before the GM answered: check its chat before trying again.' }); return; }
@@ -18136,17 +18128,22 @@ function gmSend(r) {
   // no final answer in a minute, or 15 s after Cancel: stop here, with a last cancel so a writer that hasn't run it won't
   if (now - r.t0 > 60000 || (r.x && now - r.xt > 15000)) {
     const to = gmPeer();
-    if (to && to !== myPeer() && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipList() }, to).catch(() => {});
-    else if (to && to === myPeer()) gmExec(r.q, r.kind, r.data, { uid: S.uid, who: meId(), host: true }, true);
+    if (to && to === myPeer()) gmExec(r.q, r.kind, r.data, gmMe(), true);
+    else if (to && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipList() }, to).catch(() => {});
     gmSettle(r, GM_GIVEUP); return;
   }
   let to = gmPeer();
-  // three sends to the same writer and not a word back: pass it over
-  if (to && to === r.to && r.miss >= 3) { GMQ.skip.set(to, now); r.miss = 0; to = gmPeer(); }
-  // a handover made us the writer
-  if (to && to === myPeer()) { gmExec(r.q, r.kind, r.data, { uid: S.uid, who: meId(), host: true }, r.x).then(a => { if (a.retry) r.t = setTimeout(() => gmSend(r), 500); else gmSettle(r, a); }); return; }
-  // no answer in 4 s: the same id again, to whoever writes by then; not while offline or the last send still waits
+  // three sends to the same writer and not a word back: pass it over until it shows life
+  if (to && to === r.to && r.miss >= 3) { GMQ.skip.set(to, presKey(S.peers.find(p => p.peer === to))); r.miss = 0; to = gmPeer(); }
+  // no answer in 4 s: the same id again, to whoever writes by then
   r.t = setTimeout(() => gmSend(r), 4000);
+  // we are the writer
+  if (to && to === myPeer()) {
+    r.to = to; r.miss = 0;
+    gmExec(r.q, r.kind, r.data, gmMe(), r.x).then(a => { if (GMQ.wait.get(r.q) !== r) return; if (a.retry) { clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); } else gmSettle(r, a); });
+    return;
+  }
+  // not while offline, with no writer in sight, or while the last send still waits
   if (!to || !lobbyRoom || !lobbyRoom.connected() || r.acking) return;
   if (to !== r.to) r.miss = 0;
   r.to = to; r.miss++; r.acking = true;
@@ -18182,8 +18179,9 @@ function onAskIn(msg, cancel) {
 const onAsk = m => onAskIn(m, false), onAskX = m => onAskIn(m, true);
 function onAskRe(msg) {
   const d = msg && msg.data; if (!d || typeof d !== 'object' || typeof d.q !== 'string' || d.to !== myPeer() || !hostUid(msg.by)) return;
+  GMQ.skip.delete(msg.peer);   // it answers: not asleep
   const r = GMQ.wait.get(d.q); if (!r) return;
-  if (msg.peer === r.to) { r.miss = 0; GMQ.skip.delete(msg.peer); }
+  if (msg.peer === r.to) r.miss = 0;
   if (d.busy) return;
   if (d.retry) { clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); return; }
   gmSettle(r, { ok: !!d.ok, msg: clampStr(d.msg || '', 300) });
