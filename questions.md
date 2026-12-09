@@ -19,3 +19,23 @@ rows as invalid, so an installed 1.4.0 desktop app at the same table would not s
 - A: ship it with the next release, and note it in the changelog: everyone on the table needs the new version (**recommended**)
 - B: keep one row per wall piece, and accept a ~30 s import for big maps
 **Decided 2026-12-09: A.** Next desktop build only after the whole plan (incl. cards and camp) is done; its changelog must say every table member needs the new version.
+
+## T6 encounter builder: difficulty bar
+The bar is built in the builder (coloured bands per difficulty, a marker for the current total, labels under it). PLAN asks for an approved mockup; the built version stands in for it.
+- A: approve as built (**recommended**)
+- B: send changes to the look
+Waiting on it: nothing.
+
+## T6 encounter builder: one sheet per placed monster
+Every placed creature gets its own NPC sheet ("Goblin 1", "Goblin 2", …) so HP and conditions are per creature. This adds sheets to the Library; undo removes them again.
+- A: keep this (**recommended**)
+- B: share one sheet per creature type (HP would then be shared)
+Waiting on it: nothing.
+
+## T6 encounter builder: rolled HP for 5e
+The SRD stat blocks list average HP but no hit dice. "Rolled HP" picks the die from the size (Tiny d4 … Gargantuan d20), adds the CON modifier, and uses as many dice as give the listed average. Results stay close to the stat block.
+- A: keep this (**recommended**)
+- B: rolled HP only for creatures whose sheet has hit dice
+Waiting on it: nothing.
+
+FYI: the 5e budget is the "XP Budget per Character" table from SRD 5.2 (CC-BY-4.0), checked in the SRD 5.2 PDF. The old 2014 thresholds and the group multiplier (not in the SRD) are gone. PF2e budgets are from GM Core (ORC).

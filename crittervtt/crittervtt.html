@@ -802,10 +802,33 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .camptag .camptx{flex:0 1 auto}
 .handwin{right:404px;top:calc(60px + var(--sat,env(safe-area-inset-top,0px)));width:min(360px,calc(100vw - 32px));height:min(560px,calc(100vh - 120px))}
 .fwbody{flex:1;overflow:auto;padding:10px 12px;display:grid;gap:8px;align-content:start}
-.encparty{display:flex;gap:10px;flex-wrap:wrap}
-.encparty .slab{display:grid;gap:3px;font-size:12px;color:var(--muted)}
-.encparty input{width:80px}
-.encrate{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:7px}
+.encparty{display:grid;gap:4px}
+.enchead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.encpc{display:grid;grid-template-columns:auto minmax(0,1fr) auto 56px auto;gap:6px;align-items:center}
+.encpc input[type=number]{width:56px}
+.encpc input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
+.encrate{display:grid;gap:6px;padding:8px 10px;border-radius:7px;background:var(--panel-2)}
+.encratetop{display:grid;gap:2px}
+.encbar{position:relative;display:flex;height:12px;border-radius:6px;overflow:hidden}
+.encseg{display:block;min-width:0;opacity:.8}
+.encseg.enc-low,.encseg.enc-trivial,.encseg.enc-under{background:#4fd18b}.encseg.enc-moderate,.encseg.enc-on{background:#e8c547}.encseg.enc-high,.encseg.enc-severe{background:#f08c3a}.encseg.enc-deadly,.encseg.enc-extreme,.encseg.enc-over{background:#e2574c}
+
+.encmark{position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--panel)}
+.encticks{display:flex;font-size:12px;color:var(--muted)}
+.encticks span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:4px}
+.enc-beyond,.enc-over{color:#e2574c}.enc-high{color:#f08c3a}.enc-under{color:#4fd18b}.enc-on{color:#e8c547}
+.encopts{display:flex;flex-wrap:wrap;gap:6px 14px}
+.encnm{width:100%}
+.encchip{position:fixed;bottom:calc(16px + var(--sab,env(safe-area-inset-bottom,0px)));left:50%;transform:translateX(-50%);z-index:39;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);padding:6px 8px 6px 14px;background:var(--panel);border-radius:10px;box-shadow:var(--shadow-2,0 6px 24px rgba(0,0,0,.35))}
+.encchip .rvtx{font-size:13.5px}
+.encsp{display:inline-flex;align-items:center;gap:6px}.encsp input{width:110px;accent-color:var(--accent)}
+.encdropb{display:none}body.mob .encdropb{display:inline-flex}
+body.mob .encchip{top:calc(64px + var(--sat,env(safe-area-inset-top,0px)));bottom:auto}
+@media (pointer:coarse){.encdropb{display:inline-flex}}
+.scencs{display:grid;gap:4px;padding:6px 10px;border-top:1px solid var(--line)}
+.scenc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center}
+.scencname{display:grid;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:4px 2px;cursor:pointer;min-width:0}
+.scencname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .enclab{font-size:15px}
 .enc-deadly,.enc-extreme,.enc-harder{color:#e2574c}.enc-hard,.enc-severe{color:#f08c3a}.enc-medium,.enc-moderate,.enc-standard{color:#e8c547}.enc-easy,.enc-low,.enc-easier,.enc-trivial{color:#4fd18b}
 .encrows{display:grid;gap:3px}
@@ -3277,7 +3300,7 @@ function clearTableLeftovers() {
   renderChatBar();
 }
 // playing on this computer, a new table replaces the one that was here: every piece of it goes
-const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo'];
+const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
   leaveLobby();
@@ -5383,6 +5406,7 @@ function draw() {
   for (const p of S.peers) { if (!p.sameTab && p.presence && p.presence.d && peerHere(p)) drawShape(p.presence.d, 0.5); }
   if (act && act.kind === 'draw') drawShape(act.shape, 1);
   measures.forEach(x => drawMeasure(x.m, x.col, lit));
+  drawEncGhost();
   for (const id of S.selIds) {
     const sel = S.shapes.get(id); if (!sel || !validShape(sel)) continue;
     const b = bbox(moving && moving.has(id) ? translated(sel, mvd[0], mvd[1]) : sel), pad = 5 / V.z;
@@ -7193,7 +7217,7 @@ async function tableData(opts) {
     system: S.rules.sys, rules: S.rules,
     background: S.bg ? { ...S.bg, image: bgSrc || null } : null,
     players, rollLog: S.log, board: [...S.shapes].map(([id, s]) => ({ id, ...s })),
-    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()],
+    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()],
     sheets: [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: e.shared, linked: e.linked !== false, data: e.data, ...(e.img ? { img: e.img, imgT: e.imgT } : {}) })),
     // the players people pick, their roles, and who had which (the same accounts get their player back after a restore)
     tablePlayers: S.plist, roles: S.roles, claims: S.claims,
@@ -7341,6 +7365,7 @@ async function restoreTable() {
   if (o.fog && typeof o.fog === 'object') { FOG = sanitizeFog(o.fog); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   if (o.randomTables && typeof o.randomTables === 'object') tablesWrite(sanitizeTables(o.randomTables).list);
   for (const h of (Array.isArray(o.handouts) ? o.handouts : []).slice(0, 60)) { const x = sanitizeHandout(String(h.id || 'h' + newId()), h); if (x) { const { id, ...doc } = x; if (shared()) db.doc(`${lobbyPath()}/handouts/${/^[\w-]{1,40}$/.test(id) ? id : 'h' + newId()}`).set(doc).catch(writeErr); else { HAND.set(id, x); const st = lsGet('tt.handouts', {}) || {}; st[id] = doc; try { lsSet('tt.handouts', st); } catch {} } } }
+  for (const x of (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60)) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
   // trackers and the turn order, as they were when the backup was made
   if (o.trackers && typeof o.trackers === 'object') stateWrite('tracks', { fear: Math.max(0, Math.min(12, Math.trunc(Number(o.trackers.fear)) || 0)), clocks: Array.isArray(o.trackers.clocks) ? cleanSheet(o.trackers.clocks.slice(0, 16)) : [] });
   if (o.turns && typeof o.turns === 'object') {
@@ -13495,7 +13520,9 @@ function renderScenes() {
   const nb = el('button', 'btn small'); nb.type = 'button'; nb.textContent = '+ New scene'; nb.onclick = () => newScene();
   const tl = el('label', 'sctx'); tl.append(el('span', 'hint', 'Reveal with'), txSelect());
   const ib = el('button', 'btn small ghost'); ib.type = 'button'; ib.innerHTML = icon('treasure-map'); ib.append(' Import map'); ib.title = 'A Universal VTT map (.dd2vtt, .uvtt, .df2vtt) becomes a new scene with its walls, doors and lights'; ib.onclick = pickMapFile;
-  foot.append(nb, ib, tl);
+  const eb = el('button', 'btn small ghost'); eb.type = 'button'; eb.innerHTML = icon('crossed-swords'); eb.append(' Encounter'); eb.title = 'Build an encounter for this scene'; eb.onclick = () => openEncounter();
+  foot.append(nb, ib, eb, tl);
+  d.querySelector('.scencs')?.remove(); foot.before(encSceneList());
 }
 // the floating button at the top while a GM works in a scene the players can't see yet
 function renderRevealBar() {
@@ -17094,92 +17121,349 @@ async function rollTable(kind, opt) {
   return lines.length ? `${t.name}: ${rollIn(pickOne(lines))}` : `${t.name} has no lines yet.`;
 }
 
-/* ---------------- encounter builder: pick creatures, see how hard the fight is, put it on the board ---------------- */
-let ENC = { size: 4, level: 1, rows: [] };
+/* ---------------- encounter builder: the party from the seated sheets, a budget, creatures, a ghost to place on the board ---------------- */
+// the numbers come only from openly licensed rules: D&D 5e SRD 5.2 "XP Budget per Character" (CC-BY-4.0),
+// Pathfinder 2e GM Core encounter budgets (ORC), Daggerheart SRD battle points (DPCGL)
+let ENC = { id: '', name: '', sys: '', party: null, rows: [], hp: 'avg', dh: { easy: false, hard: false, dmg: false } };
+const ENC_MAX = 30;
 const XP_CR = { 0: 10, 0.125: 25, 0.25: 50, 0.5: 100, 1: 200, 2: 450, 3: 700, 4: 1100, 5: 1800, 6: 2300, 7: 2900, 8: 3900, 9: 5000, 10: 5900, 11: 7200, 12: 8400, 13: 10000, 14: 11500, 15: 13000, 16: 15000, 17: 18000, 18: 20000, 19: 22000, 20: 25000, 21: 33000, 22: 41000, 23: 50000, 24: 62000, 25: 75000, 26: 90000, 27: 105000, 28: 120000, 29: 135000, 30: 155000 };
-const THRESH = [[25, 50, 75, 100], [50, 100, 150, 200], [75, 150, 225, 400], [125, 250, 375, 500], [250, 500, 750, 1100], [300, 600, 900, 1400], [350, 750, 1100, 1700], [450, 900, 1400, 2100], [550, 1100, 1600, 2400], [600, 1200, 1900, 2800], [800, 1600, 2400, 3600], [1000, 2000, 3000, 4500], [1100, 2200, 3400, 5100], [1250, 2500, 3800, 5700], [1400, 2800, 4300, 6400], [1600, 3200, 4800, 7200], [2000, 3900, 5900, 8800], [2100, 4200, 6300, 9500], [2400, 4900, 7300, 10900], [2800, 5700, 8500, 12700]];
+// per character at levels 1–20: Low, Moderate, High
+const XP52 = [[50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100], [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800], [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000]];
+const PF_XP = { '-4': 10, '-3': 15, '-2': 20, '-1': 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
 const DH_COST = { minion: 1, social: 1, support: 1, horde: 2, ranged: 2, skulk: 2, standard: 2, leader: 3, bruiser: 4, solo: 5 };
+const ENC_SYS = ['dnd5e', 'pf2e', 'daggerheart'];
+const dhTier = lv => lv <= 1 ? 1 : lv <= 4 ? 2 : lv <= 7 ? 3 : 4;
+const encCount = () => ENC.rows.reduce((s, r) => s + r.n, 0);
+// the party: the linked characters of this system, the GM's own left out when the players have theirs
+function encPartyFromSheets() {
+  const sys = S.rules.sys, chars = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === sys && e.linked !== false);
+  const others = chars.filter(e => e.owner !== meId());
+  return (others.length ? others : chars).slice(0, 10).map(e => ({ ent: e.id, name: clampStr(e.data.name || e.name || 'Character', 30), level: Math.max(1, Math.min(20, Math.trunc(n0(e.data.level, 1)) || 1)), on: true }));
+}
+function encFresh() {
+  if (ENC.sys !== S.rules.sys) { ENC = { id: '', name: '', sys: S.rules.sys, party: null, rows: [], hp: 'avg', dh: { easy: false, hard: false, dmg: false } }; }
+  if (!ENC.party) ENC.party = encPartyFromSheets();
+}
+// what a creature is worth, in the system's own coin
+function encWorth(d, L) {
+  const sys = S.rules.sys;
+  if (sys === 'dnd5e') return XP_CR[crNum(d.cr)] || 0;
+  if (sys === 'pf2e') { const df = Math.round(n0(d.level, 0)) - L; return df < -4 ? 0 : PF_XP[Math.min(4, df)]; }
+  return 0;
+}
 function encounterRating() {
-  const sys = S.rules.sys, n = Math.max(1, ENC.size), L = Math.max(1, Math.min(20, ENC.level)), count = ENC.rows.reduce((s, r) => s + r.n, 0);
-  if (!count) return { text: 'Add creatures to see how hard the fight is.' };
+  encFresh();
+  const sys = S.rules.sys, pcs = ENC.party.filter(p => p.on), n = pcs.length, count = encCount();
+  if (!ENC_SYS.includes(sys)) return { text: `${count} creatures. ${SYSTEMS[sys].name} has no encounter budget to check against.` };
+  if (!n) return { text: 'Tick at least one character in the party.' };
+  const L = Math.max(1, Math.min(20, Math.round(pcs.reduce((s, p) => s + p.level, 0) / n)));
   if (sys === 'dnd5e') {
-    const xp = ENC.rows.reduce((s, r) => s + (XP_CR[crNum(r.d.cr)] || 0) * r.n, 0);
-    const mult = count === 1 ? 1 : count === 2 ? 1.5 : count <= 6 ? 2 : count <= 10 ? 2.5 : count <= 14 ? 3 : 4;
-    const adj = Math.round(xp * (n < 3 ? Math.min(4, mult * 1.5) : n > 5 ? Math.max(0.5, mult === 1 ? 0.5 : mult - 0.5) : mult));
-    const t = THRESH[L - 1].map(x => x * n), lab = adj >= t[3] ? 'Deadly' : adj >= t[2] ? 'Hard' : adj >= t[1] ? 'Medium' : adj >= t[0] ? 'Easy' : 'Trivial';
-    return { lab, text: `${xp.toLocaleString()} XP (${adj.toLocaleString()} adjusted) · easy ${t[0]}, medium ${t[1]}, hard ${t[2]}, deadly ${t[3]}`, tone: lab };
+    const t = [0, 1, 2].map(k => pcs.reduce((s, p) => s + XP52[Math.min(20, p.level) - 1][k], 0));
+    const xp = ENC.rows.reduce((s, r) => s + encWorth(r.d, L) * r.n, 0), max = Math.max(t[2] * 1.35, xp * 1.05);
+    const lab = xp <= t[0] ? 'Low' : xp <= t[1] ? 'Moderate' : xp <= t[2] ? 'High' : 'Beyond high';
+    return { lab: count ? lab : '', val: xp, max, unit: 'XP', bands: [{ k: 'low', lab: 'Low', to: t[0] }, { k: 'moderate', lab: 'Moderate', to: t[1] }, { k: 'high', lab: 'High', to: t[2] }, { k: 'deadly', lab: 'Beyond', to: max }],
+      text: `${xp.toLocaleString()} XP of ${n} characters' budget · low ${t[0].toLocaleString()}, moderate ${t[1].toLocaleString()}, high ${t[2].toLocaleString()}` };
   }
   if (sys === 'pf2e') {
-    const per = { '-4': 10, '-3': 15, '-2': 20, '-1': 30, 0: 40, 1: 60, 2: 80, 3: 120, 4: 160 };
-    const xp = ENC.rows.reduce((s, r) => { const d = Math.max(-4, Math.min(4, (+r.d.level || 0) - L)); return s + (+r.d.level - L < -4 ? 0 : per[d]) * r.n; }, 0);
-    const adj = n - 4, b = [40 + adj * 10, 60 + adj * 15, 80 + adj * 20, 120 + adj * 30, 160 + adj * 40];
+    const a = n - 4, b = [40 + a * 10, 60 + a * 20, 80 + a * 20, 120 + a * 30, 160 + a * 40].map(x => Math.max(10, x));
+    const xp = ENC.rows.reduce((s, r) => s + encWorth(r.d, L) * r.n, 0), max = Math.max(b[4] * 1.25, xp * 1.05);
     const lab = xp >= b[4] ? 'Extreme' : xp >= b[3] ? 'Severe' : xp >= b[2] ? 'Moderate' : xp >= b[1] ? 'Low' : 'Trivial';
-    return { lab, text: `${xp} XP · trivial ${b[0]}, low ${b[1]}, moderate ${b[2]}, severe ${b[3]}, extreme ${b[4]}`, tone: lab };
+    return { lab: count ? lab : '', val: xp, max, unit: 'XP', bands: [{ k: 'trivial', lab: 'Trivial', to: b[1] }, { k: 'low', lab: 'Low', to: b[2] }, { k: 'moderate', lab: 'Moderate', to: b[3] }, { k: 'severe', lab: 'Severe', to: b[4] }, { k: 'extreme', lab: 'Extreme', to: max }],
+      text: `${xp} XP for ${n} characters of level ${L} · trivial ${b[0]}, low ${b[1]}, moderate ${b[2]}, severe ${b[3]}, extreme ${b[4]}` };
   }
-  if (sys === 'daggerheart') {
-    const pts = 3 * n + 2, used = ENC.rows.reduce((s, r) => { const t = String(r.d.type || 'standard').toLowerCase(); return s + (t === 'minion' ? Math.ceil(r.n / n) : (DH_COST[t] || 2) * r.n); }, 0);
-    const lab = used > pts + 2 ? 'Harder than standard' : used < pts - 2 ? 'Easier than standard' : 'Standard';
-    return { lab, text: `${used} of ${pts} battle points`, tone: lab };
-  }
-  return { text: `${count} creatures. ${SYSTEMS[sys].name} has no encounter maths to check against.` };
+  // Daggerheart: battle points, with the SRD's adjustments (some follow from the creatures, three are the GM's call)
+  const types = ENC.rows.map(r => ({ t: String(r.d.type || 'standard').toLowerCase(), n: r.n, tier: n0(r.d.tier, 0) }));
+  const minions = types.filter(x => x.t === 'minion').reduce((s, x) => s + x.n, 0), solos = types.filter(x => x.t === 'solo').reduce((s, x) => s + x.n, 0);
+  const used = types.reduce((s, x) => s + (x.t === 'minion' ? 0 : (DH_COST[x.t] || 2) * x.n), 0) + Math.ceil(minions / n);
+  const tier = dhTier(L), adj = [];
+  if (ENC.dh.easy) adj.push([-1, 'easier or shorter fight']);
+  if (solos >= 2) adj.push([-2, 'two or more Solos']);
+  if (ENC.dh.dmg) adj.push([-2, 'extra adversary damage']);
+  if (types.some(x => x.tier && x.tier < tier)) adj.push([1, 'a lower-tier adversary']);
+  if (count && !types.some(x => ['bruiser', 'horde', 'leader', 'solo'].includes(x.t))) adj.push([1, 'no Bruisers, Hordes, Leaders or Solos']);
+  if (ENC.dh.hard) adj.push([2, 'harder or longer fight']);
+  const pts = Math.max(1, 3 * n + 2 + adj.reduce((s, a) => s + a[0], 0)), max = Math.max(pts * 1.5, used * 1.05);
+  const lab = used <= pts - 2 ? 'Under budget' : used >= pts + 2 ? 'Over budget' : 'On budget';
+  return { lab: count ? lab : '', val: used, max, unit: 'BP', bands: [{ k: 'under', lab: 'Under', to: pts - 1.5 }, { k: 'on', lab: 'On budget', to: pts + 1.5 }, { k: 'over', lab: 'Over', to: max }],
+    text: `${used} of ${pts} battle points for ${n} characters (tier ${tier})` + (adj.length ? ' · ' + adj.map(a => `${a[0] > 0 ? '+' : '−'}${Math.abs(a[0])} ${a[1]}`).join(', ') : '') };
+}
+// the difficulty bar: coloured bands up to each budget and a marker for this fight
+function encBar(r) {
+  const wrap = el('div', 'encbarw'), bar = el('div', 'encbar'), ticks = el('div', 'encticks');
+  bar.setAttribute('role', 'meter'); bar.setAttribute('aria-label', 'Difficulty');
+  bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(Math.round(r.max))); bar.setAttribute('aria-valuenow', String(Math.min(r.val, Math.round(r.max))));
+  bar.setAttribute('aria-valuetext', `${r.val} ${r.unit}${r.lab ? ', ' + r.lab : ''}`);
+  let from = 0;
+  r.bands.forEach(b => { const w = Math.max(0.0001, Math.min(r.max, b.to) - from); const s = el('span', 'encseg enc-' + b.k), t = el('span', '', b.lab); s.style.flexGrow = t.style.flexGrow = String(w); ticks.append(t); bar.append(s); from = Math.max(from, b.to); });
+  const m = el('i', 'encmark'); m.style.left = `calc(${Math.min(100, r.val / r.max * 100)}% - 2px)`; bar.append(m);
+  wrap.append(bar, ticks); return wrap;
 }
 async function encounterSearch(q) {
   await srdIndex();
   const sys = S.rules.sys, srd = srdKinds(sys).npc ? await srdLoad(sys, 'npc') : [];
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'From the Library' }));
+  // the table's own NPCs count when their sheet says how tough they are
+  const rated = d => sys === 'dnd5e' ? d.cr !== undefined && d.cr !== '' : sys === 'pf2e' ? d.level !== undefined && d.level !== '' : sys === 'daggerheart' ? !!(d.tier || d.type) : true;
+  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys && rated(e.data || {}) && !/ \d+$/.test(e.data.name || e.name || '')).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'Your NPC' }));
   return [...table, ...srd.map(r => ({ n: r.n, d: r.d, srd: r.key, s: r.s }))].filter(r => words.every(w => `${r.n} ${r.s || ''}`.toLowerCase().includes(w))).slice(0, 30);
 }
-async function encounterToBoard(addTurns) {
-  if (!ENC.rows.length) return;
-  const c = toWorld(innerWidth / 2, innerHeight / 2); let col = 0;
-  for (const r of ENC.rows) {
-    let e = r.ent && ENTS.get(r.ent);
-    if (!e && r.srd) { const rec = srdRecord(r.srd) || (await srdLoad(S.rules.sys, 'npc'), srdRecord(r.srd)); if (rec) { e = createEnt('npc', rec.sys, srdData(rec), meId()); r.ent = e.id; } }
-    if (!e) continue;
-    const ids = [];
-    for (let i = 0; i < r.n; i++) {
-      const id = newId(), x = (Math.floor((c.x - SQ * 3) / SQ) + col + 0.5) * SQ, y = (Math.floor(c.y / SQ) + i - Math.floor(r.n / 2) + 0.5) * SQ;
-      putShape(id, { t: 'token', x: r1(x), y: r1(y), r: SQ / 2, ent: e.id, name: clampStr(r.n > 1 ? `${e.data.name || e.name} ${i + 1}` : e.data.name || e.name, 30), color: '#8d939e', w: 2, uid: meId(), ts: Date.now() + i });
+function encInfo(d) {
+  const sys = S.rules.sys;
+  if (sys === 'dnd5e' && d.cr !== undefined) return `CR ${d.cr} · ${(XP_CR[crNum(d.cr)] || 0).toLocaleString()} XP`;
+  if (sys === 'pf2e' && d.level !== undefined) return `Level ${d.level}`;
+  if (sys === 'daggerheart') return [d.tier ? `Tier ${d.tier}` : '', d.type || ''].filter(Boolean).join(' · ');
+  return d.cr !== undefined ? `CR ${d.cr}` : d.level !== undefined ? `Level ${d.level}` : '';
+}
+// how big a creature stands: 5e names its size in its type line, PF2e in its traits
+function encSize(d) {
+  const s = `${d.type || ''} ${d.traits || ''} ${d.size || ''}`.toLowerCase();
+  return /gargantuan/.test(s) ? 4 : /huge/.test(s) ? 3 : /large/.test(s) ? 2 : 1;
+}
+// rolled hit points for a 5e creature: the SRD lists only the average, so the dice follow from its size and Constitution
+function encRollHp(d) {
+  const avg = n0(d.hpmax, n0(d.hp, 0)); if (avg <= 0) return avg;
+  const s = String(d.type || '').toLowerCase(), die = /gargantuan/.test(s) ? 20 : /huge/.test(s) ? 12 : /large/.test(s) ? 10 : /small/.test(s) ? 6 : /tiny/.test(s) ? 4 : 8;
+  const con = Math.floor((n0(d.con, 10) - 10) / 2), per = die / 2 + 0.5 + con, k = Math.max(1, Math.round((avg - 0) / Math.max(1, per)));
+  let t = k * con; for (let i = 0; i < k; i++) t += 1 + Math.floor(Math.random() * die);
+  return Math.max(1, t);
+}
+/* placing it: a ghost of the whole group follows the pointer; the wheel or the slider spreads it, a click drops it, hidden */
+let encGhost = null, encLast = null;
+function encLayout(g) {
+  const items = []; g.rows.forEach(r => { for (let i = 0; i < r.n; i++) items.push({ row: r, size: encSize(r.d) }); });
+  const big = Math.max(1, ...items.map(x => x.size)), cols = Math.ceil(Math.sqrt(items.length)), step = SQ * big * g.spread;
+  const snap = moveRules().snap;
+  return items.map((it, i) => {
+    let x = g.at.x + (i % cols - (cols - 1) / 2) * step, y = g.at.y + (Math.floor(i / cols) - (Math.ceil(items.length / cols) - 1) / 2) * step;
+    if (snap) { const off = it.size % 2 ? 0.5 : 0; x = (Math.round(x / SQ - off) + off) * SQ; y = (Math.round(y / SQ - off) + off) * SQ; }
+    return { ...it, x: r1(x), y: r1(y), r: SQ / 2 * it.size };
+  });
+}
+function drawEncGhost() {
+  if (!encGhost) return;
+  ctx.save(); ctx.globalAlpha = 0.6; ctx.lineWidth = 2 / V.z; ctx.setLineDash([5 / V.z, 4 / V.z]);
+  for (const p of encLayout(encGhost)) {
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r - 2 / V.z, 0, Math.PI * 2); ctx.fillStyle = 'rgba(141,147,158,.45)'; ctx.fill(); ctx.strokeStyle = T.accent; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.max(10, 14 / V.z)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(p.row.n0 || '?').slice(0, 2), p.x, p.y);
+  }
+  ctx.restore();
+}
+function encSpread(v) { if (!encGhost) return; encGhost.spread = Math.max(1, Math.min(3, Math.round(v * 4) / 4)); const sl = $('#encChip input[type=range]'); if (sl) sl.value = encGhost.spread; requestDraw(); }
+function encPlace(rows) {
+  if (!isHost() || !rows.length) return;
+  encGhost = { rows: rows.map(r => ({ ...r })), spread: 1.25, at: toWorld(innerWidth / 2, innerHeight / 2) };
+  const w = $('#encWin'); if (w) w.hidden = true;
+  encChip(); requestDraw();
+}
+function encCancel() { encGhost = null; encChip(); requestDraw(); }
+// numbered names carry on from the ones already on the board ("Goblin 3" after "Goblin 2")
+function encNextNumber(base) {
+  let hi = 0; const re = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (\\d+)$');
+  for (const [, s] of S.shapes) if (s.t === 'token') { const m = re.exec(s.name || ''); if (m) hi = Math.max(hi, +m[1]); }
+  return hi + 1;
+}
+async function encDrop() {
+  const g = encGhost; if (!g) return; encGhost = null; requestDraw();
+  const sys = S.rules.sys, spots = encLayout(g), ids = [], ents = [], grps = [], singles = [];
+  let k = 0;
+  for (const r of g.rows) {
+    let src = r.ent && ENTS.get(r.ent) ? ENTS.get(r.ent).data : null;
+    if (!src && r.srd) { const rec = srdRecord(r.srd) || (await srdLoad(sys, 'npc'), srdRecord(r.srd)); if (rec) src = srdData(rec); }
+    const mine = spots.filter(p => p.row === r);
+    if (!src) { k += mine.length; continue; }
+    const base = clampStr(src.name || r.n0, 26), grp = r.n > 1 ? 'g' + newId() : '', gname = base;
+    let num = r.n > 1 || encNextNumber(base) > 1 ? encNextNumber(base) : 0;
+    for (const p of mine) {
+      const d = JSON.parse(JSON.stringify(src)), name = num ? `${base} ${num++}` : base;
+      d.name = name;
+      if (sys === 'dnd5e' && ENC.hp === 'roll') { const hp = encRollHp(d); d.hp = d.hpmax = hp; }
+      else if (d.hp !== undefined && d.hpmax === undefined) d.hpmax = d.hp;
+      if (sys === 'dnd5e' || sys === 'pf2e') d.hp = n0(d.hpmax, n0(d.hp, 0));
+      const e = createEnt('npc', sys, d, meId()); if (!e) continue; ents.push(e.id);
+      const id = newId();
+      putShape(id, { t: 'token', x: p.x, y: p.y, r: p.r, ent: e.id, name: clampStr(name, 30), color: '#8d939e', w: 2, uid: meId(), ts: Date.now() + k++, gm: true, ...(grp ? { grp, gname } : {}) });
       ids.push(id);
     }
-    col += 2;
-    if (ids.length > 1) { const grp = 'g' + newId(), gname = clampStr(`${e.data.name || e.name}s`, 30); ids.forEach(id => putShape(id, { ...S.shapes.get(id), grp, gname })); if (addTurns) groupInitiative(grp); }
-    else if (addTurns && ids.length) addEntToTurns(e.id);
+    if (grp) grps.push(grp); else if (ents.length) singles.push(ents[ents.length - 1]);
   }
-  toast('The encounter is on the board.');
+  if (!ids.length) { encChip(); return; }
+  pushUndo({ op: 'fn', said: 'placing the encounter', undo: () => { ids.forEach(id => { if (S.shapes.has(id)) removeShape(id); }); ents.forEach(deleteEnt); if (encLast && encLast.ids === ids) { encLast = null; encChip(); } } });
+  encLast = { ids, grps, singles }; encChip();
+  toast(`${ids.length} creatures are on the board, hidden from the players.`);
+}
+function encReveal() {
+  if (!encLast) return;
+  const items = encLast.ids.filter(id => S.shapes.has(id) && S.shapes.get(id).gm).map(id => ({ id, before: S.shapes.get(id) }));
+  items.forEach(it => { const { gm, ...rest } = it.before; putShape(it.id, rest); });
+  if (items.length) pushUndo({ op: 'sets', items });
+  encLast.shown = true; encChip();
+}
+function encInitiative() {
+  if (!encLast) return;
+  encLast.grps.forEach(gr => groupInitiative(gr));
+  encLast.singles.forEach(id => { if (ENTS.has(id)) addEntToTurns(id); });
+  encLast.rolled = true; encChip();
+}
+// the chip at the bottom: placing (spread, drop, cancel), then Reveal and initiative for what was just placed
+function encChip() {
+  let c = $('#encChip');
+  if (!encGhost && !encLast) { if (c) c.remove(); return; }
+  if (!c) { c = el('div', 'encchip'); c.id = 'encChip'; c.setAttribute('role', 'region'); c.setAttribute('aria-label', 'Encounter'); document.body.append(c); }
+  c.textContent = '';
+  const b = (txt, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || '')); x.type = 'button'; x.innerHTML = icon(ic); x.append(txt); x.onclick = fn; return x; };
+  if (encGhost) {
+    const n = encGhost.rows.reduce((s, r) => s + r.n, 0), sl = el('input'); sl.type = 'range'; sl.min = 1; sl.max = 3; sl.step = 0.25; sl.value = encGhost.spread; sl.setAttribute('aria-label', 'Spread'); sl.oninput = () => encSpread(+sl.value);
+    const lab = el('label', 'encsp'); lab.append(el('span', 'hint', 'Spread'), sl);
+    c.append(el('span', 'rvtx', `Place ${n} creature${n > 1 ? 's' : ''}: ${document.body.classList.contains('mob') ? 'tap' : 'click'} the board`), lab, b('Drop here', 'crossed-swords', encDrop, 'primary encdropb'), b('Cancel', 'exit-door', encCancel, 'ghost'));
+  } else {
+    const n = encLast.ids.filter(id => S.shapes.has(id)).length;
+    if (!n) { encLast = null; c.remove(); return; }
+    const x = el('button', 'icon-btn xbtn'); x.type = 'button'; x.innerHTML = X_SVG; x.setAttribute('aria-label', 'Close'); x.title = 'Close'; x.onclick = () => { encLast = null; encChip(); };
+    c.append(el('span', 'rvtx', encLast.shown ? `${n} creatures in view` : `${n} creatures, hidden from the players`));
+    if (!encLast.shown) c.append(b('Reveal', 'eyeball', encReveal, 'primary'));
+    if (!encLast.rolled) c.append(b('Roll initiative', 'rolling-dices', encInitiative));
+    c.append(x);
+  }
+}
+cv.addEventListener('pointerdown', e => {
+  if (!encGhost || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  encGhost.at = toWorld(e.clientX, e.clientY); requestDraw();
+  if (e.pointerType === 'mouse') encDrop();   // a finger moves the ghost; "Drop here" puts it down
+}, true);
+cv.addEventListener('pointermove', e => { if (encGhost && e.pointerType === 'mouse') { encGhost.at = toWorld(e.clientX, e.clientY); requestDraw(); } }, true);
+cv.addEventListener('wheel', e => { if (!encGhost) return; e.preventDefault(); e.stopImmediatePropagation(); encSpread(encGhost.spread + (e.deltaY < 0 ? 0.25 : -0.25)); }, { capture: true, passive: false });
+addEventListener('keydown', e => { if (encGhost && e.key === 'Escape') { e.preventDefault(); encCancel(); } });
+/* saved encounters: lobby docs lobbies/<code>/encounters/<id> (this browser when playing solo), listed in the Scenes window */
+const ENCS = new Map();
+function sanitizeEncRow(r) {
+  if (!r || typeof r !== 'object') return null;
+  const d = r.d && typeof r.d === 'object' ? r.d : {}, dd = {};
+  if (d.cr !== undefined) dd.cr = clampStr(d.cr, 8);
+  if (fin(+d.level) && d.level !== '') dd.level = Math.trunc(+d.level);
+  if (fin(+d.tier) && d.tier !== '') dd.tier = Math.trunc(+d.tier);
+  if (d.type) dd.type = clampStr(d.type, 60);
+  if (d.traits) dd.traits = clampStr(d.traits, 80);
+  const x = { n0: clampStr(r.n0, 60), n: Math.max(1, Math.min(20, Math.trunc(+r.n) || 1)), d: dd };
+  if (typeof r.srd === 'string' && /^[\w-]{1,20}\/npc\/\d{1,5}$/.test(r.srd)) x.srd = r.srd;
+  if (typeof r.ent === 'string' && /^[\w-]{1,40}$/.test(r.ent)) x.ent = r.ent;
+  return x.n0 && (x.srd || x.ent) ? x : null;
+}
+function sanitizeEnc(id, d) {
+  if (!d || typeof d !== 'object' || !SYSTEMS[d.sys]) return null;
+  const rows = (Array.isArray(d.rows) ? d.rows : []).slice(0, 20).map(sanitizeEncRow).filter(Boolean);
+  const dh = d.dh && typeof d.dh === 'object' ? d.dh : {};
+  return { id, name: clampStr(d.name || 'Encounter', 40), sys: d.sys, rows, hp: d.hp === 'roll' ? 'roll' : 'avg', dh: { easy: !!dh.easy, hard: !!dh.hard, dmg: !!dh.dmg }, ts: fin(d.ts) ? d.ts : 0 };
+}
+function encStoreSolo() { const st = {}; for (const [id, x] of ENCS) { const { id: _, ...doc } = x; st[id] = doc; } try { lsSet('tt.encounters', st); } catch {} }
+function encWrite(id, doc) {
+  const x = sanitizeEnc(id, doc); if (!x) return;
+  if (shared()) { const { id: _, ...d } = x; db.doc(`${lobbyPath()}/encounters/${id}`).set(d).catch(writeErr); }
+  else { ENCS.set(id, x); encStoreSolo(); encListsRefresh(); }
+}
+function encDelete(id) {
+  if (shared()) db.doc(`${lobbyPath()}/encounters/${id}`).delete().catch(writeErr);
+  else { ENCS.delete(id); encStoreSolo(); encListsRefresh(); }
+}
+function encListsRefresh() { try { renderScenes(); } catch {} const w = $('#encWin'); if (w && !w.hidden && !w.contains(document.activeElement)) renderEncounter(); }
+function subscribeEncounters() {
+  ENCS.clear();
+  if (!shared()) { const st = lsGet('tt.encounters', {}) || {}; for (const [id, d] of Object.entries(st)) { const x = sanitizeEnc(id, d); if (x) ENCS.set(id, x); } return; }
+  lobbySubs.push(db.collection(`${lobbyPath()}/encounters`).onSnapshot(s => { ENCS.clear(); s.docs.forEach(d => { const x = sanitizeEnc(d.id, d.data()); if (x) ENCS.set(d.id, x); }); encListsRefresh(); }, () => {}));
+}
+function encSave() {
+  if (!ENC.rows.length) { toast('Add creatures first.'); return; }
+  const id = ENC.id || 'e' + newId(); ENC.id = id;
+  if (!ENC.name) ENC.name = clampStr(ENC.rows.map(r => `${r.n} ${r.n0}`).join(', '), 40);
+  encWrite(id, { name: ENC.name, sys: S.rules.sys, rows: ENC.rows, hp: ENC.hp, dh: ENC.dh, ts: Date.now() });
+  toast(`Saved "${ENC.name}" with the table's scenes.`); renderEncounter();
+}
+function encLoad(id) {
+  const x = ENCS.get(id); if (!x) return null;
+  if (x.sys !== S.rules.sys) { toast(`That encounter is for ${SYSTEMS[x.sys].name}.`); return null; }
+  encFresh();
+  ENC = { ...ENC, id: x.id, name: x.name, sys: x.sys, rows: x.rows.map(r => ({ ...r, d: { ...r.d } })), hp: x.hp, dh: { ...x.dh } };
+  return ENC;
+}
+// the saved encounters in the Scenes window
+function encSceneList() {
+  const box = el('div', 'scencs'), mine = [...ENCS.values()].filter(x => x.sys === S.rules.sys).sort((a, b) => b.ts - a.ts);
+  if (!ENC_SYS.includes(S.rules.sys) && !mine.length) return box;
+  const head = el('div', 'sec-label', 'Encounters'); box.append(head);
+  mine.forEach(x => {
+    const row = el('div', 'scenc'), n = x.rows.reduce((s, r) => s + r.n, 0);
+    const nm = el('button', 'scencname'); nm.type = 'button'; nm.append(el('b', '', x.name), el('span', 'hint', `${n} creature${n === 1 ? '' : 's'}`)); nm.title = 'Open in the encounter builder'; nm.onclick = () => { if (encLoad(x.id)) openEncounter(); };
+    const pl = el('button', 'icon-btn'); pl.type = 'button'; pl.innerHTML = icon('crossed-swords'); pl.title = 'Place on the board'; pl.setAttribute('aria-label', `Place ${x.name} on the board`); pl.onclick = () => { if (encLoad(x.id)) encPlace(ENC.rows); };
+    const del = el('button', 'icon-btn sldel'); del.type = 'button'; del.innerHTML = icon('trash-can'); del.title = 'Delete'; del.setAttribute('aria-label', `Delete ${x.name}`);
+    del.onclick = () => { if (del.dataset.ask) { encDelete(x.id); if (ENC.id === x.id) ENC.id = ''; } else { del.dataset.ask = '1'; del.classList.add('danger'); del.title = 'Click again to delete'; setTimeout(() => { delete del.dataset.ask; del.classList.remove('danger'); del.title = 'Delete'; }, 3000); } };
+    row.append(nm, pl, del); box.append(row);
+  });
+  if (!mine.length) box.append(el('p', 'hint', 'Encounters you save in the builder wait here.'));
+  return box;
 }
 function renderEncounter() {
   const w = $('#encWin'); if (!w || w.hidden) return;
-  const body = w.querySelector('.fwbody'); body.textContent = '';
-  const party = el('div', 'encparty');
-  const num = (label, key, lo, hi) => { const l = el('label', 'slab'), i = el('input'); i.type = 'number'; i.min = lo; i.max = hi; i.value = ENC[key]; i.oninput = () => { ENC[key] = Math.max(lo, Math.min(hi, +i.value || lo)); paint(); }; l.append(label, i); return l; };
-  party.append(num('Players', 'size', 1, 10), num(S.rules.sys === 'daggerheart' ? 'Tier' : 'Level', 'level', 1, 20));
-  const rate = el('div', 'encrate'), rows = el('div', 'encrows');
+  encFresh();
+  const sys = S.rules.sys, body = w.querySelector('.fwbody'); body.textContent = '';
+  const btn = (txt, ic, fn, cls) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; if (ic) b.innerHTML = icon(ic); b.append(txt); b.onclick = fn; return b; };
+  // the party
+  const party = el('div', 'encparty'), rate = el('div', 'encrate'), rows = el('div', 'encrows');
+  const paintParty = () => {
+    party.textContent = '';
+    const head = el('div', 'enchead'); head.append(el('div', 'sec-label', 'Party'), btn('From the sheets', 'cycle', () => { ENC.party = encPartyFromSheets(); paintParty(); paint(); }, 'ghost'));
+    party.append(head);
+    ENC.party.forEach((p, i) => {
+      const r = el('div', 'encpc'), ck = el('input'), nm = el('input'), lv = el('input'), x = el('button', 'icon-btn sldel');
+      ck.type = 'checkbox'; ck.checked = p.on; ck.setAttribute('aria-label', `${p.name} takes part`); ck.onchange = () => { p.on = ck.checked; paint(); };
+      nm.value = p.name; nm.maxLength = 30; nm.setAttribute('aria-label', 'Name'); nm.oninput = () => { p.name = nm.value; };
+      lv.type = 'number'; lv.min = 1; lv.max = sys === 'daggerheart' ? 10 : 20; lv.value = p.level; lv.setAttribute('aria-label', `${p.name || 'Character'} level`); lv.oninput = () => { p.level = Math.max(1, Math.min(+lv.max, Math.trunc(+lv.value) || 1)); paint(); };
+      x.type = 'button'; x.innerHTML = X_SVG; x.setAttribute('aria-label', `Remove ${p.name}`); x.title = 'Remove'; x.onclick = () => { ENC.party.splice(i, 1); paintParty(); paint(); };
+      r.append(ck, nm, el('span', 'hint', 'Lv'), lv, x); party.append(r);
+    });
+    if (ENC.party.length < 10) party.append(btn('Add a character', 'person', () => { ENC.party.push({ name: `Character ${ENC.party.length + 1}`, level: (ENC.party[0] || {}).level || 1, on: true }); paintParty(); paint(); }, 'ghost'));
+  };
   const paint = () => {
-    const r = encounterRating(); rate.textContent = ''; if (r.lab) rate.append(el('b', 'enclab enc-' + String(r.lab).toLowerCase().split(' ')[0], r.lab)); rate.append(el('span', 'hint', r.text));
+    const r = encounterRating(); rate.textContent = '';
+    const top = el('div', 'encratetop'); if (r.lab) top.append(el('b', 'enclab enc-' + String(r.lab).toLowerCase().split(' ')[0], r.lab)); top.append(el('span', 'hint', r.text)); rate.append(top);
+    if (r.bands) rate.append(encBar(r));
     rows.textContent = '';
-    ENC.rows.forEach((r, i) => {
-      const row = el('div', 'encrow'), minus = el('button', 'icon-btn', '−'), plusB = el('button', 'icon-btn', '+'), x = el('button', 'icon-btn sldel', '×');
-      [minus, plusB, x].forEach(b => { b.type = 'button'; });
-      minus.onclick = () => { r.n = Math.max(1, r.n - 1); paint(); }; plusB.onclick = () => { r.n = Math.min(20, r.n + 1); paint(); }; x.onclick = () => { ENC.rows.splice(i, 1); paint(); };
-      row.append(el('b', '', clampStr(r.n, 2) + ' ×'), el('span', 'encname', clampStr(r.n0, 34)), el('span', 'hint', r.d.cr !== undefined ? `CR ${r.d.cr}` : r.d.level !== undefined ? `L${r.d.level}` : r.d.type || ''), minus, plusB, x);
-      rows.append(row);
+    ENC.rows.forEach((row, i) => {
+      const x = el('div', 'encrow'), minus = el('button', 'icon-btn', '−'), plusB = el('button', 'icon-btn', '+'), del = el('button', 'icon-btn sldel');
+      [minus, plusB, del].forEach(b => { b.type = 'button'; });
+      minus.setAttribute('aria-label', `One ${row.n0} fewer`); plusB.setAttribute('aria-label', `One more ${row.n0}`); del.innerHTML = X_SVG; del.setAttribute('aria-label', `Remove ${row.n0}`); del.title = 'Remove';
+      minus.onclick = () => { row.n = Math.max(1, row.n - 1); paint(); }; plusB.onclick = () => { if (encCount() < ENC_MAX) row.n = Math.min(20, row.n + 1); paint(); }; del.onclick = () => { ENC.rows.splice(i, 1); paint(); };
+      x.append(el('b', '', row.n + ' ×'), el('span', 'encname', clampStr(row.n0, 34)), el('span', 'hint', encInfo(row.d)), minus, plusB, del);
+      rows.append(x);
     });
     if (!ENC.rows.length) rows.append(el('p', 'hint', 'Search for creatures below and add them.'));
+    pb.disabled = sb.disabled = !ENC.rows.length;
   };
+  // Daggerheart: the GM's own adjustments
+  const opts = el('div', 'encopts');
+  if (sys === 'daggerheart') [['easy', 'Easier or shorter fight (−1)'], ['dmg', 'Adversaries deal +1d4 damage (−2)'], ['hard', 'Harder or longer fight (+2)']].forEach(([k, t]) => {
+    const l = el('label', 'sck'), c = el('input'); c.type = 'checkbox'; c.checked = !!ENC.dh[k]; c.onchange = () => { ENC.dh[k] = c.checked; paint(); }; l.append(c, t); opts.append(l);
+  });
+  else if (sys === 'dnd5e') [['avg', 'Average HP'], ['roll', 'Rolled HP']].forEach(([k, t]) => {
+    const l = el('label', 'sck'), c = el('input'); c.type = 'radio'; c.name = 'encHp'; c.checked = ENC.hp === k; c.onchange = () => { ENC.hp = k; }; l.append(c, t); opts.append(l);
+  });
+  else if (ENC_SYS.includes(sys)) opts.append(el('span', 'hint', 'Creatures arrive with the HP their stat block lists.'));
+  // name, save, place
+  const nameIn = el('input', 'encnm'); nameIn.maxLength = 40; nameIn.placeholder = 'Name this encounter'; nameIn.value = ENC.name; nameIn.setAttribute('aria-label', 'Encounter name'); nameIn.oninput = () => { ENC.name = nameIn.value.trim(); };
+  const acts = el('div', 'libfoot');
+  const pb = btn('Place on the board', 'crossed-swords', () => encPlace(ENC.rows), 'primary');
+  const sb = btn(ENC.id ? 'Save changes' : 'Save for later', 'tied-scroll', encSave);
+  const nb = btn('New', 'cycle', () => { ENC = { ...ENC, id: '', name: '', rows: [], dh: { easy: false, hard: false, dmg: false } }; renderEncounter(); }, 'ghost');
+  acts.append(pb, sb, nb);
   const q = el('input', 'srdq'); q.type = 'search'; q.placeholder = 'Search creatures to add'; q.setAttribute('aria-label', 'Search creatures');
   const res = el('div', 'encres');
-  let t = 0; q.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const hits = await encounterSearch(q.value); res.textContent = ''; hits.forEach(h => { const b = el('button', 'encpick'); b.type = 'button'; b.append(el('b', '', clampStr(h.n, 34)), el('span', 'hint', clampStr(h.s || '', 50))); b.onclick = () => { const ex = ENC.rows.find(r => r.n0 === h.n && r.srd === h.srd && r.ent === h.ent); if (ex) ex.n++; else ENC.rows.push({ n0: h.n, n: 1, d: h.d, srd: h.srd, ent: h.ent }); paint(); }; res.append(b); }); }, 150); };
-  const acts = el('div', 'libfoot');
-  const b1 = el('button', 'btn small primary', 'Put it on the board'); b1.type = 'button'; b1.onclick = () => encounterToBoard(false);
-  const b2 = el('button', 'btn small', 'Board and turn order'); b2.type = 'button'; b2.onclick = () => encounterToBoard(true);
-  const b3 = el('button', 'btn small ghost', 'Clear'); b3.type = 'button'; b3.onclick = () => { ENC.rows = []; paint(); };
-  acts.append(b1, b2, b3);
-  body.append(party, rate, rows, acts, el('div', 'sec-label', 'Add creatures'), q, res);
+  let t = 0; q.oninput = () => { clearTimeout(t); t = setTimeout(async () => { const hits = await encounterSearch(q.value); res.textContent = ''; hits.forEach(h => { const b = el('button', 'encpick'); b.type = 'button'; b.append(el('b', '', clampStr(h.n, 34)), el('span', 'hint', clampStr([encInfo(h.d), (h.s || '').replace(/\s*·\s*(CR|Level|Tier)\s+-?[\d/]+\s*$/i, '').replace(/^(CR|Level|Tier)\s+-?[\d/]+(\s+[A-Za-z]+)?\s*·\s*/i, '')].filter(Boolean).join(' · '), 80))); b.onclick = () => { if (encCount() >= ENC_MAX) { toast(`At most ${ENC_MAX} creatures in one encounter.`); return; } const ex = ENC.rows.find(r => r.n0 === h.n && r.srd === h.srd && r.ent === h.ent); if (ex) ex.n = Math.min(20, ex.n + 1); else ENC.rows.push({ n0: h.n, n: 1, d: h.d, srd: h.srd, ent: h.ent }); paint(); }; res.append(b); }); }, 150); };
+  paintParty();
+  body.append(party, rate, opts, rows, nameIn, acts, el('div', 'sec-label', 'Add creatures'), q, res);
   paint(); q.dispatchEvent(new Event('input'));
 }
 function openEncounter() {
+  if (!isHost()) return;
   let w = $('#encWin');
   if (!w) {
     w = el('section', 'fwin encwin'); w.id = 'encWin'; w.setAttribute('aria-label', 'Encounter builder');
@@ -17220,6 +17504,7 @@ function sanitizeHandout(id, d) {
   return { id, title: clampStr(d.title || 'Handout', 60), text: String(d.text || '').slice(0, 4000), img, to: d.to === 'all' ? 'all' : (Array.isArray(d.to) ? d.to.filter(x => typeof x === 'string').slice(0, 30) : []), by: String(d.by || ''), ts: fin(d.ts) ? d.ts : 0 };
 }
 function subscribeHandouts() {
+  subscribeEncounters();
   HAND.clear();
   if (!shared()) return;
   let first = true;

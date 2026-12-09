@@ -62,15 +62,15 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (c
 - [x] Check: new scenes start fully fogged (verify current behaviour) — plain new scenes start unfogged; imported maps turn fog on (see questions.md)
 
 ## 6. Encounter builder (5e, PF2e, Daggerheart)
-- [ ] Party from the seated characters' sheets, editable
-- [ ] 5e: 2024 XP budget (Low / Moderate / High) — first verify it is in SRD 5.2 under CC-BY; otherwise 2014 thresholds
-- [ ] PF2e: XP budget Trivial → Extreme, adjusted for party size
-- [ ] Daggerheart: battle points (3 × PCs + 2) with its adversary-type adjustments
-- [ ] Monsters: SRD npc files + the table's own NPC sheets with a level/CR
-- [ ] Difficulty bar; mockup approved
-- [ ] Place on map: ghost cluster on the pointer, wheel/slider to spread, click to drop; arrive hidden; "Reveal" chip
-- [ ] Numbered names, rolled or average HP, group initiative via `groupInitiative`
-- [ ] Save for later in the campaign; listed in the scene menu
+- [x] Party from the seated characters' sheets, editable
+- [x] 5e: 2024 XP budget (Low / Moderate / High) — first verify it is in SRD 5.2 under CC-BY; otherwise 2014 thresholds
+- [x] PF2e: XP budget Trivial → Extreme, adjusted for party size
+- [x] Daggerheart: battle points (3 × PCs + 2) with its adversary-type adjustments
+- [x] Monsters: SRD npc files + the table's own NPC sheets with a level/CR
+- [x] Difficulty bar; mockup approved (built; owner approval in questions.md)
+- [x] Place on map: ghost cluster on the pointer, wheel/slider to spread, click to drop; arrive hidden; "Reveal" chip
+- [x] Numbered names, rolled or average HP, group initiative via `groupInitiative`
+- [x] Save for later in the campaign; listed in the scene menu
 
 ## 7. Shops, party purse and loot split
 - [ ] GM opens/closes a shop window for the table; stock unlimited or per item; markup/discount per shop
