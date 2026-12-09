@@ -67,7 +67,7 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (c
 - [x] PF2e: XP budget Trivial → Extreme, adjusted for party size
 - [x] Daggerheart: battle points (3 × PCs + 2) with its adversary-type adjustments
 - [x] Monsters: SRD npc files + the table's own NPC sheets with a level/CR
-- [x] Difficulty bar; mockup approved (built; owner approval in questions.md)
+- [ ] Difficulty bar; mockup approved (built; waits for the owner's approval in questions.md)
 - [x] Place on map: ghost cluster on the pointer, wheel/slider to spread, click to drop; arrive hidden; "Reveal" chip
 - [x] Numbered names, rolled or average HP, group initiative via `groupInitiative`
 - [x] Save for later in the campaign; listed in the scene menu

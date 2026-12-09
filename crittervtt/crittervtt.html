@@ -806,7 +806,8 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .enchead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .encpc{display:grid;grid-template-columns:auto minmax(0,1fr) auto 56px auto;gap:6px;align-items:center}
 .encpc input[type=number]{width:56px}
-.encpc input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px}
+.encpc input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;margin:0}.encck{display:inline-grid;place-items:center;min-width:24px;min-height:24px;cursor:pointer}
+@media (pointer:coarse){.encck{min-width:44px;min-height:44px}}
 .encrate{display:grid;gap:6px;padding:8px 10px;border-radius:7px;background:var(--panel-2)}
 .encratetop{display:grid;gap:2px}
 .encbar{position:relative;display:flex;height:12px;border-radius:6px;overflow:hidden}
@@ -816,21 +817,19 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .encmark{position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--panel)}
 .encticks{display:flex;font-size:12px;color:var(--muted)}
 .encticks span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:4px}
-.enc-beyond,.enc-over{color:#e2574c}.enc-high{color:#f08c3a}.enc-under{color:#4fd18b}.enc-on{color:#e8c547}
+.enc-beyond,.enc-over{color:var(--fumble)}.enc-high{color:var(--mixed)}.enc-under{color:var(--good)}.enc-on{color:var(--gold)}
 .encopts{display:flex;flex-wrap:wrap;gap:6px 14px}
 .encnm{width:100%}
 .encchip{position:fixed;bottom:calc(16px + var(--sab,env(safe-area-inset-bottom,0px)));left:50%;transform:translateX(-50%);z-index:39;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 24px);padding:6px 8px 6px 14px;background:var(--panel);border-radius:10px;box-shadow:var(--shadow-2,0 6px 24px rgba(0,0,0,.35))}
 .encchip .rvtx{font-size:13.5px}
 .encsp{display:inline-flex;align-items:center;gap:6px}.encsp input{width:110px;accent-color:var(--accent)}
-.encdropb{display:none}body.mob .encdropb{display:inline-flex}
 body.mob .encchip{top:calc(64px + var(--sat,env(safe-area-inset-top,0px)));bottom:auto}
-@media (pointer:coarse){.encdropb{display:inline-flex}}
 .scencs{display:grid;gap:4px;padding:6px 10px;border-top:1px solid var(--line)}
 .scenc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center}
 .scencname{display:grid;text-align:left;background:none;border:0;color:var(--ink);font:inherit;padding:4px 2px;cursor:pointer;min-width:0}
 .scencname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .enclab{font-size:15px}
-.enc-deadly,.enc-extreme,.enc-harder{color:#e2574c}.enc-hard,.enc-severe{color:#f08c3a}.enc-medium,.enc-moderate,.enc-standard{color:#e8c547}.enc-easy,.enc-low,.enc-easier,.enc-trivial{color:#4fd18b}
+.enc-deadly,.enc-extreme,.enc-harder{color:var(--fumble)}.enc-hard,.enc-severe{color:var(--mixed)}.enc-medium,.enc-moderate,.enc-standard{color:var(--gold)}.enc-easy,.enc-low,.enc-easier,.enc-trivial{color:var(--good)}
 .encrows{display:grid;gap:3px}
 .encrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto;gap:6px;align-items:center}
 .encname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1364,6 +1363,7 @@ input.tval{width:100%;padding:2px;font-size:13px}
 .libtabs{display:flex;gap:4px;padding:8px 10px 0;flex-wrap:wrap}
 .liblist{display:grid;gap:6px;margin-top:8px}
 .libcard{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel-2);cursor:grab}
+.libfold{cursor:default;background:var(--panel)}
 .libcard:active{cursor:grabbing}
 .libic .gi{width:24px;height:24px;color:var(--deco)}
 .libmeta{display:grid;min-width:0}
@@ -2417,8 +2417,8 @@ body.mob.chatoff #panel{transform:none;pointer-events:auto}
       <p><b>3D dice</b><br><a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> and <a href="https://github.com/schteppe/cannon.js" target="_blank" rel="noopener">cannon.js</a>, both MIT licensed.</p>
       <p><b>Dice sound</b><br>Sound from <a href="https://www.zapsplat.com" target="_blank" rel="noopener">Zapsplat.com</a>.</p>
       <p><b>SRD content in the Library</b></p>
-      <p><b>D&amp;D 5e:</b> This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC, available at <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">dnd.wizards.com</a>. The SRD 5.1 is licensed under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International License</a>. Data prepared by the 5e-bits/5e-database project.</p>
-      <p><b>Pathfinder 2e:</b> Open Game Content from the Pathfinder Core Rulebook (Second Edition) © 2019 Paizo Inc. and Pathfinder Bestiary (Second Edition) © 2019 Paizo Inc., used under the Open Game License v1.0a (full text below), and Pathfinder Player Core © 2023 Paizo Inc. under the ORC License. Data prepared by the Pf2eTools project. Pathfinder is a trademark of Paizo Inc. This page is not published, endorsed, or specifically approved by Paizo.</p>
+      <p><b>D&amp;D 5e:</b> This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC, available at <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">dnd.wizards.com</a>. The SRD 5.1 is licensed under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International License</a>. Data prepared by the 5e-bits/5e-database project. The encounter builder's XP budgets include material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International License</a>.</p>
+      <p><b>Pathfinder 2e:</b> Open Game Content from the Pathfinder Core Rulebook (Second Edition) © 2019 Paizo Inc. and Pathfinder Bestiary (Second Edition) © 2019 Paizo Inc., used under the Open Game License v1.0a (full text below), and Pathfinder Player Core © 2023 Paizo Inc. under the ORC License. The encounter builder's XP budgets come from Pathfinder GM Core © 2023 Paizo Inc., under the ORC License. Data prepared by the Pf2eTools project. Pathfinder is a trademark of Paizo Inc. This page is not published, endorsed, or specifically approved by Paizo.</p>
       <p><b>Daggerheart:</b> This product includes materials from the Daggerheart System Reference Document 1.0, © Critical Role, LLC, under the terms of the Darrington Press Community Gaming (DPCGL) License. More information at <a href="https://www.daggerheart.com" target="_blank" rel="noopener">daggerheart.com</a>. Daggerheart and all related marks are trademarks of Critical Role, LLC and used with permission. This product is not affiliated with, endorsed, or sponsored by Critical Role or Darrington Press.</p>
       <p><b>Blades in the Dark:</b> This work is based on Blades in the Dark (found at <a href="http://www.bladesinthedark.com/" target="_blank" rel="noopener">bladesinthedark.com</a>), product of One Seven Design, developed and authored by John Harper, and licensed for our use under the <a href="http://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">Creative Commons Attribution 3.0 Unported license</a>. Special abilities are summarised.</p>
       <p><b>Fate Core:</b> This work is based on Fate Core System and Fate Accelerated Edition (found at <a href="http://www.faterpg.com/" target="_blank" rel="noopener">faterpg.com</a>), products of Evil Hat Productions, LLC, developed, authored, and edited by Leonard Balsera, Brian Engard, Jeremy Keller, Ryan Macklin, Mike Olson, Clark Valentine, Amanda Valentine, Fred Hicks, and Rob Donoghue, and licensed for our use under the <a href="http://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">Creative Commons Attribution 3.0 Unported license</a>. Stunts are summarised.</p>
@@ -7365,7 +7365,10 @@ async function restoreTable() {
   if (o.fog && typeof o.fog === 'object') { FOG = sanitizeFog(o.fog); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   if (o.randomTables && typeof o.randomTables === 'object') tablesWrite(sanitizeTables(o.randomTables).list);
   for (const h of (Array.isArray(o.handouts) ? o.handouts : []).slice(0, 60)) { const x = sanitizeHandout(String(h.id || 'h' + newId()), h); if (x) { const { id, ...doc } = x; if (shared()) db.doc(`${lobbyPath()}/handouts/${/^[\w-]{1,40}$/.test(id) ? id : 'h' + newId()}`).set(doc).catch(writeErr); else { HAND.set(id, x); const st = lsGet('tt.handouts', {}) || {}; st[id] = doc; try { lsSet('tt.handouts', st); } catch {} } } }
-  for (const x of (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60)) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
+  // the backup's encounters replace the table's own
+  const encIn = (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60), encKeep = new Set(encIn.map(x => x && x.id));
+  for (const id of [...ENCS.keys()]) if (!encKeep.has(id)) encDelete(id);
+  for (const x of encIn) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
   // trackers and the turn order, as they were when the backup was made
   if (o.trackers && typeof o.trackers === 'object') stateWrite('tracks', { fear: Math.max(0, Math.min(12, Math.trunc(Number(o.trackers.fear)) || 0)), clocks: Array.isArray(o.trackers.clocks) ? cleanSheet(o.trackers.clocks.slice(0, 16)) : [] });
   if (o.turns && typeof o.turns === 'object') {
@@ -7782,6 +7785,8 @@ function createEnt(kind, sys, data, owner, extra) {
 function deleteEnt(id) {
   const e = ENTS.get(id); if (!e || !(amGM() || e.owner === meId())) return;
   ENTS.delete(id); closeEntWin(id);
+  // a save still waiting would write the sheet back
+  clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id);
   if (shared()) db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr); else saveSoloEnts();
   renderLibrary(); renderTurns();
 }
@@ -11887,7 +11892,7 @@ function pdfReview(fileName, fields, sys, entId) {
 }
 
 /* ---------------- the Library: every sheet at the table, ready to drag ---------------- */
-let libTab = 'char', libSrc = 'table', libQ = '', libCat = '', libLimit = 60;
+let libTab = 'char', libSrc = 'table', libQ = '', libCat = '', libLimit = 60, libEncOpen = false;
 const LIB_KINDS = ['char', 'npc', 'item', 'class', 'spell', 'feat', 'origin'];
 // a "Give to…" menu of every sheet that can take this kind
 function giveSelect(kind, sys, give) {
@@ -12148,7 +12153,11 @@ function renderLibraryNow() {
     }
   }
   const all = [...ENTS.values()].filter(e => e.kind === libTab && canSee(e));
-  const here = all.filter(e => e.sys === sys), other = all.length - here.length;
+  let here = all.filter(e => e.sys === sys);
+  const other = all.length - here.length;
+  // the encounter builder's numbered creatures sit in one folder, closed unless the GM opens it
+  const encSheets = libTab === 'npc' ? here.filter(e => e.data.encCopy) : [];
+  if (encSheets.length && !libEncOpen) here = here.filter(e => !e.data.encCopy);
   body.append(el('p', 'hint', {
     char: gm ? 'Every player\'s character. Open one to see or change it, or drag it to the board or the turn order.' : 'Your character. Drag it to the board or the turn order.',
     npc: gm ? 'Your NPCs and monsters. Share one to let players open and roll it.' : 'NPCs the lobby owner has shared with you.',
@@ -12158,6 +12167,16 @@ function renderLibraryNow() {
     feat: `Drag ${kindLabel(sys, 'feat').toLowerCase()} onto a character or NPC sheet.`,
     origin: `Drag a ${kindLabel(sys, 'origin', true)} onto a character sheet to fill in those parts of it.`
   }[libTab] + (hasSrd && libTab !== 'char' ? ' More in the SRD tab above.' : '')));
+  if (encSheets.length) {
+    const fold = el('div', 'libcard libfold'), ic = el('span', 'libic'), meta = el('div', 'libmeta'), acts = el('div', 'libacts');
+    ic.innerHTML = icon('crossed-swords');
+    const onBoard = new Set([...S.shapes.values()].filter(s => s.t === 'token' && s.ent).map(s => s.ent)), gone = encSheets.filter(e => !onBoard.has(e.id));
+    meta.append(el('b', '', 'Encounter creatures'), el('span', 'hint', `${plural(encSheets.length, 'sheet', 'sheets')} from placed encounters${gone.length ? `, ${gone.length} no longer on the board` : ''}`));
+    const tg = el('button', 'btn small', libEncOpen ? 'Hide' : 'Show'); tg.type = 'button'; tg.setAttribute('aria-expanded', String(libEncOpen)); tg.onclick = () => { libEncOpen = !libEncOpen; renderLibraryNow(); };
+    acts.append(tg);
+    if (gm && gone.length) { const rm = el('button', 'btn small ghost', `Remove ${gone.length}`); rm.type = 'button'; rm.title = 'Delete the sheets of encounter creatures that are no longer on the board'; rm.onclick = () => twoStep(rm, () => writePaced(gone.map(e => () => deleteEnt(e.id)), {}), 'Sure?'); acts.append(rm); }
+    fold.append(ic, meta, acts); body.append(fold);
+  }
   const list = el('div', 'liblist');
   // a long list is searched and shown a page at a time
   let shown = here;
@@ -12196,7 +12215,7 @@ function renderLibraryNow() {
       (gm || e.owner === meId()) && 'sep', (gm || e.owner === meId()) && { label: 'Delete', icon: 'trash-can', danger: true, confirm: 'Click again to delete', fn: () => deleteEnt(e.id) }
     ], );
   });
-  if (!here.length) list.append(el('p', 'hint', libTab === 'char' && !gm ? 'Open your sheet from the bar below to create your character.' : 'Nothing here yet.'));
+  if (!here.length && !encSheets.length) list.append(el('p', 'hint', libTab === 'char' && !gm ? 'Open your sheet from the bar below to create your character.' : 'Nothing here yet.'));
   else if (!total) list.append(el('p', 'hint', 'Nothing matches. Try fewer words.'));
   body.append(list);
   if (total > libLimit) { const m = el('div', 'srdmore'), b = el('button', 'btn small', `Show ${Math.min(60, total - libLimit)} more`); b.type = 'button'; b.onclick = () => { libLimit += 60; renderLibraryNow(); }; m.append(el('span', 'hint', `${libLimit} of ${total}`), b); body.append(m); }
@@ -13528,14 +13547,14 @@ function renderScenes() {
 function renderRevealBar() {
   let b = $('#revealBar');
   const show = isHost() && !!S.live && S.scene !== S.live && (mode === 'solo' || !!S.lobby);
-  if (!show) { if (b) b.hidden = true; return; }
+  if (!show) { if (b) b.hidden = true; encChipPos(); return; }
   if (!b) { b = el('div', 'revealbar'); b.id = 'revealBar'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Scene preview'); document.body.append(b); }
   b.hidden = false; b.textContent = '';
   const tx = el('span', 'rvtx'); tx.innerHTML = icon('eye-target');
   tx.append(el('span', '', 'Only you see '), el('b', '', sceneName(S.scene)), el('span', 'hint', ` · players see ${sceneName(S.live)}`));
   const go = el('button', 'btn small primary', sceneBusy ? 'Revealing…' : 'Reveal to everyone'); go.type = 'button'; go.disabled = sceneBusy; go.onclick = () => revealScene(S.scene);
   const back = el('button', 'btn small ghost', 'Back to the players'); back.type = 'button'; back.onclick = () => joinScene(S.live);
-  b.append(tx, txSelect(), go, back);
+  b.append(tx, txSelect(), go, back); encChipPos();
 }
 
 /* ---------------- the campaign: a title, a tagline and a cover picture or logo at the top right ---------------- */
@@ -17167,8 +17186,9 @@ function encounterRating() {
   if (sys === 'pf2e') {
     const a = n - 4, b = [40 + a * 10, 60 + a * 20, 80 + a * 20, 120 + a * 30, 160 + a * 40].map(x => Math.max(10, x));
     const xp = ENC.rows.reduce((s, r) => s + encWorth(r.d, L) * r.n, 0), max = Math.max(b[4] * 1.25, xp * 1.05);
-    const lab = xp >= b[4] ? 'Extreme' : xp >= b[3] ? 'Severe' : xp >= b[2] ? 'Moderate' : xp >= b[1] ? 'Low' : 'Trivial';
-    return { lab: count ? lab : '', val: xp, max, unit: 'XP', bands: [{ k: 'trivial', lab: 'Trivial', to: b[1] }, { k: 'low', lab: 'Low', to: b[2] }, { k: 'moderate', lab: 'Moderate', to: b[3] }, { k: 'severe', lab: 'Severe', to: b[4] }, { k: 'extreme', lab: 'Extreme', to: max }],
+    // a level is reached once the XP goes past the budget of the level below it
+    const lab = xp > b[4] ? 'Beyond extreme' : xp > b[3] ? 'Extreme' : xp > b[2] ? 'Severe' : xp > b[1] ? 'Moderate' : xp > b[0] ? 'Low' : 'Trivial';
+    return { lab: count ? lab : '', val: xp, max, unit: 'XP', bands: [{ k: 'trivial', lab: 'Trivial', to: b[0] }, { k: 'low', lab: 'Low', to: b[1] }, { k: 'moderate', lab: 'Moderate', to: b[2] }, { k: 'severe', lab: 'Severe', to: b[3] }, { k: 'extreme', lab: 'Extreme', to: b[4] }, { k: 'deadly', lab: 'Beyond', to: max }],
       text: `${xp} XP for ${n} characters of level ${L} · trivial ${b[0]}, low ${b[1]}, moderate ${b[2]}, severe ${b[3]}, extreme ${b[4]}` };
   }
   // Daggerheart: battle points, with the SRD's adjustments (some follow from the creatures, three are the GM's call)
@@ -17204,7 +17224,7 @@ async function encounterSearch(q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   // the table's own NPCs count when their sheet says how tough they are
   const rated = d => sys === 'dnd5e' ? d.cr !== undefined && d.cr !== '' : sys === 'pf2e' ? d.level !== undefined && d.level !== '' : sys === 'daggerheart' ? !!(d.tier || d.type) : true;
-  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys && rated(e.data || {}) && !/ \d+$/.test(e.data.name || e.name || '')).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'Your NPC' }));
+  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys && rated(e.data || {}) && !(e.data || {}).encCopy).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'Your NPC' }));
   return [...table, ...srd.map(r => ({ n: r.n, d: r.d, srd: r.key, s: r.s }))].filter(r => words.every(w => `${r.n} ${r.s || ''}`.toLowerCase().includes(w))).slice(0, 30);
 }
 function encInfo(d) {
@@ -17263,49 +17283,90 @@ function encNextNumber(base) {
   for (const [, s] of S.shapes) if (s.t === 'token') { const m = re.exec(s.name || ''); if (m) hi = Math.max(hi, +m[1]); }
   return hi + 1;
 }
+// many lobby writes at once go 24 at a time, 100 ms apart, so the rate limit and the GM's other writes keep up
+async function writePaced(fns, job) {
+  for (let i = 0; i < fns.length && !job.stop; i += 24) {
+    fns.slice(i, i + 24).forEach(f => f());
+    job.done = Math.min(fns.length, i + 24);
+    if (job.done < fns.length) await new Promise(r => setTimeout(r, 100));
+  }
+}
 async function encDrop() {
   const g = encGhost; if (!g) return; encGhost = null; requestDraw();
-  const sys = S.rules.sys, spots = encLayout(g), ids = [], ents = [], grps = [], singles = [];
-  let k = 0;
+  const sys = S.rules.sys, spots = encLayout(g), ids = [], ents = [], grps = [], singles = [], skipped = [], writes = [];
+  const sc = S.scene && S.scene !== 'main' ? { sc: S.scene } : {};
+  let k = 0; const job = {};
   for (const r of g.rows) {
     let src = r.ent && ENTS.get(r.ent) ? ENTS.get(r.ent).data : null;
     if (!src && r.srd) { const rec = srdRecord(r.srd) || (await srdLoad(sys, 'npc'), srdRecord(r.srd)); if (rec) src = srdData(rec); }
     const mine = spots.filter(p => p.row === r);
-    if (!src) { k += mine.length; continue; }
+    if (!src) { skipped.push(r.n0); k += mine.length; continue; }
     const base = clampStr(src.name || r.n0, 26), grp = r.n > 1 ? 'g' + newId() : '', gname = base;
     let num = r.n > 1 || encNextNumber(base) > 1 ? encNextNumber(base) : 0;
     for (const p of mine) {
       const d = JSON.parse(JSON.stringify(src)), name = num ? `${base} ${num++}` : base;
-      d.name = name;
+      d.name = name; d.encCopy = 1;
       if (sys === 'dnd5e' && ENC.hp === 'roll') { const hp = encRollHp(d); d.hp = d.hpmax = hp; }
       else if (d.hp !== undefined && d.hpmax === undefined) d.hpmax = d.hp;
       if (sys === 'dnd5e' || sys === 'pf2e') d.hp = n0(d.hpmax, n0(d.hp, 0));
-      const e = createEnt('npc', sys, d, meId()); if (!e) continue; ents.push(e.id);
+      // the sheet and the token go into the table here at once and up to the lobby a few at a time (a mark keeps the sync from dropping the sheet meanwhile)
+      const e = { id: 'n_' + newId(), kind: 'npc', sys, owner: meId(), name: clampStr(name, 60), shared: false, data: d, ts: Date.now() };
+      ENTS.set(e.id, e); entSaveT.set(e.id, 0); ents.push(e.id);
       const id = newId();
-      putShape(id, { t: 'token', x: p.x, y: p.y, r: p.r, ent: e.id, name: clampStr(name, 30), color: '#8d939e', w: 2, uid: meId(), ts: Date.now() + k++, gm: true, ...(grp ? { grp, gname } : {}) });
+      // the token's data is kept here: a lobby snapshot replaces the board's shapes before all of them are written
+      const tok = { t: 'token', x: p.x, y: p.y, r: p.r, ent: e.id, name: clampStr(name, 30), color: '#8d939e', w: 2, uid: meId(), ts: Date.now() + k++, gm: true, ...sc, ...(grp ? { grp, gname } : {}) };
+      S.shapes.set(id, tok);
       ids.push(id);
+      writes.push(() => { if (entSaveT.get(e.id) === 0) entSaveT.delete(e.id); if (ENTS.has(e.id)) saveEntNow(ENTS.get(e.id)); },
+        () => { if (!job.stop) db.doc(lobbyPath() + '/shapes/' + id).set(tok).catch(writeErr); });
     }
     if (grp) grps.push(grp); else if (ents.length) singles.push(ents[ents.length - 1]);
   }
-  if (!ids.length) { encChip(); return; }
-  pushUndo({ op: 'fn', said: 'placing the encounter', undo: () => { ids.forEach(id => { if (S.shapes.has(id)) removeShape(id); }); ents.forEach(deleteEnt); if (encLast && encLast.ids === ids) { encLast = null; encChip(); } } });
-  encLast = { ids, grps, singles }; encChip();
-  toast(`${ids.length} creatures are on the board, hidden from the players.`);
+  const miss = skipped.length ? ` ${skipped.join(', ')} ${skipped.length === 1 ? 'was' : 'were'} left out: ${skipped.length === 1 ? 'its sheet is' : 'their sheets are'} no longer in the Library.` : '';
+  if (!ids.length) { encChip(); if (miss) toast(miss.trim()); return; }
+  reorder(); requestDraw(); renderLibrary(); asDirty();
+  if (shared()) writePaced(writes, job); else { ents.forEach(id => entSaveT.delete(id)); saveSoloEnts(); saveLocalShapes(); }
+  const last = { ids, grps, singles, tids: [] };
+  pushUndo({ op: 'fn', said: 'placing the encounter', undo: () => {
+    job.stop = true;
+    ids.forEach(id => { S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); });
+    if (S.sel && !S.shapes.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
+    ents.forEach(id => { ENTS.delete(id); closeEntWin(id); clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id); });
+    reorder(); requestDraw(); renderLibrary();
+    // the turn entries initiative added (an initiative roll lands 1.5 s after it is made)
+    const drop = () => last.tids.forEach(t => { if (TENT[t]) turnDel(t); }); drop(); setTimeout(drop, 1700);
+    if (shared()) writePaced([...ents.map(id => () => db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr)), ...ids.map(id => () => db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr))], {});
+    else { saveSoloEnts(); saveLocalShapes(); }
+    if (encLast === last) { encLast = null; encChip(); }
+  } });
+  encLast = last; encChip();
+  toast(`${ids.length} creatures are on the board, hidden from the players.` + miss);
 }
 function encReveal() {
   if (!encLast) return;
   const items = encLast.ids.filter(id => S.shapes.has(id) && S.shapes.get(id).gm).map(id => ({ id, before: S.shapes.get(id) }));
-  items.forEach(it => { const { gm, ...rest } = it.before; putShape(it.id, rest); });
+  const after = items.map(it => { const { gm, ...rest } = it.before; S.shapes.set(it.id, rest); return [it.id, rest]; });
+  reorder(); requestDraw();
+  if (shared()) writePaced(after.map(([id, s]) => () => db.doc(lobbyPath() + '/shapes/' + id).set(s).catch(writeErr)), {}); else saveLocalShapes();
   if (items.length) pushUndo({ op: 'sets', items });
   encLast.shown = true; encChip();
 }
+// initiative waits for Reveal: its rolls and turn entries are open to the table
 function encInitiative() {
-  if (!encLast) return;
-  encLast.grps.forEach(gr => groupInitiative(gr));
-  encLast.singles.forEach(id => { if (ENTS.has(id)) addEntToTurns(id); });
+  if (!encLast || !encLast.shown) return;
+  const gb = groupsOnBoard(), grps = encLast.grps.filter(g => gb.has(g)), singles = encLast.singles.filter(id => ENTS.has(id));
+  if (!grps.length && !singles.length) { toast('Go to the scene with these creatures to roll their initiative.'); return; }
+  grps.forEach(gr => { groupInitiative(gr); encLast.tids.push('grp_' + gr); });
+  singles.forEach(id => { addEntToTurns(id); encLast.tids.push('e_' + id); });
   encLast.rolled = true; encChip();
 }
-// the chip at the bottom: placing (spread, drop, cancel), then Reveal and initiative for what was just placed
+// on a phone the chip sits at the top, under the scene preview bar when that's showing
+function encChipPos() {
+  const c = $('#encChip'); if (!c) return;
+  const rb = $('#revealBar'), mob = document.body.classList.contains('mob');
+  c.style.top = mob && rb && !rb.hidden ? `${Math.round(rb.getBoundingClientRect().bottom + 8)}px` : '';
+}
+// the chip: placing (spread, drop, cancel), then Reveal, then initiative for what was just placed
 function encChip() {
   let c = $('#encChip');
   if (!encGhost && !encLast) { if (c) c.remove(); return; }
@@ -17316,23 +17377,38 @@ function encChip() {
     const n = encGhost.rows.reduce((s, r) => s + r.n, 0), sl = el('input'); sl.type = 'range'; sl.min = 1; sl.max = 3; sl.step = 0.25; sl.value = encGhost.spread; sl.setAttribute('aria-label', 'Spread'); sl.oninput = () => encSpread(+sl.value);
     const lab = el('label', 'encsp'); lab.append(el('span', 'hint', 'Spread'), sl);
     c.append(el('span', 'rvtx', `Place ${n} creature${n > 1 ? 's' : ''}: ${document.body.classList.contains('mob') ? 'tap' : 'click'} the board`), lab, b('Drop here', 'crossed-swords', encDrop, 'primary encdropb'), b('Cancel', 'exit-door', encCancel, 'ghost'));
+    const dropB = c.querySelector('.encdropb'); dropB.title = 'Drop where the outline is now (the middle of the screen until you point elsewhere)';
   } else {
     const n = encLast.ids.filter(id => S.shapes.has(id)).length;
     if (!n) { encLast = null; c.remove(); return; }
     const x = el('button', 'icon-btn xbtn'); x.type = 'button'; x.innerHTML = X_SVG; x.setAttribute('aria-label', 'Close'); x.title = 'Close'; x.onclick = () => { encLast = null; encChip(); };
     c.append(el('span', 'rvtx', encLast.shown ? `${n} creatures in view` : `${n} creatures, hidden from the players`));
     if (!encLast.shown) c.append(b('Reveal', 'eyeball', encReveal, 'primary'));
-    if (!encLast.rolled) c.append(b('Roll initiative', 'rolling-dices', encInitiative));
+    else if (!encLast.rolled) c.append(b('Roll initiative', 'rolling-dices', encInitiative));
     c.append(x);
   }
+  encChipPos();
 }
+// placing: a mouse click drops the outline; a finger moves it and "Drop here" puts it down; a second finger pans and zooms the board
+let encTouch = null;
 cv.addEventListener('pointerdown', e => {
   if (!encGhost || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (e.pointerType !== 'mouse' && encTouch && encTouch.id !== e.pointerId) {
+    // hand both fingers to the board as a pinch; the outline goes back to where it was
+    pointers.set(encTouch.id, { x: encTouch.x, y: encTouch.y }); encGhost.at = encTouch.at; encTouch = null; requestDraw(); return;
+  }
   e.stopImmediatePropagation(); e.preventDefault();
+  if (e.pointerType !== 'mouse') encTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, at: encGhost.at };
   encGhost.at = toWorld(e.clientX, e.clientY); requestDraw();
-  if (e.pointerType === 'mouse') encDrop();   // a finger moves the ghost; "Drop here" puts it down
+  if (e.pointerType === 'mouse') encDrop();
 }, true);
-cv.addEventListener('pointermove', e => { if (encGhost && e.pointerType === 'mouse') { encGhost.at = toWorld(e.clientX, e.clientY); requestDraw(); } }, true);
+cv.addEventListener('pointermove', e => {
+  if (!encGhost) return;
+  if (e.pointerType === 'mouse') { encGhost.at = toWorld(e.clientX, e.clientY); requestDraw(); }
+  else if (encTouch && encTouch.id === e.pointerId) { encTouch.x = e.clientX; encTouch.y = e.clientY; }
+}, true);
+const encTouchEnd = e => { if (encTouch && encTouch.id === e.pointerId) encTouch = null; };
+addEventListener('pointerup', encTouchEnd, true); addEventListener('pointercancel', encTouchEnd, true);
 cv.addEventListener('wheel', e => { if (!encGhost) return; e.preventDefault(); e.stopImmediatePropagation(); encSpread(encGhost.spread + (e.deltaY < 0 ? 0.25 : -0.25)); }, { capture: true, passive: false });
 addEventListener('keydown', e => { if (encGhost && e.key === 'Escape') { e.preventDefault(); encCancel(); } });
 /* saved encounters: lobby docs lobbies/<code>/encounters/<id> (this browser when playing solo), listed in the Scenes window */
@@ -17419,7 +17495,8 @@ function renderEncounter() {
       nm.value = p.name; nm.maxLength = 30; nm.setAttribute('aria-label', 'Name'); nm.oninput = () => { p.name = nm.value; };
       lv.type = 'number'; lv.min = 1; lv.max = sys === 'daggerheart' ? 10 : 20; lv.value = p.level; lv.setAttribute('aria-label', `${p.name || 'Character'} level`); lv.oninput = () => { p.level = Math.max(1, Math.min(+lv.max, Math.trunc(+lv.value) || 1)); paint(); };
       x.type = 'button'; x.innerHTML = X_SVG; x.setAttribute('aria-label', `Remove ${p.name}`); x.title = 'Remove'; x.onclick = () => { ENC.party.splice(i, 1); paintParty(); paint(); };
-      r.append(ck, nm, el('span', 'hint', 'Lv'), lv, x); party.append(r);
+      const ckl = el('label', 'encck'); ckl.title = 'Takes part'; ckl.append(ck);
+      r.append(ckl, nm, el('span', 'hint', 'Lv'), lv, x); party.append(r);
     });
     if (ENC.party.length < 10) party.append(btn('Add a character', 'person', () => { ENC.party.push({ name: `Character ${ENC.party.length + 1}`, level: (ENC.party[0] || {}).level || 1, on: true }); paintParty(); paint(); }, 'ghost'));
   };
@@ -17431,7 +17508,7 @@ function renderEncounter() {
     ENC.rows.forEach((row, i) => {
       const x = el('div', 'encrow'), minus = el('button', 'icon-btn', '−'), plusB = el('button', 'icon-btn', '+'), del = el('button', 'icon-btn sldel');
       [minus, plusB, del].forEach(b => { b.type = 'button'; });
-      minus.setAttribute('aria-label', `One ${row.n0} fewer`); plusB.setAttribute('aria-label', `One more ${row.n0}`); del.innerHTML = X_SVG; del.setAttribute('aria-label', `Remove ${row.n0}`); del.title = 'Remove';
+      minus.setAttribute('aria-label', `One ${row.n0} fewer`); minus.title = 'One fewer'; plusB.setAttribute('aria-label', `One more ${row.n0}`); plusB.title = 'One more'; del.innerHTML = X_SVG; del.setAttribute('aria-label', `Remove ${row.n0}`); del.title = 'Remove';
       minus.onclick = () => { row.n = Math.max(1, row.n - 1); paint(); }; plusB.onclick = () => { if (encCount() < ENC_MAX) row.n = Math.min(20, row.n + 1); paint(); }; del.onclick = () => { ENC.rows.splice(i, 1); paint(); };
       x.append(el('b', '', row.n + ' ×'), el('span', 'encname', clampStr(row.n0, 34)), el('span', 'hint', encInfo(row.d)), minus, plusB, del);
       rows.append(x);
