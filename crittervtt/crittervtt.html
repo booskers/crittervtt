@@ -3531,7 +3531,7 @@ async function enterLobby(code) {
       if (tok !== lobbyToken) { r.leave().catch(() => {}); return true; }
       lobbyRoom = r;
       r.onPeers(ch => { S.peers = ch.peers.filter(p => !(p.presence && p.presence.dj)); gmPeersIn(); mlvPeers(ch.peers); renderSeats(); renderCursors(); requestDraw(); updateStatus(); }, () => {});
-      r.onConnection(() => updateStatus(), () => {});
+      r.onConnection(c => { if (c && c.connected) GMQ.woke = Date.now(); updateStatus(); }, () => {});   // a reconnect restarts the GM writer's 1 s pause too
       r.on('roll', onRemoteRoll, () => {});
       r.on('ask', onAsk, () => {}); r.on('ask-x', onAskX, () => {}); r.on('ask-re', onAskRe, () => {});
       r.on('music', onMusicCmd, () => {});
@@ -18190,7 +18190,7 @@ function gmSend(r) {
   if (now - r.t0 > 60000 || (r.x && now - r.xt > 15000)) {
     const to = gmPeer();
     if (to && to === myPeer()) gmExec(r.q, r.kind, r.data, gmMe(), true);
-    else if (to && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipSend() }, to).catch(() => {});
+    else if (to && lobbyRoom && lobbyRoom.connected()) lobbyRoom.emit('ask-x', { q: r.q, k: r.kind, d: null, to, skip: gmSkipList(), sk: gmSkipSend() }, to).catch(() => {});
     gmSettle(r, GM_GIVEUP); return;
   }
   let to = gmPeer();
@@ -18208,7 +18208,7 @@ function gmSend(r) {
   if (!to || !lobbyRoom || !lobbyRoom.connected() || r.acking) return;
   if (to !== r.to) r.miss = 0;
   r.to = to; r.miss++; r.acking = true; const x = r.x; if (!x) gmHad(r, to, 1);
-  lobbyRoom.emit(x ? 'ask-x' : 'ask', { q: r.q, k: r.kind, d: r.data, to, skip: gmSkipSend() }, to).then(a => {
+  lobbyRoom.emit(x ? 'ask-x' : 'ask', { q: r.q, k: r.kind, d: r.data, to, skip: gmSkipList(), sk: gmSkipSend() }, to).then(a => {
     r.acking = false; if (!x && a && a.ok === false) gmHad(r, to, -1);
     if (a && a.ok === false && GMQ.wait.get(r.q) === r) { r.miss = 0; clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); }   // that tab just left
   }, () => { r.acking = false; });
@@ -18231,7 +18231,7 @@ function onAskIn(msg, cancel) {
   const d = msg && msg.data, me = myPeer();
   if (!d || typeof d !== 'object' || !me || d.to !== me || !msg.by || !msg.peer || typeof d.q !== 'string' || d.q.length > 40 || typeof d.k !== 'string') return;
   const reply = a => { if (lobbyRoom) lobbyRoom.emit('ask-re', { q: d.q, to: msg.peer, ok: !!a.ok, msg: clampStr(a.msg || '', 300), retry: a.retry ? 1 : 0, busy: a.busy ? 1 : 0, x: a.x ? 1 : 0, c: cancel ? 1 : 0 }, msg.peer).catch(() => {}); };
-  const skip = gmSkipIn(d.skip);
+  const skip = gmSkipIn(Array.isArray(d.sk) ? d.sk : d.skip);   // skip: plain ids, for tabs still on the older version
   // only the elected writer runs it; anyone else sends the asker on
   if (!amGM() || gmPeer(gmSkipLive(skip)) !== me) { reply({ retry: 1 }); return; }
   // still working on it: not a writer to pass over; the first send's answer comes when it's done (a cancel stops it if it hasn't started)
@@ -18245,7 +18245,8 @@ function onAskRe(msg) {
   const r = GMQ.wait.get(d.q); if (!r) return;
   if (msg.peer === r.to) r.miss = 0;
   if (d.busy) return;
-  if (d.retry) { if (!d.c) gmHad(r, msg.peer, -1); clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); return; }
+  // older writers send no c: keep counting them, the safe side
+  if (d.retry) { if (d.c === 0) gmHad(r, msg.peer, -1); clearTimeout(r.t); r.t = setTimeout(() => gmSend(r), 500); return; }
   gmSettle(r, gmMaybe(r, { ok: !!d.ok, x: d.x, msg: clampStr(d.msg || '', 300) }, msg.peer));
 }
 const mayUse = (e, from) => !!e && (from.host || e.owner === from.who);

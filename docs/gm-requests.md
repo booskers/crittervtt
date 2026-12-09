@@ -91,6 +91,7 @@ re-check above narrows this to the rare handover where the old writer's writes a
   before it said so is skipped after 12 s by each asker (1). When it wakes, rule 3 makes its late handling of old asks
   harmless. A GM tab that wakes (visible again, `resume`, or a gap of over 5 s in a 1 s ticker) sends a new `wk` in its
   presence: every asker's skip of it ends, so all clients agree on one writer again, and its own 1 s pause restarts.
+  A reconnect of the socket restarts the pause too, once the server has the tab's join.
   One wake sends one `wk`: each wake event resets the ticker. Only GM tabs send `vis` and `wk`; players' tabs send nothing on a tab switch.
 
 ## 5. Cancel and timeout
