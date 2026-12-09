@@ -2418,7 +2418,7 @@ body.mob.chatoff #panel{transform:none;pointer-events:auto}
       <p><b>Dice sound</b><br>Sound from <a href="https://www.zapsplat.com" target="_blank" rel="noopener">Zapsplat.com</a>.</p>
       <p><b>SRD content in the Library</b></p>
       <p><b>D&amp;D 5e:</b> This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC, available at <a href="https://dnd.wizards.com/resources/systems-reference-document" target="_blank" rel="noopener">dnd.wizards.com</a>. The SRD 5.1 is licensed under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International License</a>. Data prepared by the 5e-bits/5e-database project. The encounter builder's XP budgets include material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noopener">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noopener">Creative Commons Attribution 4.0 International License</a>.</p>
-      <p><b>Pathfinder 2e:</b> Open Game Content from the Pathfinder Core Rulebook (Second Edition) © 2019 Paizo Inc. and Pathfinder Bestiary (Second Edition) © 2019 Paizo Inc., used under the Open Game License v1.0a (full text below), and Pathfinder Player Core © 2023 Paizo Inc. under the ORC License. The encounter builder's XP budgets come from Pathfinder GM Core © 2023 Paizo Inc., under the ORC License. Data prepared by the Pf2eTools project. Pathfinder is a trademark of Paizo Inc. This page is not published, endorsed, or specifically approved by Paizo.</p>
+      <p><b>Pathfinder 2e:</b> Open Game Content from the Pathfinder Core Rulebook (Second Edition) © 2019 Paizo Inc. and Pathfinder Bestiary (Second Edition) © 2019 Paizo Inc., used under the Open Game License v1.0a (full text below), and Pathfinder Player Core © 2023 Paizo Inc. The encounter builder's XP budgets come from Pathfinder GM Core © 2023 Paizo Inc. ORC Notice: this product is licensed under the ORC License held in the Library of Congress at TX 9-307-067 and available online at various locations including <a href="https://www.azoralaw.com/orclicense" target="_blank" rel="noopener">azoralaw.com/orclicense</a>. All warranties are disclaimed as set forth therein. The material from Pathfinder Player Core and Pathfinder GM Core is Licensed Material under the ORC License. Data prepared by the Pf2eTools project. Pathfinder is a trademark of Paizo Inc. This page is not published, endorsed, or specifically approved by Paizo.</p>
       <p><b>Daggerheart:</b> This product includes materials from the Daggerheart System Reference Document 1.0, © Critical Role, LLC, under the terms of the Darrington Press Community Gaming (DPCGL) License. More information at <a href="https://www.daggerheart.com" target="_blank" rel="noopener">daggerheart.com</a>. Daggerheart and all related marks are trademarks of Critical Role, LLC and used with permission. This product is not affiliated with, endorsed, or sponsored by Critical Role or Darrington Press.</p>
       <p><b>Blades in the Dark:</b> This work is based on Blades in the Dark (found at <a href="http://www.bladesinthedark.com/" target="_blank" rel="noopener">bladesinthedark.com</a>), product of One Seven Design, developed and authored by John Harper, and licensed for our use under the <a href="http://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">Creative Commons Attribution 3.0 Unported license</a>. Special abilities are summarised.</p>
       <p><b>Fate Core:</b> This work is based on Fate Core System and Fate Accelerated Edition (found at <a href="http://www.faterpg.com/" target="_blank" rel="noopener">faterpg.com</a>), products of Evil Hat Productions, LLC, developed, authored, and edited by Leonard Balsera, Brian Engard, Jeremy Keller, Ryan Macklin, Mike Olson, Clark Valentine, Amanda Valentine, Fred Hicks, and Rob Donoghue, and licensed for our use under the <a href="http://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">Creative Commons Attribution 3.0 Unported license</a>. Stunts are summarised.</p>
@@ -3267,6 +3267,8 @@ let lobbySubs = [], lobbyToken = 0;
 function leaveLobby() {
   dropMyTargets();
   flushNotes();   // (notes being typed go to the table they were written at)
+  // sheets waiting to be saved go to this lobby now; marks of unwritten encounter sheets end with it
+  flushEnts(); entSaveT.forEach(t => clearTimeout(t)); entSaveT.clear(); entSaveFn.clear();
   // the lobby owner leaving ends the session that was running
   if (SESS && S.lobby && isOwner()) stopSession(true);
   lobbySubs.forEach(u => { try { u(); } catch {} }); lobbySubs = [];
@@ -3475,6 +3477,8 @@ async function enterLobby(code) {
     for (const [id, d] of shapePend) m.set(id, S.shapes.get(id) || d);
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
     reorder(); requestDraw(); folDiff(old, m);
+    // the encounter folder counts tokens on the board
+    if (libTab === 'npc' && !$('#libWin').hidden) { clearTimeout(libShapeT); libShapeT = setTimeout(renderLibrary, 300); }
   }, () => toast('Lost the live board. Reload to reconnect.')));
   if (room) {
     try {
@@ -7766,12 +7770,16 @@ function persistEnt(e) {
   entSaveFn.set(e.id, save);
   entSaveT.set(e.id, setTimeout(save, 1200));
 }
+// a sheet as its database row
+function entDoc(e) {
+  e.name = clampStr((e.data && e.data.name) || e.name || KIND_NAME[e.kind], 60);
+  // remember when it was saved, so the database's echo of this write isn't taken for someone else's change
+  e.ts = Date.now();
+  return { kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: !!e.shared, linked: e.linked !== false, data: e.data, img: e.img || '', imgT: e.imgT || '', by: CLIENT, ts: e.ts };
+}
 function saveEntNow(e) {
   {
-    e.name = clampStr((e.data && e.data.name) || e.name || KIND_NAME[e.kind], 60);
-    // remember when it was saved, so the database's echo of this write isn't taken for someone else's change
-    e.ts = Date.now();
-    const doc = { kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: !!e.shared, linked: e.linked !== false, data: e.data, img: e.img || '', imgT: e.imgT || '', by: CLIENT, ts: e.ts };
+    const doc = entDoc(e);
     if (shared()) db.doc(`${lobbyPath()}/ents/${e.id}`).set(doc).catch(writeErr);
     else saveSoloEnts();
     renderLibrary();
@@ -7779,15 +7787,17 @@ function saveEntNow(e) {
 }
 function saveSoloEnts() { const o = {}; ENTS.forEach((e, id) => { o[id] = e; }); lsSet('tt.ents', o); }
 function createEnt(kind, sys, data, owner, extra) {
+  // a copy (or an import) of an encounter creature is a sheet of its own
+  if (data && data.encCopy) { const { encCopy, ...rest } = data; data = rest; }
   const id = kind[0] + '_' + newId(), e = { id, kind, sys, owner: owner || meId(), name: clampStr((data && data.name) || KIND_NAME[kind], 60), shared: false, data: data || {}, ts: Date.now(), ...(extra || {}) };
   ENTS.set(id, e); persistEnt(e); renderLibrary(); return e;
 }
-function deleteEnt(id) {
+function deleteEnt(id, local) {
   const e = ENTS.get(id); if (!e || !(amGM() || e.owner === meId())) return;
   ENTS.delete(id); closeEntWin(id);
   // a save still waiting would write the sheet back
   clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id);
-  if (shared()) db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr); else saveSoloEnts();
+  if (shared()) { if (!local) db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr); } else saveSoloEnts();
   renderLibrary(); renderTurns();
 }
 function subscribeEnts() {
@@ -12109,6 +12119,7 @@ async function renderBooksList(list, more, sys) {
 }
 // many changes at once (an import, a cleanup) draw the Library once, on the next frame
 let libRaf = 0;
+let libShapeT = 0;
 function renderLibrary() { if (!libRaf) libRaf = setTimeout(() => { libRaf = 0; renderLibraryNow(); }, 16); }
 function renderLibraryNow() {
   const w = $('#libWin'); if (!w || w.hidden) return;
@@ -12156,8 +12167,8 @@ function renderLibraryNow() {
   let here = all.filter(e => e.sys === sys);
   const other = all.length - here.length;
   // the encounter builder's numbered creatures sit in one folder, closed unless the GM opens it
-  const encSheets = libTab === 'npc' ? here.filter(e => e.data.encCopy) : [];
-  if (encSheets.length && !libEncOpen) here = here.filter(e => !e.data.encCopy);
+  const encSheets = libTab === 'npc' ? here.filter(encIsCopy) : [];
+  if (encSheets.length && !libEncOpen) here = here.filter(e => !encIsCopy(e));
   body.append(el('p', 'hint', {
     char: gm ? 'Every player\'s character. Open one to see or change it, or drag it to the board or the turn order.' : 'Your character. Drag it to the board or the turn order.',
     npc: gm ? 'Your NPCs and monsters. Share one to let players open and roll it.' : 'NPCs the lobby owner has shared with you.',
@@ -12170,11 +12181,15 @@ function renderLibraryNow() {
   if (encSheets.length) {
     const fold = el('div', 'libcard libfold'), ic = el('span', 'libic'), meta = el('div', 'libmeta'), acts = el('div', 'libacts');
     ic.innerHTML = icon('crossed-swords');
-    const onBoard = new Set([...S.shapes.values()].filter(s => s.t === 'token' && s.ent).map(s => s.ent)), gone = encSheets.filter(e => !onBoard.has(e.id));
+    const onBoard = new Set([...S.shapes.values()].filter(s => s.t === 'token' && s.ent).map(s => s.ent)), gone = encSheets.filter(e => e.data.encCopy && !onBoard.has(e.id));
     meta.append(el('b', '', 'Encounter creatures'), el('span', 'hint', `${plural(encSheets.length, 'sheet', 'sheets')} from placed encounters${gone.length ? `, ${gone.length} no longer on the board` : ''}`));
     const tg = el('button', 'btn small', libEncOpen ? 'Hide' : 'Show'); tg.type = 'button'; tg.setAttribute('aria-expanded', String(libEncOpen)); tg.onclick = () => { libEncOpen = !libEncOpen; renderLibraryNow(); };
     acts.append(tg);
-    if (gm && gone.length) { const rm = el('button', 'btn small ghost', `Remove ${gone.length}`); rm.type = 'button'; rm.title = 'Delete the sheets of encounter creatures that are no longer on the board'; rm.onclick = () => twoStep(rm, () => writePaced(gone.map(e => () => deleteEnt(e.id)), {}), 'Sure?'); acts.append(rm); }
+    // (the board holds the newest 1000 shapes: past that, a token may exist without being here)
+    if (gm && gone.length && S.shapes.size < 1000) { const rm = el('button', 'btn small ghost', `Remove ${gone.length}`); rm.type = 'button'; rm.title = 'Delete the sheets of encounter creatures that are no longer on the board'; rm.onclick = () => twoStep(rm, () => {
+      gone.forEach(e => { if (TENT['e_' + e.id]) turnDel('e_' + e.id); deleteEnt(e.id, true); });
+      writePaced(gone.map(e => ['ents/' + e.id, () => null]));
+    }, 'Sure?'); acts.append(rm); }
     fold.append(ic, meta, acts); body.append(fold);
   }
   const list = el('div', 'liblist');
@@ -12216,7 +12231,7 @@ function renderLibraryNow() {
     ], );
   });
   if (!here.length && !encSheets.length) list.append(el('p', 'hint', libTab === 'char' && !gm ? 'Open your sheet from the bar below to create your character.' : 'Nothing here yet.'));
-  else if (!total) list.append(el('p', 'hint', 'Nothing matches. Try fewer words.'));
+  else if (!total && here.length) list.append(el('p', 'hint', 'Nothing matches. Try fewer words.'));
   body.append(list);
   if (total > libLimit) { const m = el('div', 'srdmore'), b = el('button', 'btn small', `Show ${Math.min(60, total - libLimit)} more`); b.type = 'button'; b.onclick = () => { libLimit += 60; renderLibraryNow(); }; m.append(el('span', 'hint', `${libLimit} of ${total}`), b); body.append(m); }
   if (other) body.append(el('p', 'hint', `${plural(other, 'sheet', 'sheets')} from other game systems ${other === 1 ? 'is' : 'are'} hidden.`));
@@ -17224,7 +17239,7 @@ async function encounterSearch(q) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   // the table's own NPCs count when their sheet says how tough they are
   const rated = d => sys === 'dnd5e' ? d.cr !== undefined && d.cr !== '' : sys === 'pf2e' ? d.level !== undefined && d.level !== '' : sys === 'daggerheart' ? !!(d.tier || d.type) : true;
-  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys && rated(e.data || {}) && !(e.data || {}).encCopy).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'Your NPC' }));
+  const table = [...ENTS.values()].filter(e => e.kind === 'npc' && e.sys === sys && rated(e.data || {}) && !encIsCopy(e)).map(e => ({ n: e.data.name || e.name, d: e.data, ent: e.id, s: 'Your NPC' }));
   return [...table, ...srd.map(r => ({ n: r.n, d: r.d, srd: r.key, s: r.s }))].filter(r => words.every(w => `${r.n} ${r.s || ''}`.toLowerCase().includes(w))).slice(0, 30);
 }
 function encInfo(d) {
@@ -17283,14 +17298,10 @@ function encNextNumber(base) {
   for (const [, s] of S.shapes) if (s.t === 'token') { const m = re.exec(s.name || ''); if (m) hi = Math.max(hi, +m[1]); }
   return hi + 1;
 }
-// many lobby writes at once go 24 at a time, 100 ms apart, so the rate limit and the GM's other writes keep up
-async function writePaced(fns, job) {
-  for (let i = 0; i < fns.length && !job.stop; i += 24) {
-    fns.slice(i, i + 24).forEach(f => f());
-    job.done = Math.min(fns.length, i + 24);
-    if (job.done < fns.length) await new Promise(r => setTimeout(r, 100));
-  }
-}
+// an encounter's copy of a creature (older tables have only the number after the name)
+const encIsCopy = e => !!(e.data && (e.data.encCopy || (e.kind === 'npc' && / \d+$/.test(e.data.name || e.name || ''))));
+// whether any of the last encounter's creatures stand in the open (Reveal, or its undo, decides)
+const encShown = () => !!encLast && encLast.ids.some(id => { const s = S.shapes.get(id); return s && !s.gm; });
 async function encDrop() {
   const g = encGhost; if (!g) return; encGhost = null; requestDraw();
   const sys = S.rules.sys, spots = encLayout(g), ids = [], ents = [], grps = [], singles = [], skipped = [], writes = [];
@@ -17313,29 +17324,31 @@ async function encDrop() {
       const e = { id: 'n_' + newId(), kind: 'npc', sys, owner: meId(), name: clampStr(name, 60), shared: false, data: d, ts: Date.now() };
       ENTS.set(e.id, e); entSaveT.set(e.id, 0); ents.push(e.id);
       const id = newId();
-      // the token's data is kept here: a lobby snapshot replaces the board's shapes before all of them are written
+      // waiting tokens stay on the board through lobby snapshots until they are written
       const tok = { t: 'token', x: p.x, y: p.y, r: p.r, ent: e.id, name: clampStr(name, 30), color: '#8d939e', w: 2, uid: meId(), ts: Date.now() + k++, gm: true, ...sc, ...(grp ? { grp, gname } : {}) };
-      S.shapes.set(id, tok);
+      S.shapes.set(id, tok); if (shared()) shapePend.set(id, tok);
       ids.push(id);
-      writes.push(() => { if (entSaveT.get(e.id) === 0) entSaveT.delete(e.id); if (ENTS.has(e.id)) saveEntNow(ENTS.get(e.id)); },
-        () => { if (!job.stop) db.doc(lobbyPath() + '/shapes/' + id).set(tok).catch(writeErr); });
+      // each row as it is when its turn comes (moved, revealed or deleted meanwhile, it keeps that)
+      writes.push(['ents/' + e.id, () => { if (entSaveT.get(e.id) === 0) entSaveT.delete(e.id); const x = ENTS.get(e.id); return x ? entDoc(x) : undefined; }],
+        ['shapes/' + id, () => S.shapes.get(id)]);
     }
     if (grp) grps.push(grp); else if (ents.length) singles.push(ents[ents.length - 1]);
   }
   const miss = skipped.length ? ` ${skipped.join(', ')} ${skipped.length === 1 ? 'was' : 'were'} left out: ${skipped.length === 1 ? 'its sheet is' : 'their sheets are'} no longer in the Library.` : '';
   if (!ids.length) { encChip(); if (miss) toast(miss.trim()); return; }
   reorder(); requestDraw(); renderLibrary(); asDirty();
-  if (shared()) writePaced(writes, job); else { ents.forEach(id => entSaveT.delete(id)); saveSoloEnts(); saveLocalShapes(); }
+  if (shared()) writePaced(writes, job).then(() => { if (job.stop) { ids.forEach(id => shapePend.delete(id)); ents.forEach(id => { if (entSaveT.get(id) === 0) entSaveT.delete(id); }); } });
+  else { ents.forEach(id => entSaveT.delete(id)); saveSoloEnts(); saveLocalShapes(); }
   const last = { ids, grps, singles, tids: [] };
   pushUndo({ op: 'fn', said: 'placing the encounter', undo: () => {
     job.stop = true;
-    ids.forEach(id => { S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); });
+    ids.forEach(id => { shapePend.delete(id); S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); });
     if (S.sel && !S.shapes.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
     ents.forEach(id => { ENTS.delete(id); closeEntWin(id); clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id); });
     reorder(); requestDraw(); renderLibrary();
     // the turn entries initiative added (an initiative roll lands 1.5 s after it is made)
     const drop = () => last.tids.forEach(t => { if (TENT[t]) turnDel(t); }); drop(); setTimeout(drop, 1700);
-    if (shared()) writePaced([...ents.map(id => () => db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr)), ...ids.map(id => () => db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr))], {});
+    if (shared()) writePaced([...ents.map(id => ['ents/' + id, () => null]), ...ids.map(id => ['shapes/' + id, () => null])]);
     else { saveSoloEnts(); saveLocalShapes(); }
     if (encLast === last) { encLast = null; encChip(); }
   } });
@@ -17347,13 +17360,25 @@ function encReveal() {
   const items = encLast.ids.filter(id => S.shapes.has(id) && S.shapes.get(id).gm).map(id => ({ id, before: S.shapes.get(id) }));
   const after = items.map(it => { const { gm, ...rest } = it.before; S.shapes.set(it.id, rest); return [it.id, rest]; });
   reorder(); requestDraw();
-  if (shared()) writePaced(after.map(([id, s]) => () => db.doc(lobbyPath() + '/shapes/' + id).set(s).catch(writeErr)), {}); else saveLocalShapes();
-  if (items.length) pushUndo({ op: 'sets', items });
-  encLast.shown = true; encChip();
+  const job = {}, rows = ids => ids.map(id => ['shapes/' + id, () => S.shapes.get(id)]);
+  if (shared()) writePaced(rows(after.map(([id]) => id)), job); else saveLocalShapes();
+  if (items.length) pushUndo({ op: 'fn', said: 'the reveal', undo: () => {
+    // its writes still on the way would show them again
+    job.stop = true;
+    const back = items.map(it => it.id).filter(id => S.shapes.has(id));
+    back.forEach(id => S.shapes.set(id, { ...S.shapes.get(id), gm: true }));
+    reorder(); requestDraw();
+    if (shared()) writePaced(rows(back)); else saveLocalShapes();
+    encChip();
+  } });
+  encChip();
 }
 // initiative waits for Reveal: its rolls and turn entries are open to the table
 function encInitiative() {
-  if (!encLast || !encLast.shown) return;
+  if (!encShown()) return;
+  // on a scene the players can't see yet, the open rolls would give it away
+  const at = S.shapes.get(encLast.ids.find(id => S.shapes.has(id))), sc = (at && at.sc) || 'main';
+  if (S.live && sc !== S.live) { toast('Reveal the scene to the players first, then roll initiative.'); return; }
   const gb = groupsOnBoard(), grps = encLast.grps.filter(g => gb.has(g)), singles = encLast.singles.filter(id => ENTS.has(id));
   if (!grps.length && !singles.length) { toast('Go to the scene with these creatures to roll their initiative.'); return; }
   grps.forEach(gr => { groupInitiative(gr); encLast.tids.push('grp_' + gr); });
@@ -17382,8 +17407,9 @@ function encChip() {
     const n = encLast.ids.filter(id => S.shapes.has(id)).length;
     if (!n) { encLast = null; c.remove(); return; }
     const x = el('button', 'icon-btn xbtn'); x.type = 'button'; x.innerHTML = X_SVG; x.setAttribute('aria-label', 'Close'); x.title = 'Close'; x.onclick = () => { encLast = null; encChip(); };
-    c.append(el('span', 'rvtx', encLast.shown ? `${n} creatures in view` : `${n} creatures, hidden from the players`));
-    if (!encLast.shown) c.append(b('Reveal', 'eyeball', encReveal, 'primary'));
+    const shown = encShown();
+    c.append(el('span', 'rvtx', shown ? `${n} creatures in view` : `${n} creatures, hidden from the players`));
+    if (!shown) c.append(b('Reveal', 'eyeball', encReveal, 'primary'));
     else if (!encLast.rolled) c.append(b('Roll initiative', 'rolling-dices', encInitiative));
     c.append(x);
   }
