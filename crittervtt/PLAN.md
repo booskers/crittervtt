@@ -76,7 +76,7 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (c
 - [x] GM opens/closes a shop window for the table; stock unlimited or per item; markup/discount per shop
 - [x] Buy: instant, coins off the sheet, item on via `applyGear`/`dropOnSheet`; chat line for the GM with Undo
 - [x] Sell: drag from the sheet onto the shop; GM sets % (default 50) or turns selling off
-- [x] Money per system: 5e/PF2e cp/sp/gp/pp with change-making; Daggerheart handfuls/bags/chests; CoC/V5/SR/generic one number with its name; Blades Coin (+stash); PbtA/Savage/Fate one GM-named number or shops off
+- [x] Money per system: 5e/PF2e cp/sp/gp/pp with change-making; Daggerheart handfuls/bags/chests; CoC/V5/SR/generic one number with its name; Blades Coin (+stash); PbtA/Savage/Fate one GM-named number or shops off (live-checked with two browsers: Blades and Daggerheart, buy/sell/undo/loot/claim races, phone 375×812; the one-number systems share the Blades path)
 - [x] Party purse: a shared pot on the table
 - [x] Loot card: coins split evenly, remainder to the purse; items claimed by players, unclaimed stay in the purse
 
