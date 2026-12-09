@@ -20264,7 +20264,7 @@ function dkSweepTable() {
   for (const k of dkUnlisted.keys()) if (!DKDOCS.has(k)) { dkUnlisted.delete(k); dkSwept.delete(k); }
   for (const [k, p] of DKDOCS) {
     const m = /^(x\w{4,24})-p(\d+)$/.exec(k); if (!m) continue;
-    if (!dkOrphan({}, cleanDesign(DKDOCS.get(m[1])), +m[2])) { dkUnlisted.delete(k); continue; }
+    if (!dkOrphan({}, cleanDesign(DKDOCS.get(m[1])), +m[2])) { dkUnlisted.delete(k); dkSwept.delete(k); continue; }
     if (!dkUnlisted.has(k)) dkUnlisted.set(k, now);
     if (now - dkUnlisted.get(k) > 6e5 && !dkSwept.has(k)) { dkSwept.add(k); st.put(k, null).catch(() => dkSwept.delete(k)); }
   }
