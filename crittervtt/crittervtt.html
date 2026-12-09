@@ -2388,6 +2388,7 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
         <label class="chk">Colour <input type="color" id="clothColor" aria-label="Table colour for this scene"></label>
         <button type="button" id="clothReset" class="btn small ghost">Use the default colour</button>
         <label class="chk"><input type="checkbox" id="clothGrid"> Grid lines</label>
+        <label class="chk" title="Plain felt, no background or grid; cards snap to half squares"><input type="checkbox" id="clothMat"> Card mat</label>
       </div>      <div class="rhead"><h3>Background</h3><span class="hint">Everyone looking at this scene sees it behind the board.</span></div>
       <div class="bgrow">
         <div id="bgThumb" class="bgthumb"></div>
@@ -5149,6 +5150,8 @@ const SQ = 50;                       // board units per square; a token is exact
 const moveRules = () => { const r = viewRules(); return r.move || sanitizeMove(null, r.sys); };
 // where a dragged shape ends up: tokens can snap to the middle of a square
 function moveDelta(s, dx, dy) {
+  // a card mat: cards settle on a loose grid of half squares
+  if (s && s.t === 'card' && matOn()) return [matSnap(s.x + dx) - s.x, matSnap(s.y + dy) - s.y];
   if (!s || s.t !== 'token' || !moveRules().snap) return [dx, dy];
   const snap = v => (Math.floor(v / SQ) + 0.5) * SQ;
   return [snap(s.x + dx) - s.x, snap(s.y + dy) - s.y];
@@ -5433,15 +5436,19 @@ const viewRules = () => {
   const sc = sceneSetOpen() ? sceneDraft : sceneOwn(S.scene);
   return sc.cloth || sc.move ? { ...r, cloth: sc.cloth || r.cloth, move: sc.move || r.move } : r;
 };
+const matOn = () => !!(viewRules().cloth && viewRules().cloth.mat);
+const matSnap = v => Math.round(v / (SQ / 2)) * (SQ / 2);
 function clothColor() {
   const c = viewRules().cloth && viewRules().cloth.color;
   if (isHex(c)) return c;
+  if (matOn()) return '#1e5a3a';   // card-table felt
   return isHex(T.bg) ? T.bg : '#0b0c0f';
 }
 const clothA = (hex, a) => { const [r, g, b] = hexRgb(isHex(hex) ? hex : '#ff5c00'); return `rgba(${r},${g},${b},${a})`; };
 function drawCloth(W, H) {
   const light = document.documentElement.dataset.theme === 'light';
   ctx.fillStyle = clothColor(); ctx.fillRect(0, 0, W, H);
+  if (matOn()) return;   // plain felt
   // the dots move with the board, on the same squares as the grid lines (sparser when zoomed far out)
   if (viewRules().cloth && viewRules().cloth.grid) return;
   let step = SQ; while (step * V.z < 18) step *= 5;
@@ -5471,8 +5478,8 @@ function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = T.bg || '#08090b'; ctx.fillRect(0, 0, W, H);
   drawCloth(W, H);
-  drawBackground(W, H);
-  if (viewRules().cloth && viewRules().cloth.grid) drawGrid(W, H);
+  if (!matOn()) drawBackground(W, H);
+  if (viewRules().cloth && viewRules().cloth.grid && !matOn()) drawGrid(W, H);
   ctx.setTransform(DPR * V.z, 0, 0, DPR * V.z, -V.x * V.z * DPR, -V.y * V.z * DPR);
   const mvd = act && act.kind === 'move' && !act.walk ? moveDelta(S.shapes.get(act.lead), act.dx, act.dy) : null, moving = mvd ? new Set(act.ids) : null;
   // measurements (mine and everyone else's) light up the tokens inside them
@@ -7689,7 +7696,7 @@ async function saveSceneSettings() {
   if (!sceneDraft || !amGM()) return;
   const d = sceneDraft, btn = $('#sceneSetSave'); btn.disabled = true;
   try {
-    const cloth = { color: isHex(d.cloth && d.cloth.color) ? d.cloth.color : null, grid: !!(d.cloth && d.cloth.grid) }, move = sanitizeMove(d.move, S.rules.sys);
+    const cloth = { color: isHex(d.cloth && d.cloth.color) ? d.cloth.color : null, grid: !!(d.cloth && d.cloth.grid), ...(d.cloth && d.cloth.mat ? { mat: true } : {}) }, move = sanitizeMove(d.move, S.rules.sys);
     const before = S.scenes.map(x => ({ ...x })), bgBefore = bgDraft && bgDraft.dirty ? await sceneBgState(d.id) : null;
     pushUndo({ op: 'fn', said: `the settings of ${sceneName(d.id)}`, undo: async () => { setScenes({ scenes: before.filter(x => S.scenes.some(y => y.id === x.id)) }); if (bgBefore) await setSceneBg(d.id, bgBefore); } });
     setScenes({ scenes: S.scenes.map(x => (x.id === d.id ? { ...x, cloth, move } : x)) });
@@ -7714,9 +7721,9 @@ function paintBgForm() {
   $('#bgSizeLabel').textContent = b.mode === 'board' || b.mode === 'tile' ? 'Size' : 'Zoom';
   const cl = (sceneDraft && sceneDraft.cloth) || { color: null, grid: false };
   $('#clothColor').value = isHex(cl.color) ? cl.color : clothColor();
-  $('#clothGrid').checked = !!cl.grid;
+  $('#clothGrid').checked = !!cl.grid; $('#clothMat').checked = !!cl.mat;
   $('#clothReset').hidden = !host || !cl.color;
-  $('#clothColor').disabled = $('#clothGrid').disabled = !host;
+  $('#clothColor').disabled = $('#clothGrid').disabled = $('#clothMat').disabled = !host;
   paintMoveForm();
 }
 function paintMoveForm() {
@@ -7758,6 +7765,7 @@ function buildBackground() {
   $('#clothColor').onchange = () => { sceneDraft.cloth = { ...sceneDraft.cloth, color: $('#clothColor').value }; requestDraw(); };
   $('#clothReset').onclick = () => { sceneDraft.cloth = { ...sceneDraft.cloth, color: null }; paintBgForm(); requestDraw(); };
   $('#clothGrid').onchange = () => { sceneDraft.cloth = { ...sceneDraft.cloth, grid: $('#clothGrid').checked }; requestDraw(); };
+  $('#clothMat').onchange = () => { sceneDraft.cloth = { ...sceneDraft.cloth, mat: $('#clothMat').checked }; paintBgForm(); requestDraw(); };
   const mvSet = patch => { sceneDraft.move = sanitizeMove({ ...sceneDraft.move, ...patch }, S.rules.sys); paintMoveForm(); requestDraw(); };
   $('#mvOn').onchange = () => mvSet({ on: $('#mvOn').checked });
   $('#mvSnap').onchange = () => mvSet({ snap: $('#mvSnap').checked });
@@ -13305,7 +13313,7 @@ function sanitizeScenes(list) {
   const out = (Array.isArray(list) ? list : []).filter(x => x && /^[\w-]{1,24}$/.test(String(x.id))).slice(0, 24).map(x => {
     const o = { id: String(x.id), name: clampStr(x.name || 'Scene', 30) || 'Scene' };
     // a scene's own table colour and token movement (without them it uses the lobby's)
-    if (x.cloth && typeof x.cloth === 'object') o.cloth = { color: isHex(x.cloth.color) ? x.cloth.color : null, grid: !!x.cloth.grid };
+    if (x.cloth && typeof x.cloth === 'object') o.cloth = { color: isHex(x.cloth.color) ? x.cloth.color : null, grid: !!x.cloth.grid, ...(x.cloth.mat ? { mat: true } : {}) };
     if (x.move && typeof x.move === 'object') o.move = sanitizeMove(x.move, (S.rules && S.rules.sys) || 'generic');
     // how the map sat before its grid was aligned
     if (x.align && typeof x.align === 'object') { const a = x.align, n = v => (Number.isFinite(+v) ? Math.round(+v) : 0); o.align = { mode: ['cover', 'contain', 'tile', 'board'].includes(a.mode) ? a.mode : 'cover', size: Math.max(10, Math.min(400, n(a.size) || 100)), x: n(a.x), y: n(a.y), grid: !!a.grid }; }
@@ -18655,11 +18663,23 @@ function cleanPile(id, d) {
   const order = (Array.isArray(d.order) ? d.order : []).filter(c => typeof c === 'string' && c.length <= 4).slice(0, 200);
   const p = { role: d.role, deck: d.deck, order, ts: fin(d.ts) ? d.ts : 0 };
   if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || (cardDesign(design) || { short: 'Cards' }).short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
+  // vis 'own': a versus deck, the GM doesn't see others' hands; owner: the person the GM gave the deck to
+  if (d.role === 'deck') { p.vis = d.vis === 'own' ? 'own' : 'gm'; if (isPid(d.owner)) p.owner = d.owner; }
   if (d.role === 'hand') p.owner = clampStr(d.owner || '', 60);
+  // bl: cards dealt "GM only": in this hand, but only the GM knows their faces
+  if (d.role === 'hand' && Array.isArray(d.bl)) { const bl = d.bl.filter(c => order.includes(c)); if (bl.length) p.bl = [...new Set(bl)]; }
   if (d.role === 'discard' || (d.role === 'deck' && d.by && typeof d.by === 'object')) p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 80)])) : {};
   return p;
 }
 const designOf = deck => (pileOf(deck) || {}).design || 'std';
+// who sees what: a versus deck hides hands (and face-down board cards) from the GM too; the GM always sees counts
+const gmSeesHands = deck => (pileOf(deck) || {}).vis !== 'own';
+const seesFace = s => !!s.up || (s.owner === meId() && !s.bl) || (amGM() && gmSeesHands(s.deck));
+// the deck's boss: the GM, or the person the GM gave the deck to
+const deckBoss = (deck, who) => { const k = pileOf(deck); return amGM() || (!!k && !!k.owner && k.owner === (who || meId())); };
+// play has started once any card of the deck is out of it: then its hand visibility is locked
+const deckInPlay = deck => handsOf(deck).some(h => h.order.length) || !!(pileOf(discId(deck)) || { order: [] }).order.length || boardCardsOf(deck).length > 0;
+const isBlind = (deck, c) => { const h = pileOf(handId(deck, meId())); return !!h && !!h.bl && h.bl.includes(c); };
 const cardsSaveSolo = () => lsSet('tt.cards', { piles: [...CARDS].map(([id, p]) => ({ ...p, id })) });
 // a change of one pile: shown at once, then written; a server copy that comes in while our write is on its way is held
 // a backup's piles replace the table's own; returns the writes
@@ -18729,22 +18749,31 @@ gmHandles('cards', (data, from, q) => {
   const fail = msg => ({ ok: false, msg });
   // working copies of the piles this request touches; written together at the end
   const work = new Map();
-  const get = (id, role, deck, extra) => { if (!work.has(id)) { const p = CARDS.get(id); work.set(id, p ? { ...p, order: p.order.slice(), ...(p.by ? { by: { ...p.by } } : {}) } : { role, deck, order: [], ...(role === 'discard' ? { by: {} } : {}), ...extra }); } return work.get(id); };
-  const flush = () => { for (const [id, p] of work) w.push(cardsWrite(id, p.role !== 'deck' && !p.order.length ? null : p)); };
+  const get = (id, role, deck, extra) => { if (!work.has(id)) { const p = CARDS.get(id); work.set(id, p ? { ...p, order: p.order.slice(), ...(p.by ? { by: { ...p.by } } : {}), ...(p.bl ? { bl: p.bl.slice() } : {}) } : { role, deck, order: [], ...(role === 'discard' ? { by: {} } : {}), ...extra }); } return work.get(id); };
+  const flush = () => { for (const [id, p] of work) { if (p.bl) { p.bl = p.bl.filter(c => p.order.includes(c)); if (!p.bl.length) delete p.bl; } w.push(cardsWrite(id, p.role !== 'deck' && !p.order.length ? null : p)); } };
   const log = (text, faces, design) => w.push(addLog({ k: 'msg', text: `**Cards** · ${text}`, from: { t: 'cards' }, ...(faces && faces.length ? { cards: { d: design, c: faces.slice(0, 12) } } : {}) }, q));
   const me = cardWho(who);
   // spectators only watch: cards are for the GM and the players
   if (!host && !isPid(who)) return fail('Spectators only watch. Ask the lobby owner for a player to play cards.');
   if (op === 'restore') { if (!host) return fail('Only the GM restores a backup.'); return { ok: true, msg: '', w: cardsRestorePiles(Array.isArray(data.piles) ? data.piles : []) }; }
   if (op === 'badges') { if (!host) return fail(''); w.push(cardsWrite('cfg', { role: 'cfg', badges: !!data.on })); return { ok: true, msg: data.on ? 'Card badges are on.' : 'Card badges are off.', w }; }
-  if (op === 'new') {
+  if (op === 'new' || op === 'versus') {
     if (!host) return fail('Only the GM can put out a deck.');
     if (data.design && !cardDesign(data.design)) return fail('That design isn\'t on the table yet. Try again in a moment.');
     const design = cardDesign(data.design) ? data.design : 'std', dz = cardDesign(design);
     if (cardDecks().length >= 6) return fail('There are six decks already: remove one first.');
-    const id = 'k' + newId().replace(/[^\w]/g, '').slice(-8), name = clampStr(data.name || '', 40).trim() || dz.short;
-    w.push(cardsWrite(id, { role: 'deck', deck: id, design, name, free: true, made: Date.now(), order: cardShuffle(dz.cards()) }));
-    log(`${me} put out a new deck: ${name}, ${plural(cardSetOf(design).size, 'card', 'cards')}, shuffled.`);
+    const id = 'k' + newId().replace(/[^\w]/g, '').slice(-8), name = clampStr(data.name || '', 40).trim() || (op === 'versus' ? 'Versus' : dz.short);
+    const vis = op === 'versus' || data.vis === 'own' ? 'own' : 'gm', owner = op === 'new' && isPid(data.owner) ? data.owner : '';
+    const k = { role: 'deck', deck: id, design, name, free: !owner, made: Date.now(), vis, ...(owner ? { owner } : {}), order: cardShuffle(dz.cards()) };
+    // a versus game: the deck and the first deal in one batch (every hand is one row)
+    const to = op === 'versus' ? [...new Set(Array.isArray(data.to) ? data.to : [])].filter(x => isPid(x) || x === 'gm').slice(0, 12) : [], n = Math.max(0, Math.min(10, Math.floor(+data.n) || 0));
+    if (op === 'versus' && to.length < 2) return fail('A versus game needs two players or more.');
+    const hands = new Map(to.map(x => [x, []]));
+    for (let i = 0; i < n; i++) for (const x of to) if (k.order.length) hands.get(x).push(k.order.pop());
+    w.push(cardsWrite(id, k));
+    for (const [x, cs] of hands) if (cs.length) w.push(cardsWrite(handId(id, x), { role: 'hand', deck: id, owner: x, order: cs }));
+    if (op === 'versus') log(`${me} set up a versus game with ${name}: ${to.map(cardWho).join(', ')}${n ? `, ${plural(n, 'card', 'cards')} each` : ''}. Hands are hidden from the GM.`);
+    else log(`${me} put out a new deck: ${name}, ${plural(cardSetOf(design).size, 'card', 'cards')}, shuffled${owner ? `, for ${cardWho(owner)}` : ''}${vis === 'own' ? '. Hands are hidden from the GM' : ''}.`);
     return { ok: true, msg: `${name} is on the table.`, w };
   }
   if (op === 'clear') {
@@ -18766,8 +18795,26 @@ gmHandles('cards', (data, from, q) => {
     log(`${me} put away ${dname}.`);
     return { ok: true, msg: `${dname} is put away.`, w };
   }
-  if (op === 'free') { if (!host) return fail(''); w.push(cardsWrite(did, { ...deck, free: !!data.on })); return { ok: true, msg: data.on ? `Everyone may draw from ${dname}.` : `Only the GM deals from ${dname} now.`, w }; }
-  const mayDeck = host || deck.free;
+  if (op === 'vis') {
+    if (!host) return fail('');
+    if (deckInPlay(did)) return fail('Play has started: who sees the hands is locked until you gather all cards.');
+    const vis = data.vis === 'own' ? 'own' : 'gm'; w.push(cardsWrite(did, { ...deck, vis }));
+    log(vis === 'own' ? `${dname}: hands are hidden from the GM now.` : `${dname}: the GM sees the hands now.`);
+    return { ok: true, msg: vis === 'own' ? 'Hands of this deck are hidden from you.' : 'You see the hands of this deck.', w };
+  }
+  if (op === 'give') {
+    if (!host) return fail('Only the GM gives out decks.');
+    const to = isPid(data.to) ? data.to : '', nk = { ...deck }; delete nk.owner; if (to) nk.owner = to;
+    // a deck that is someone's own: nobody else draws from it unless its owner (or the GM) allows it
+    if (to && !deck.owner) nk.free = false;
+    w.push(cardsWrite(did, nk));
+    log(to ? `${me} gave ${dname} to ${cardWho(to)}.` : `${me} took ${dname} back for the table.`);
+    return { ok: true, msg: to ? `${dname} is ${cardWho(to)}'s deck now.` : `${dname} is the table's again.`, w };
+  }
+  // the deck's owner runs their own deck like the GM: draw, shuffle, look, take any card
+  const boss = host || (!!deck.owner && deck.owner === who);
+  if (op === 'free') { if (!boss) return fail(''); w.push(cardsWrite(did, { ...deck, free: !!data.on })); return { ok: true, msg: data.on ? `Everyone may draw from ${dname}.` : `Only ${deck.owner ? 'its owner' : 'the GM'} draws from ${dname} now.`, w }; }
+  const mayDeck = boss || deck.free;
   if (op === 'shuffle') {
     if (!mayDeck) return fail('Only the GM can shuffle this deck.');
     const k = get(did); k.order = cardShuffle(k.order); if (k.by) k.by = {}; flush();
@@ -18791,16 +18838,32 @@ gmHandles('cards', (data, from, q) => {
   if (op === 'draw' || op === 'deal') {
     const n = Math.max(1, Math.min(10, Math.floor(+data.n) || 1));
     const to = op === 'draw' ? [who] : (Array.isArray(data.to) ? data.to : []).filter(x => typeof x === 'string').slice(0, 12).map(x => x.slice(0, 60));
-    if (op === 'deal' && !host) return fail('Only the GM deals.');
-    if (op === 'draw' && !mayDeck) return fail('The GM deals from this deck.');
+    const ownerSays = deck.owner ? `${dname} is ${cardWho(deck.owner)}'s deck.` : 'The GM deals from this deck.';
+    if (op === 'deal' && !boss) return fail(deck.owner ? ownerSays : 'Only the GM deals.');
+    if (op === 'draw' && !mayDeck) return fail(ownerSays);
     if (!to.length) return fail('Pick who gets cards.');
-    const k = get(did), got = new Map(to.map(x => [x, 0]));
-    if (!k.order.length) return fail(`${dname} is empty.`);
-    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; { const c = k.order.pop(); if (k.by) k.by = {}; get(handId(did, x), 'hand', did, { owner: x }).order.push(c); } got.set(x, got.get(x) + 1); }
+    // a deal: face down (only they see it), revealed (the table sees the faces) or GM-only (blind: they hold it, only the GM knows it)
+    const how = op === 'deal' && ['up', 'gm'].includes(data.mode) ? data.mode : 'down';
+    if (how === 'gm' && !host) return fail('Only the GM deals cards only the GM knows.');
+    if (how === 'gm' && !gmSeesHands(did)) return fail('The GM doesn\'t see the hands of this deck, so a GM-only deal isn\'t possible.');
+    const fromDisc = op === 'deal' && data.src === 'disc';
+    const k = fromDisc ? get(discId(did), 'discard', did) : get(did), got = new Map(to.map(x => [x, 0])), faces = [];
+    if (!k.order.length) return fail(fromDisc ? 'The discard pile is empty.' : `${dname} is empty.`);
+    outer: for (let i = 0; i < n; i++) for (const x of to) {
+      if (!k.order.length) break outer;
+      const c = k.order.pop(); if (fromDisc) delete k.by[c]; else if (k.by) k.by = {};
+      const h = get(handId(did, x), 'hand', did, { owner: x }); h.order.push(c);
+      if (how === 'gm') h.bl = [...(h.bl || []), c];
+      faces.push(c); got.set(x, got.get(x) + 1);
+    }
     flush();
-    const tot = [...got.values()].reduce((a, b) => a + b, 0), short = tot < n * to.length ? ` ${dname} ran out.` : '';
+    const tot = [...got.values()].reduce((a, b) => a + b, 0), src = fromDisc ? `the discard pile of ${dname}` : dname, short = tot < n * to.length ? ` ${fromDisc ? 'The discard pile' : dname} ran out.` : '';
     if (op === 'draw') { log(`${me} drew ${plural(tot, 'card', 'cards')} from ${dname}.${short}`); return { ok: true, msg: `You drew ${plural(tot, 'card', 'cards')}.${short}`, w }; }
-    log(`${me} dealt ${[...got].map(([x, m]) => `${plural(m, 'card', 'cards')} to ${cardWho(x)}`).join(', ')} from ${dname}.${short}`);
+    const list = [...got].filter(([, m]) => m).map(([x, m]) => `${m} to ${cardWho(x)}`).join(', ');
+    // GM-only: no faces and no deck name, so the line gives nothing away
+    if (how === 'gm') log(`The GM dealt ${list}.`);
+    else if (how === 'up') log(`${me} dealt ${list}, face up, from ${src}: ${cardNames(design, faces)}.${short}`, faces, design);
+    else log(`${me} dealt ${[...got].filter(([, m]) => m).map(([x, m]) => `${plural(m, 'card', 'cards')} to ${cardWho(x)}`).join(', ')} from ${src}.${short}`);
     return { ok: true, msg: `Dealt.${short}`, w };
   }
   if (op === 'return') {
@@ -18832,7 +18895,7 @@ gmHandles('cards', (data, from, q) => {
       const putBack = !!pb && pb[0] === who && Date.now() - (+pb[1] || 0) < 120000;
       if (fr === 'deck' && !mayDeck && !putBack) return fail('The GM deals from this deck.');
       // players take from a deck only off the top (undoing their own put-back); searching it is the GM's
-      if (fr === 'deck' && !host && !putBack) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
+      if (fr === 'deck' && !boss && !putBack) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
       if (fr === 'hand' && !host && p.owner !== who) return fail('That is someone else\'s hand.');
       if (fr === 'discard' && !host && p.by[it.c] !== who) return fail('Only the GM can take that card back.');
     }
@@ -18842,12 +18905,14 @@ gmHandles('cards', (data, from, q) => {
   // everything checks out: take each card from its place, then put it down
   for (const it of out) {
     if (it.fr === 'board') w.push(removeShape(boardId(did, it.c)));
-    else { const p = get(it.f); p.order.splice(p.order.indexOf(it.c), 1); if (p.by) delete p.by[it.c]; }
+    else { const p = get(it.f); p.order.splice(p.order.indexOf(it.c), 1); if (p.by) delete p.by[it.c]; if (p.bl && p.bl.includes(it.c)) it.blind = true; }
+    // a GM-only card stays blind in another hand or face down on the board; face up, in a pile or a deck it is plain again
+    if (it.fr === 'board') it.blind = !!(it.shape.bl && !it.shape.up);
   }
   const tops = out.filter(it => it.tr !== 'board');
   for (const id of new Set(tops.map(it => it.t))) {
     const tr = pileRole(id), p = get(id, tr, did, tr === 'hand' ? { owner: handOwner(id) } : {}), cs = tops.filter(it => it.t === id);
-    if (tr === 'hand') p.order.push(...cs.map(it => it.c));
+    if (tr === 'hand') { p.order.push(...cs.map(it => it.c)); const bl = cs.filter(it => it.blind).map(it => it.c); if (bl.length) p.bl = [...(p.bl || []), ...bl]; }
     else if (at === 'bottom') p.order.unshift(...cs.map(it => it.c));
     else if (at === 'shuffle' && tr === 'deck') for (const it of cs) { const r = new Uint32Array(1); crypto.getRandomValues(r); p.order.splice(r[0] % (p.order.length + 1), 0, it.c); }
     else p.order.push(...cs.map(it => it.c).reverse());
@@ -18858,7 +18923,7 @@ gmHandles('cards', (data, from, q) => {
   for (const it of out.filter(it => it.tr === 'board')) {
     const old = it.shape || {};
     const cs = fin(it.cs) ? Math.max(1, Math.min(6, it.cs)) : 2.5;
-    w.push(putShape(boardId(did, it.c), { t: 'card', x: fin(it.x) ? Math.round(it.x) : old.x || 0, y: fin(it.y) ? Math.round(it.y) : old.y || 0, cs, rot: it.rot === 90 ? 90 : 0, design, deck: did, card: it.c, up: !!it.up, owner: it.fr === 'hand' ? handOwner(it.f) : who, w: 0, gm: false, sc, ts: Date.now() }));
+    w.push(putShape(boardId(did, it.c), { t: 'card', x: fin(it.x) ? Math.round(it.x) : old.x || 0, y: fin(it.y) ? Math.round(it.y) : old.y || 0, cs, rot: it.rot === 90 ? 90 : 0, design, deck: did, card: it.c, up: !!it.up, ...(it.blind && !it.up ? { bl: 1 } : {}), owner: it.fr === 'hand' ? handOwner(it.f) : who, w: 0, gm: false, sc, ts: Date.now() }));
   }
   flush();
   // the chat line: faces only for cards everyone may see now
@@ -18912,7 +18977,7 @@ function cardsBoardTo(ids, dest) {
 /* --- board cards: drawing, turning, resizing --- */
 function cardWH(s) { const w = (fin(s.cs) ? s.cs : 2.5) * SQ, h = w * cardRatio(s.design); return (s.rot || 0) % 180 ? [h, w] : [w, h]; }
 function drawBoardCard(s, ghost) {
-  const [w, h] = cardWH(s), see = s.up || s.owner === meId() || amGM();
+  const [w, h] = cardWH(s), see = seesFace(s);
   const im = cardBmp(s.design, see ? s.card : null, s.card), back = cardBmp(s.design, null, s.card);
   ctx.save(); ctx.translate(s.x, s.y); if ((s.rot || 0) % 180) ctx.rotate(Math.PI / 2);
   const cw = (fin(s.cs) ? s.cs : 2.5) * SQ, ch = cw * cardRatio(s.design), r = cw * 0.064;
@@ -18930,7 +18995,7 @@ function drawBoardCard(s, ghost) {
 }
 function drawCardGhosts() { for (const [id, g] of CT.ghost) if (!S.shapes.has(id) && (g.sc || 'main') === S.scene) drawBoardCard(g, true); }
 function cardTurn(id) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return; const before = s; putShape(id, { ...s, rot: s.rot ? 0 : 90 }); pushUndo({ op: 'set', id, before }); }
-function cardFlip(id) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return; const before = s; putShape(id, { ...s, up: !s.up }); pushUndo({ op: 'set', id, before }); }
+function cardFlip(id) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return; const before = s, ns = { ...s, up: !s.up }; if (ns.up) delete ns.bl; putShape(id, ns); pushUndo({ op: 'set', id, before }); }
 function cardHandleAt(w) {
   if (S.selIds.size !== 1) return null;
   const id = [...S.selIds][0], s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return null;
@@ -18945,7 +19010,7 @@ function cardResizeTo(act, w) {
 }
 function cardBoardMenu(id, cx, cy) {
   const s = S.shapes.get(id); if (!s) return;
-  const mine = mayTouch(s), deck = pileOf(s.deck), nm = s.up || s.owner === meId() || amGM() ? cardName(s.design, s.card) : 'A face-down card';
+  const mine = mayTouch(s), deck = pileOf(s.deck), nm = seesFace(s) ? cardName(s.design, s.card) : 'A face-down card';
   if (!mine || !deck) { openCtx(cx, cy, [{ label: 'Nothing to do: it is someone else\'s card', icon: 'card-ace-spades', disabled: true, fn() {} }], nm); return; }
   const mv = (t, at, said) => cardsMove(s.deck, [{ c: s.card, f: 'b', t }], at, said);
   openCtx(cx, cy, [
@@ -19027,6 +19092,7 @@ function renderCardTray() {
   if (!decks.some(k => k.deck === CT.deck)) CT.deck = decks[0].deck;
   const k = pileOf(CT.deck), d = k.design, disc = pileOf(discId(k.deck)) || { order: [], by: {} };
   let hand = myHand(k.deck); if (CT.sort.has(k.deck)) hand = hand.slice().sort((a, b) => sortKey(d, a) - sortKey(d, b));
+  hand = [...hand.filter(c => !isBlind(k.deck, c)), ...hand.filter(c => isBlind(k.deck, c))];
   const held = decks.reduce((n, x) => n + myHand(x.deck).length, 0);
   t.hidden = false; t.textContent = ''; t.classList.toggle('shut', !CT.open);
   const head = el('div', 'ctop');
@@ -19038,7 +19104,7 @@ function renderCardTray() {
   const tabs = el('div', 'ctabs'); tabs.setAttribute('role', 'tablist');
   for (const x of decks) {
     const b = el('button', 'ctab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(x.deck === k.deck));
-    b.textContent = clampStr(x.name, 24); const n = myHand(x.deck).length; if (n) b.append(el('span', 'upip', String(n)));
+    b.textContent = clampStr(x.name, 24) + (x.owner ? (x.owner === meId() ? ' (yours)' : ` (${clampStr(cardWho(x.owner), 16)}'s)`) : ''); const n = myHand(x.deck).length; if (n) b.append(el('span', 'upip', String(n)));
     b.onclick = () => { CT.deck = x.deck; lsSet('tt.cards.tab', x.deck); renderCardTray(); }; tabs.append(b);
   }
   if (amGM()) { const nb = el('button', 'icon-btn'); nb.type = 'button'; nb.innerHTML = icon('cog'); nb.title = 'Cards for the table: new deck, clear, badges'; nb.setAttribute('aria-label', nb.title); nb.onclick = () => { const r = nb.getBoundingClientRect(); cardsGmMenu(r.left, r.top); }; tabs.append(nb); }
@@ -19063,10 +19129,11 @@ function renderCardTray() {
   const fan = el('div', 'chand'); fan.setAttribute('role', 'listbox'); fan.setAttribute('aria-label', `Your hand: ${plural(hand.length, 'card', 'cards')}`);
   fan.style.setProperty('--ov', hand.length > 10 ? '-52px' : hand.length > 5 ? '-34px' : '-14px');
   fan.classList.toggle('many', hand.length > 20);
-  if (!hand.length) fan.append(el('span', 'hint cempty', k.free || amGM() ? 'Your hand is empty. Use the deck to draw.' : 'Your hand is empty.'));
+  if (!hand.length) fan.append(el('span', 'hint cempty', k.free || deckBoss(k.deck) ? 'Your hand is empty. Use the deck to draw.' : 'Your hand is empty.'));
   CT.sel = Math.max(0, Math.min(CT.sel, hand.length - 1));
   hand.forEach((c, i) => {
-    const im = cardImg(d, c, 'cimg hcard', ''); im.setAttribute('role', 'option'); im.setAttribute('aria-label', cardName(d, c)); im.tabIndex = i === CT.sel ? 0 : -1;
+    const bl = isBlind(k.deck, c), im = bl ? cardImg(d, null, 'cimg hcard blind', '', c) : cardImg(d, c, 'cimg hcard', ''); im.setAttribute('role', 'option'); im.setAttribute('aria-label', bl ? 'A card only the GM knows' : cardName(d, c));
+    if (bl) im.title = 'A card only the GM knows: you hold it face down'; im.tabIndex = i === CT.sel ? 0 : -1;
     im.setAttribute('aria-selected', String(i === CT.sel)); im.style.zIndex = i + 1;
     im.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); cardHandMenu(k.deck, c, e.clientX, e.clientY); };
     im.onkeydown = e => {
@@ -19086,7 +19153,8 @@ function renderCardTray() {
 // the centre of the view, for a card played from the keyboard or a menu
 const viewMid = () => ({ x: V.x + innerWidth / 2 / V.z, y: V.y + innerHeight / 2 / V.z });
 function cardPlay(deck, c, up, at) {
-  const p = at || viewMid(), n = boardCardsOf(deck).length;
+  let p = at || viewMid(); const n = boardCardsOf(deck).length;
+  if (matOn()) p = { x: matSnap(p.x + (at ? 0 : (n % 5) * SQ * 0.5)), y: matSnap(p.y) }, at = at || p;
   cardsMove(deck, [{ c, f: handId(deck, meId()), t: 'b', x: p.x + (at ? 0 : (n % 5) * SQ * 0.6), y: p.y, up: !!up, rot: 0, cs: cardCS(designOf(deck)) }], 'top', 'the play');
 }
 // dragging from the hand: the card follows the pointer and grows to its board size over the table
@@ -19094,7 +19162,7 @@ function cardDragStart(e, deck, c, src) {
   if (e.button !== 0) return;
   const sx = e.clientX, sy = e.clientY; let fl = null;
   const move = ev => {
-    if (!fl) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; fl = cardImg(designOf(deck), c, 'cimg cfloat', ''); document.body.append(fl); src.classList.add('lifted'); }
+    if (!fl) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; fl = isBlind(deck, c) ? cardImg(designOf(deck), null, 'cimg cfloat', '', c) : cardImg(designOf(deck), c, 'cimg cfloat', ''); document.body.append(fl); src.classList.add('lifted'); }
     const big = !overTray(ev.clientX, ev.clientY), wpx = big ? cardCS(designOf(deck)) * SQ * V.z : src.offsetWidth;
     fl.classList.toggle('instant', reduceMotion.matches);
     fl.style.width = wpx + 'px'; fl.style.left = ev.clientX - wpx / 2 + 'px'; fl.style.top = ev.clientY - wpx * cardRatio(designOf(deck)) / 2 + 'px';
@@ -19115,17 +19183,20 @@ function cardDragStart(e, deck, c, src) {
 /* --- the menus --- */
 function cardDeckMenu(deck, x, y) {
   const k = pileOf(deck); if (!k) return;
-  const gm = amGM(), may = gm || k.free, n = k.order.length;
+  const gm = amGM(), boss = deckBoss(deck), may = boss || k.free, n = k.order.length, inPlay = deckInPlay(deck);
   openCtx(x, y, [
     may ? { label: 'Draw a card', icon: 'card-random', disabled: !n, fn: () => cardsAsk({ op: 'draw', deck, n: 1 }) } : null,
     may ? { label: 'Draw several…', icon: 'card-random', disabled: n < 2, fn: () => cardNumDlg('Draw cards', `How many from ${k.name}?`, Math.min(10, n), v => cardsAsk({ op: 'draw', deck, n: v })) } : null,
     may ? { label: 'Shuffle', icon: 'cycle', disabled: n < 2, fn: () => cardsAsk({ op: 'shuffle', deck }) } : null,
-    gm ? { label: 'Deal…', icon: 'paper-plane', disabled: !n, fn: () => cardDealDlg(deck) } : null,
-    gm ? { label: 'Look at the top cards…', icon: 'eyeball', disabled: !n, fn: () => cardNumDlg('Look at the top', 'How many cards?', Math.min(10, n), v => cardLookDlg(deck, 'top', v)) } : null,
-    gm ? { label: 'Search the deck', icon: 'magnifying-glass', disabled: !n, fn: () => cardLookDlg(deck, 'all') } : null,
-    !may ? { label: 'The GM deals from this deck', icon: 'padlock', disabled: true, fn() {} } : null,
+    boss ? { label: 'Deal…', icon: 'paper-plane', disabled: !n, fn: () => cardDealDlg(deck) } : null,
+    boss ? { label: 'Look at the top cards…', icon: 'eyeball', disabled: !n, fn: () => cardNumDlg('Look at the top', 'How many cards?', Math.min(10, n), v => cardLookDlg(deck, 'top', v)) } : null,
+    boss ? { label: 'Search the deck', icon: 'magnifying-glass', disabled: !n, fn: () => cardLookDlg(deck, 'all') } : null,
+    !may ? { label: k.owner ? `${cardWho(k.owner)}'s deck` : 'The GM deals from this deck', icon: 'padlock', disabled: true, fn() {} } : null,
+    !gm && boss ? { label: k.free ? 'Others may draw: on' : 'Others may draw: off', icon: k.free ? 'grab' : 'padlock', fn: () => cardsAsk({ op: 'free', deck, on: !k.free }) } : null,
     gm ? 'sep' : null,
     gm ? { label: k.free ? 'Players may draw: on' : 'Players may draw: off', icon: k.free ? 'grab' : 'padlock', fn: () => cardsAsk({ op: 'free', deck, on: !k.free }) } : null,
+    gm ? { label: gmSeesHands(deck) ? 'Hands: the GM sees them' : 'Hands: hidden from the GM', icon: gmSeesHands(deck) ? 'eyeball' : 'padlock', disabled: inPlay, hint: inPlay ? 'Locked: play has started' : '', fn: () => cardsAsk({ op: 'vis', deck, vis: gmSeesHands(deck) ? 'own' : 'gm' }) } : null,
+    gm ? { label: k.owner ? `Belongs to ${clampStr(cardWho(k.owner), 20)}…` : 'Give this deck to…', icon: 'paper-plane', fn: () => cardGiveDlg(deck) } : null,
     gm ? { label: 'Gather all cards and shuffle', icon: 'cycle', confirm: 'Gather every hand and table card?', fn: () => cardsAsk({ op: 'reset', deck }) } : null,
     gm ? { label: 'Put this deck away', icon: 'trash-can', danger: true, confirm: 'Remove the deck and all its cards?', fn: () => cardsAsk({ op: 'remove', deck }) } : null,
   ], `${k.name} · ${plural(n, 'card', 'cards')}`);
@@ -19136,24 +19207,24 @@ function cardDiscMenu(deck, x, y) {
   openCtx(x, y, [
     { label: 'Look through', icon: 'eyeball', disabled: !d.order.length, fn: () => cardLookDlg(deck, 'disc') },
     top && (gm || d.by[top] === meId()) ? { label: `Take back ${cardName(k.design, top)}`, icon: 'grab', fn: () => cardsMove(deck, [{ c: top, f: discId(deck), t: handId(deck, meId()) }], 'top', 'the take-back') } : null,
-    gm || k.free ? { label: `Shuffle into ${k.name}`, icon: 'cycle', disabled: !d.order.length, fn: () => cardsAsk({ op: 'reshuffle', deck }) } : null,
+    deckBoss(deck) || k.free ? { label: `Shuffle into ${k.name}`, icon: 'cycle', disabled: !d.order.length, fn: () => cardsAsk({ op: 'reshuffle', deck }) } : null,
   ], `Discard pile · ${plural(d.order.length, 'card', 'cards')}`);
 }
 function cardHandMenu(deck, c, x, y) {
   const k = pileOf(deck); if (!k) return;
-  const d = k.design, me = handId(deck, meId()), others = tablePeople().filter(p => p.id !== meId());
+  const d = k.design, me = handId(deck, meId()), others = tablePeople().filter(p => p.id !== meId()), bl = isBlind(deck, c);
   openCtx(x, y, [
     { label: 'Play face up', icon: 'card-ace-spades', fn: () => cardPlay(deck, c, true) },
     { label: 'Play face down', icon: 'card-random', fn: () => cardPlay(deck, c, false) },
     { label: 'Discard', icon: 'trash-can', fn: () => cardsMove(deck, [{ c, f: me, t: discId(deck) }], 'top', 'the discard') },
     ...others.slice(0, 8).map(p => ({ label: `Give to ${clampStr(p.name, 24)}`, icon: 'paper-plane', fn: () => cardsMove(deck, [{ c, f: me, t: handId(deck, p.id) }], 'top', '', true) })),
     'sep',
-    { label: 'Show everyone', icon: 'conversation', fn: () => cardReveal(deck, c, null) },
-    ...(shared() ? others.slice(0, 8).map(p => ({ label: `Show only ${clampStr(p.name, 24)}`, icon: 'eye-target', fn: () => cardReveal(deck, c, p.id) })) : []),
+    bl ? { label: 'Only the GM knows this card', icon: 'padlock', disabled: true, fn() {} } : { label: 'Show everyone', icon: 'conversation', fn: () => cardReveal(deck, c, null) },
+    ...(shared() && !bl ? others.slice(0, 8).map(p => ({ label: `Show only ${clampStr(p.name, 24)}`, icon: 'eye-target', fn: () => cardReveal(deck, c, p.id) })) : []),
     { label: `On top of ${k.name}`, icon: 'card-ace-spades', fn: () => cardsMove(deck, [{ c, f: me, t: deck }], 'top', 'the put-back') },
     { label: `Under ${k.name}`, icon: 'card-ace-spades', fn: () => cardsMove(deck, [{ c, f: me, t: deck }], 'bottom', 'the put-back') },
     { label: CT.sort.has(deck) ? 'Keep the order I drew' : 'Sort my hand', icon: 'book-pile', fn: () => { CT.sort.has(deck) ? CT.sort.delete(deck) : CT.sort.add(deck); renderCardTray(); } },
-  ], cardName(d, c));
+  ], bl ? 'A card only the GM knows' : cardName(d, c));
 }
 // showing a card keeps it in the hand: a chat line with its face, for everyone or as a whisper to one person
 function cardReveal(deck, c, to) {
@@ -19166,7 +19237,9 @@ function cardsGmMenu(x, y) {
   const n = [...S.shapes.values()].filter(s => s.t === 'card' && (s.sc || 'main') === S.scene).length;
   openCtx(x, y, [
     { label: 'New deck…', icon: 'card-ace-spades', fn: () => cardNewDlg() },
+    { label: 'Versus game…', icon: 'crossed-swords', fn: () => cardVersusDlg() },
     { label: 'Deck designer…', icon: 'pencil-ruler', fn: () => openDecks() },
+    ...cardDecks().filter(k => gmSeesHands(k.deck)).flatMap(k => handsOf(k.deck).filter(h => h.order.length && h.owner !== meId()).map(h => ({ label: `${k.name}: look at ${cardWho(h.owner)}'s hand`, icon: 'eyeball', fn: () => cardLookDlg(k.deck, 'hand', h.owner) }))).slice(0, 8),
     { label: 'Clear the cards off this scene', icon: 'broom', disabled: !n, fn: () => cardsAsk({ op: 'clear', sc: S.scene }) },
     ...cardDecks().flatMap(k => handsOf(k.deck).filter(h => h.order.length).map(h => ({ label: `${k.name}: ${cardWho(h.owner)}'s hand back`, icon: 'anticlockwise-rotation', fn: () => cardsAsk({ op: 'return', deck: k.deck, who: h.owner }) }))).slice(0, 8),
     'sep',
@@ -19197,42 +19270,83 @@ function cardNumDlg(title, label, max, fn) {
   const n = el('input'); n.type = 'number'; n.min = 1; n.max = Math.max(1, max); n.value = Math.min(2, max); n.setAttribute('aria-label', label);
   cardDlg(title, 'card-random', [HB.el('label', 'f', label, n)], 'OK', () => { const v = Math.max(1, Math.min(max, Math.floor(+n.value) || 1)); fn(v); });
 }
-function cardNewDlg(pre) {
+const cardSel = (label, opts, val) => { const s = el('select'); s.setAttribute('aria-label', label); for (const [v, t] of opts) { const o = el('option', '', t); o.value = v; s.append(o); } if (val != null) s.value = val; return s; };
+const cardPeopleList = (pick, gmToo) => {
+  const list = el('div', 'clearlist'), boxes = [];
+  for (const p of tablePeople()) { if (!gmToo && p.id === 'gm') continue; const lab = el('label', 'clearrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = pick(p); cb.value = p.id; boxes.push(cb); lab.append(cb, el('span', 'clearname', clampStr(p.name, 40))); list.append(lab); }
+  return { list, picked: () => boxes.filter(b => b.checked).map(b => b.value) };
+};
+const cardDesignSel = pre => {
   const s = el('select'); s.setAttribute('aria-label', 'Kind of deck');
   for (const [k, v] of Object.entries(CARD_DESIGNS)) { const o = el('option', '', v.name); o.value = k; s.append(o); }
   for (const [k, v] of TDECK) { const o = el('option', '', `${v.name} (your design, ${plural(v.set.size, 'card', 'cards')})`); o.value = k; s.append(o); }
-  if (pre && cardDesign(pre)) s.value = pre;
+  if (pre && cardDesign(pre)) s.value = pre; return s;
+};
+function cardNewDlg(pre) {
+  const s = cardDesignSel(pre);
   const nm = el('input'); nm.maxLength = 40; nm.placeholder = 'Like "Fate deck" or "Initiative"'; nm.setAttribute('aria-label', 'Deck name');
-  cardDlg('New deck of cards', 'card-ace-spades', [HB.el('label', 'f', 'Kind', s), HB.el('label', 'f', 'Name (optional)', nm), el('p', 'hint', 'It comes shuffled. Everyone may draw from it until you turn that off in its menu. Hands and the deck order are hidden on screen, not locked: someone poking in the browser\'s developer tools could peek.')], 'Put it on the table',
-    () => { cardsAsk({ op: 'new', design: s.value, name: nm.value.trim() }).then(r => { if (r && r.ok && r.msg) toast(r.msg); }); });
+  const vis = cardSel('Who sees the hands', [['gm', 'The GM sees every hand'], ['own', 'Hidden from the GM too (versus)']], 'gm');
+  const own = cardSel('Whose deck', [['', 'The table'], ...tablePeople().filter(p => isPid(p.id)).map(p => [p.id, clampStr(p.name, 40)])], '');
+  cardDlg('New deck of cards', 'card-ace-spades', [HB.el('label', 'f', 'Kind', s), HB.el('label', 'f', 'Name (optional)', nm), HB.el('label', 'f', 'Hands', vis), HB.el('label', 'f', 'Belongs to', own),
+    el('p', 'hint', 'It comes shuffled. Who sees the hands locks once a card is dealt or played. A player\'s own deck is theirs to draw, shuffle and search. Hands and the deck order are hidden on screen, not locked: someone poking in the browser\'s developer tools could peek.')], 'Put it on the table',
+    () => { cardsAsk({ op: 'new', design: s.value, name: nm.value.trim(), vis: vis.value, owner: own.value }).then(r => { if (r && r.ok && r.msg) toast(r.msg); }); });
+}
+// a versus game: a deck whose hands nobody but their holders see, dealt at once; optionally a card mat on this scene
+function cardVersusDlg() {
+  const s = cardDesignSel('std');
+  const nm = el('input'); nm.maxLength = 40; nm.placeholder = 'Like "Poker night"'; nm.setAttribute('aria-label', 'Game name');
+  const n = el('input'); n.type = 'number'; n.min = 0; n.max = 10; n.value = 5; n.setAttribute('aria-label', 'Cards each');
+  const ppl = cardPeopleList(p => p.id !== 'gm', true);
+  const mat = el('input'); mat.type = 'checkbox'; mat.checked = !matOn();
+  cardDlg('Versus game', 'crossed-swords', [HB.el('label', 'f', 'Kind', s), HB.el('label', 'f', 'Name (optional)', nm), HB.el('label', 'f', 'Cards each', n),
+    el('p', 'hint', 'Who plays. Their hands are hidden from everyone, the GM too: you see only your own if you play.'), ppl.list,
+    HB.el('label', 'clearrow', mat, el('span', 'clearname', 'Use a card mat on this scene (felt, cards snap to a loose grid)'))], 'Set up', () => {
+    const to = ppl.picked(); if (to.length < 2) { toast('Pick two players or more.'); return false; }
+    cardsAsk({ op: 'versus', design: s.value, name: nm.value.trim(), to, n: Math.max(0, Math.min(10, Math.floor(+n.value) || 0)) }).then(r => { if (r && r.ok) { toast(r.msg); if (mat.checked) cardMatSet(true); } });
+  });
+}
+// the GM puts a card mat on (or off) the scene they're looking at
+function cardMatSet(on) {
+  if (!amGM()) return; const id = S.scene, before = S.scenes.map(x => ({ ...x }));
+  pushUndo({ op: 'fn', said: 'the card mat', undo: () => setScenes({ scenes: before.filter(x => S.scenes.some(y => y.id === x.id)) }) });
+  setScenes({ scenes: S.scenes.map(x => x.id === id ? { ...x, cloth: { color: null, grid: false, ...(x.cloth || {}), mat: !!on } } : x) });
+}
+function cardGiveDlg(deck) {
+  const k = pileOf(deck); if (!k) return;
+  const own = cardSel('Whose deck', [['', 'The table'], ...tablePeople().filter(p => isPid(p.id)).map(p => [p.id, clampStr(p.name, 40)])], k.owner || '');
+  cardDlg(`Whose is ${k.name}?`, 'paper-plane', [HB.el('label', 'f', 'Belongs to', own), el('p', 'hint', 'Its owner draws, shuffles and searches it like you do. Others draw from it only when its owner allows it.')], 'Save',
+    () => { if ((own.value || '') !== (k.owner || '')) cardsAsk({ op: 'give', deck, to: own.value }).then(r => { if (r && r.ok && r.msg) toast(r.msg); }); });
 }
 function cardDealDlg(deck) {
   const k = pileOf(deck); if (!k) return;
   const n = el('input'); n.type = 'number'; n.min = 1; n.max = 10; n.value = 1; n.setAttribute('aria-label', 'Cards each');
-  const list = el('div', 'clearlist'), boxes = [];
-  for (const p of tablePeople()) { const lab = el('label', 'clearrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = p.id !== meId(); cb.value = p.id; boxes.push(cb); lab.append(cb, el('span', 'clearname', clampStr(p.name, 40))); list.append(lab); }
-  cardDlg(`Deal from ${k.name}`, 'paper-plane', [HB.el('label', 'f', 'Cards each', n), el('p', 'hint', 'One at a time, round the table, face down into each hand.'), list], 'Deal', () => {
-    const to = boxes.filter(b => b.checked).map(b => b.value); if (!to.length) { toast('Pick who gets cards.'); return false; }
-    cardsAsk({ op: 'deal', deck, n: Math.max(1, Math.min(10, Math.floor(+n.value) || 1)), to });
+  const disc = pileOf(discId(deck)) || { order: [] };
+  const src = cardSel('Deal from', [['deck', `The top of ${k.name} (${k.order.length})`], ...(disc.order.length ? [['disc', `The top of the discard pile (${disc.order.length})`]] : [])], 'deck');
+  const how = cardSel('How', [['down', 'Face down: only they see it'], ['up', 'Revealed: the table sees the faces'], ...(amGM() && gmSeesHands(deck) ? [['gm', 'GM only: they hold it but can\'t see it']] : [])], 'down');
+  const ppl = cardPeopleList(p => p.id !== meId(), true);
+  cardDlg(`Deal from ${k.name}`, 'paper-plane', [HB.el('label', 'f', 'From', src), HB.el('label', 'f', 'Cards each', n), HB.el('label', 'f', 'How', how), el('p', 'hint', 'One at a time, round the table.' + (!amGM() || gmSeesHands(deck) ? '' : ' GM only isn\'t possible: you don\'t see this deck\'s hands.')), ppl.list], 'Deal', () => {
+    const to = ppl.picked(); if (!to.length) { toast('Pick who gets cards.'); return false; }
+    cardsAsk({ op: 'deal', deck, src: src.value, mode: how.value, n: Math.max(1, Math.min(10, Math.floor(+n.value) || 1)), to });
   });
 }
 // looking through cards: the discard (anyone), the top of the deck or the whole deck (the GM; said in the chat)
 function cardLookDlg(deck, what, n) {
   const k = pileOf(deck); if (!k) return;
-  const d = k.design, pile = what === 'disc' ? pileOf(discId(deck)) || { order: [], by: {} } : k;
+  if (what === 'hand' && (!amGM() || !gmSeesHands(deck))) return;
+  const d = k.design, pile = what === 'disc' ? pileOf(discId(deck)) || { order: [], by: {} } : what === 'hand' ? pileOf(handId(deck, n)) || { order: [] } : k;
   let cs = pile.order.slice().reverse(); if (what === 'top') cs = cs.slice(0, n);
-  if (what !== 'disc') addLog({ k: 'msg', text: `**Cards** · ${S.me && S.me.name || 'The GM'} ${what === 'top' ? `looked at the top ${plural(cs.length, 'card', 'cards')} of` : 'searched'} ${k.name}.`, from: { t: 'cards' } });
+  if (what !== 'disc' && what !== 'hand') addLog({ k: 'msg', text: `**Cards** · ${S.me && S.me.name || 'The GM'} ${what === 'top' ? `looked at the top ${plural(cs.length, 'card', 'cards')} of` : 'searched'} ${k.name}.`, from: { t: 'cards' } });
   const grid = el('div', 'clook'); grid.setAttribute('role', 'list');
   const fromId = what === 'disc' ? discId(deck) : deck;
   for (const c of cs) {
     const it = el('div', 'clookit'); it.setAttribute('role', 'listitem');
     it.append(cardImg(d, c, 'cimg', cardName(d, c)));
-    const may = what === 'disc' ? amGM() || pile.by[c] === meId() : amGM();
+    const may = what === 'disc' ? amGM() || pile.by[c] === meId() : what === 'hand' ? false : deckBoss(deck);
     if (may) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('grab'); b.append('Take'); b.title = `Take ${cardName(d, c)} into your hand`; b.onclick = () => { dlg.close(); cardsMove(deck, [{ c, f: fromId, t: handId(deck, meId()) }], 'top', 'the take', what !== 'disc'); }; it.append(b); }
     grid.append(it);
   }
-  const title = what === 'disc' ? 'Discard pile' : what === 'top' ? `Top of ${k.name}` : k.name;
-  const dlg = cardDlg(title, 'eyeball', [el('p', 'hint', what === 'disc' ? 'Newest first.' : 'The top card first. Only you see this.'), grid], null);
+  const title = what === 'hand' ? `${cardWho(n)}'s hand` : what === 'disc' ? 'Discard pile' : what === 'top' ? `Top of ${k.name}` : k.name;
+  const dlg = cardDlg(title, 'eyeball', [el('p', 'hint', what === 'hand' ? 'Newest first. Only you see this.' : what === 'disc' ? 'Newest first.' : 'The top card first. Only you see this.'), grid], null);
 }
 // a card face in the chat (or anywhere): click to see it big
 function cardZoom(d, c) {
