@@ -15037,9 +15037,9 @@ async function importMap(m, opt) {
   for (const [sid, d] of ops) { S.shapes.set(sid, d); if (shared()) shapePend.set(sid, d); }
   reorder(); requestDraw();
   // the picture, then the shapes a few at a time (written to the new scene's own id, whatever is on screen by then)
-  let failed = false;
+  let failed = false; const t0 = lobbyToken;
   job.pic = stashWrite(id, bg, pic.src).catch(() => { failed = true; }); await job.pic;
-  if (job.stop) return;
+  if (job.stop || lobbyToken !== t0) return;
   if (failed) { const k = undoStack.indexOf(job.u); if (k >= 0) undoStack.splice(k, 1); await undoMapImport(id, ops, job, { said: '' }, mkUndo, true); toast(`Couldn't import ${opt.name}: the picture didn't upload. Check the connection and try again.`); return; }
   await writeShapesPaced(ops, job);
   if (job.stop) return;
@@ -15053,9 +15053,11 @@ const shapeLetGo = (sid, job) => { if (shapeHold.get(sid) === job) { shapeHold.d
 // many rows at once: 24 per message, a tenth of a second apart, so other writes get through between them.
 // Each op is [path inside the lobby, now]: now() gives the row as it is when its message goes out (null deletes it,
 // undefined skips it), so edits made meanwhile are kept. The job stays with the lobby it started in and stops
-// when the GM leaves or switches; set job.stop to end it early. job.done counts the ops sent, job.errs the failed writes.
+// when the GM leaves or switches; set job.stop to end it early. job.done counts the ops sent, job.errs the failed writes
+// (refused, lost with the connection, or unanswered after 15 s); it resolves once every sent row has its answer.
 async function writePaced(ops, job = {}) {
   job.done = 0; job.errs = 0;
+  const waits = [], within = pr => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
   if (!shared()) { job.done = ops.length; return job; }
   const path = lobbyPath(), t0 = lobbyToken, sidOf = rel => rel.startsWith('shapes/') ? rel.slice(7) : '';
   // shapes changed here keep that change on the board until their row is written
@@ -15066,12 +15068,14 @@ async function writePaced(ops, job = {}) {
       let d; try { d = now(); } catch { d = undefined; }
       const sid = sidOf(rel);
       if (d === undefined) { if (sid) shapeLetGo(sid, job); continue; }
-      const r = db.doc(path + '/' + rel); (d ? r.set(d) : r.delete()).catch(() => { job.errs++; }).finally(() => { if (sid) shapeLetGo(sid, job); });
+      const r = db.doc(path + '/' + rel);
+      waits.push(within(d ? r.set(d) : r.delete()).catch(() => { job.errs++; }).finally(() => { if (sid) shapeLetGo(sid, job); }));
     }
     job.done = Math.min(ops.length, i + 24);
     if (job.done < ops.length) await new Promise(r => setTimeout(r, 100));
   }
   if (job.stop) for (const [rel] of ops.slice(job.done)) { const sid = sidOf(rel); if (sid) shapeLetGo(sid, job); }
+  await Promise.all(waits);
   return job;
 }
 // shape rows for writePaced: [id, data] writes the shape as it is by then (skipped if erased), [id, null] deletes it
@@ -15093,8 +15097,10 @@ async function undoMapImport(id, ops, job, u, mkUndo, quiet) {
   reorder(); requestDraw();
   const L = FOG.scenes; if (L[id]) { const { [id]: _, ...rest } = L; FOG = sanitizeFog({ scenes: rest }); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   setScenes({ scenes: S.scenes.filter(x => x.id !== id) });
-  // the picture may still be on its way up: remove it once it's there
+  // the picture may still be on its way up: remove it once it's there (in the lobby the undo started in)
+  const t0 = lobbyToken;
   await job.pic;
+  if (lobbyToken !== t0) return;
   if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let i = 0; i < 12; i++) db.doc(`${lobbyPath()}/scenebg/${id}_${i}`).delete().catch(() => {}); }
   else localStorage.removeItem('tt.scenebg.' + id);
   STASH.delete(id); thumbs.delete(id);

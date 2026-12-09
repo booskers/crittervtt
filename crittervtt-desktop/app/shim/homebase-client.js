@@ -89,15 +89,17 @@ function startServer(base) {
   const outq = [];
   const setLocal = (p, d) => { if (d === null || d === undefined) docs.delete(p); else docs.set(p, d); ver.set(p, ++verN); };
   const sendRaw = m => { if (open) ws.send(JSON.stringify(m)); else outq.push(m); };
-  const request = m => new Promise((resolve, reject) => { const id = ++rid; waits.set(id, { resolve, reject }); sendRaw({ ...m, rid: id }); });
+  // a request remembers the socket it went out on: if that socket closes before the answer, the request fails
+  // (the change may or may not have landed); requests made while offline wait in outq and go out on reconnect
+  const request = m => new Promise((resolve, reject) => { const id = ++rid, w = { resolve, reject, on: open ? ws : null }; waits.set(id, w); sendRaw({ ...m, rid: id }); });
   function connect() {
-    ws = new WebSocket(base.replace(/^http/, 'ws') + '/ws');
+    const sock = ws = new WebSocket(base.replace(/^http/, 'ws') + '/ws');
     ws.onopen = () => {
       open = true; backoff = 500;
       ws.send(JSON.stringify({ t: 'hello', uid, key, caps: ['pres', 'each'] }));
       for (const s of scopes.keys()) ws.send(JSON.stringify({ t: 'sub', scope: s }));
       if (room) ws.send(JSON.stringify({ t: 'join', room: room.name, peer: room.peer, presence: room.presence }));
-      while (outq.length) ws.send(JSON.stringify(outq.shift()));
+      while (outq.length) { const m = outq.shift(), w = m.rid && waits.get(m.rid); if (w) w.on = sock; ws.send(JSON.stringify(m)); }
       if (room) room.conn(true);
     };
     ws.onmessage = ev => {
@@ -116,7 +118,9 @@ function startServer(base) {
       else if (m.t === 'pres' && room && m.room === room.name) room.presIn(m);
       else if (m.t === 'evt' && room && m.room === room.name) room.evtIn(m);
     };
-    ws.onclose = () => { open = false; for (const s of scopes.values()) s.parts = null; if (room) room.conn(false); setTimeout(connect, backoff); backoff = Math.min(8000, backoff * 2); };
+    ws.onclose = () => {
+      open = false; for (const s of scopes.values()) s.parts = null;
+      for (const [id, w] of [...waits]) if (w.on === sock) { waits.delete(id); w.reject(errCode({ message: 'The connection to Homebase dropped before it answered.' })); } if (room) room.conn(false); setTimeout(connect, backoff); backoff = Math.min(8000, backoff * 2); };
   }
   connect();
   // a small sign of life now and then, so quiet connections aren't closed along the way (on Cloudflare the answer is
