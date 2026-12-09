@@ -3466,7 +3466,7 @@ async function closeMyLobby(label, o = {}) {
 // the lobby is put away the next time the GM starts Critter VTT, see reclaimLobby, or when they press Leave lobby)
 // Before that: if the table changed since its newest save, the GM is asked whether to save it (an update closing the app saves without asking)
 if (window.critterDesktop && window.critterDesktop.onQuit) window.critterDesktop.onQuit(async info => {
-  if (ED && (ED.dirty || ED.saving)) { window.critterDesktop.quitWait && window.critterDesktop.quitWait(); await dkFinish(); }
+  if (ED && (ED.dirty || ED.saving)) { window.critterDesktop.quitWait && window.critterDesktop.quitWait(); await dkFinishOrKeep(); }
   if (flushNotes()) await new Promise(r => setTimeout(r, 400));   // notes still being typed count as changes, and get saved with the rest
   let act = 'save', changed = false;
   try { changed = await unsavedChanges(); } catch {}
@@ -20217,6 +20217,7 @@ async function dkLoad(st, id) {
 }
 // writes the packs that changed, then the design. One pack per message: the client batches writes of the same moment
 // into one message, and a hub takes messages of at most 2 MB. Removed packs go after the design that no longer lists them.
+let dkStoring = 0;
 async function dkStore(st, id, d, pics, oldPacks) {
   // a card never points at a picture that isn't stored with it
   const ok = k => (k && pics.has(k) ? k : '');
@@ -20224,8 +20225,13 @@ async function dkStore(st, id, d, pics, oldPacks) {
   const { packs, dirty } = dkPack(dkNeed(d, pics), oldPacks);
   const doc = { ...d, pk: [...packs.keys()].sort((a, b) => a - b) };
   if (JSON.stringify(doc).length > DECK_TEXT) throw new Error('text');
-  for (const n of dirty) if (packs.has(n)) await st.put(`${id}-p${n}`, packs.get(n));
-  await st.put(id, doc);
+  const added = [...dirty].filter(n => packs.has(n) && !oldPacks.has(n));
+  dkStoring++;
+  try {
+    for (const n of dirty) if (packs.has(n)) await st.put(`${id}-p${n}`, { ...packs.get(n), ts: Date.now() });
+    await st.put(id, doc);
+  } catch (x) { await Promise.all(added.map(n => st.put(`${id}-p${n}`, null))).catch(() => {}); throw x; }
+  finally { dkStoring--; }
   await Promise.all([...dirty].filter(n => !packs.has(n)).map(n => st.put(`${id}-p${n}`, null)));
   d.pk = doc.pk; return packs;
 }
@@ -20240,7 +20246,17 @@ function dkRebuild() {
     for (const n of d.pk) { const p = DKDOCS.get(`${id}-p${n}`); if (p && p.pics && typeof p.pics === 'object') for (const [k, u] of Object.entries(p.pics)) if (dkPicId(k) && dkUrlOk(u)) pics.set(k, u); }
     TDECK.set(id, deckForPlay(id, d, pics));
   }
-  cardsChanged(); renderDecks();
+  cardsChanged(); renderDecks(); dkSweepTable();
+}
+// packs no design row lists (a save that failed halfway) go once they're 10 minutes old, so a save under way is never touched
+const dkOrphan = (p, d, n) => !!p && !(d && d.pk.includes(n)) && Date.now() - (+p.ts || 0) > 6e5;
+function dkSweepTable() {
+  if (dkStoring || !amGM()) return; const st = dkTable();
+  for (const [k, p] of DKDOCS) { const m = /^(x\w{4,24})-p(\d+)$/.exec(k); if (m && dkOrphan(p, cleanDesign(DKDOCS.get(m[1])), +m[2])) st.put(k, null).catch(() => {}); }
+}
+async function dkSweepLib(id, d) {
+  const st = dkLib(), top = Math.max(-1, ...d.pk) + 3;
+  for (let n = 0; n < top; n++) if (!d.pk.includes(n)) try { const k = `${id}-p${n}`; if (dkOrphan(await st.get(k), d, n)) await st.put(k, null); } catch {}
 }
 function subscribeDecks() {
   DKDOCS = new Map(); TDECK.clear(); const g = ++dkGen;
@@ -20260,17 +20276,29 @@ const dkDecksOf = id => cardDecks().filter(k => k.design === id);
 const dkInPlay = id => dkDecksOf(id).some(k => [...CARDS].some(([pid, p]) => p.deck === k.deck && pid !== k.deck && p.order.length) || boardCardsOf(k.deck).length);
 // for exports: the table's designs with their pictures
 const deckExport = () => [...TDECK.values()].map(dz => ({ id: dz.id, design: { ...cleanDesign({ ...dz, cards: dz.list }), pk: undefined }, pics: Object.fromEntries(dkNeed(dz, dz.pics)) }));
+// the packs the table's copy of a design has now (a missing one counts as changed), so only changed packs are sent
+const dkHave = (id, old) => new Map((old ? old.pk : []).map(n => { const p = DKDOCS.get(`${id}-p${n}`); return [n, { pics: p && p.pics && typeof p.pics === 'object' ? p.pics : { gone: '' } }]; }));
+// a picture from a backup is decoded first: too many pixels is refused, a big one shrinks to card size
+function dkPicSafe(u) {
+  return new Promise((res, rej) => {
+    const im = new Image(); im.onerror = () => rej(new Error('unreadable'));
+    im.onload = () => { const m = Math.max(im.naturalWidth, im.naturalHeight); if (!m || m > 8192) rej(new Error('big')); else if (m <= 1024) res(u); else fetch(u).then(r => r.blob()).then(b => handoutImage(b, 400, 45000, 8192)).then(res, rej); };
+    im.src = u;
+  });
+}
 async function deckRestore(list) {
-  const st = dkTable(), keep = new Set(); let bad = 0;
+  const st = dkTable(), keep = new Set(); let bad = 0, lost = 0;
   for (const x of (Array.isArray(list) ? list : []).slice(0, DECK_ON_TABLE)) {
     const d = x && CUSTOM_DESIGN.test(x.id) && cleanDesign(x.design); if (!d) continue; keep.add(x.id);
-    const pics = new Map(Object.entries(x.pics && typeof x.pics === 'object' ? x.pics : {}).filter(([k, u]) => dkPicId(k) && dkUrlOk(u)));
-    const old = TDECK.get(x.id), stale = new Map((old ? old.pk : []).map(n => [n, { pics: { gone: '' } }]));
+    const pics = new Map();
+    for (const [k, u] of Object.entries(x.pics && typeof x.pics === 'object' ? x.pics : {}).slice(0, 2 * DECK_MAX + 1)) if (dkPicId(k) && dkUrlOk(u)) { try { pics.set(k, await dkPicSafe(u)); } catch { lost++; } }
+    const old = TDECK.get(x.id), stale = dkHave(x.id, old);
     d.rev = (old ? old.drev : d.rev) + 1;
     if ([...TDECK].reduce((a, [k, z]) => a + (k === x.id ? 0 : dkPicBytes(z, z.pics)), 0) + dkPicBytes(d, pics) > DECK_TABLE_MAX) { bad++; keep.delete(x.id); continue; }
     try { await dkStore(st, x.id, d, pics, stale); } catch { bad++; }
   }
   if (bad) toast(`${plural(bad, 'card design', 'card designs')} of the backup couldn't be put back.`);
+  if (lost) toast(`${plural(lost, 'picture', 'pictures')} of the backup's card designs couldn't be read and were left out.`);
   // designs the backup didn't have go, unless a deck still uses them
   for (const [id, dz] of [...TDECK]) if (!keep.has(id)) await dkRemoveFromTable(id, dz, true);
   if (!shared()) await dkLoadSolo();
@@ -20291,7 +20319,7 @@ async function deckToTable(id) {
   const others = [...TDECK].reduce((a, [k, z]) => a + (k === id ? 0 : dkPicBytes(z, z.pics)), 0), mine = dkPicBytes(got.d, got.pics);
   if (others + mine > DECK_TABLE_MAX) { toast(`The table's card designs may hold ${dkMB(DECK_TABLE_MAX)} of pictures: this one needs ${dkMB(mine)}, ${dkMB(Math.max(0, DECK_TABLE_MAX - others))} are free. Take a design off first.`); return; }
   // only the packs that changed are sent: the table's copy says what it has
-  const have = new Map((old ? old.pk : []).map(n => { const p = DKDOCS.get(`${id}-p${n}`); return [n, { pics: p && p.pics && typeof p.pics === 'object' ? p.pics : { gone: '' } }]; }));
+  const have = dkHave(id, old);
   const d = got.d; d.rev = (old ? old.drev : 0) + 1;
   try { await dkStore(dkTable(), id, d, got.pics, have); }
   catch (e) { toast(e && e.message === 'text' ? 'This design is too big to put on the table.' : 'The design couldn\'t be put on the table.'); return; }
@@ -20329,7 +20357,10 @@ async function deckImportFile(file) {
 async function dkSaveNew(d, pics) {
   const id = dkNewId();
   try { await dkFits(id, d, pics); await dkStore(dkLib(), id, d, pics, new Map()); } catch (e) { toast(dkSaveMsg(e)); return null; }
-  await dkIndexSet(id, d, dkPicBytes(d, pics)); return id;
+  // not in the library's list means not kept: a design nobody can find would only take up room
+  try { await dkIndexSet(id, d, dkPicBytes(d, pics)); }
+  catch { toast('Your library couldn\'t be updated, so the design wasn\'t kept. Try again.'); await Promise.all([...d.pk.map(n => dkLib().put(`${id}-p${n}`, null)), dkLib().put(id, null)]).catch(() => {}); return null; }
+  return id;
 }
 // a design's pictures and the library's together stay under their budgets; throws a message for the GM
 async function dkFits(id, d, pics) {
@@ -20363,7 +20394,14 @@ function renderDecks() {
   imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (!f) return; const id = await deckImportFile(f); if (id) { toast('Deck imported.'); renderDecks(); } };
   row.append(sbtn('New design', 'pencil-ruler', () => dkOpen(null), 'primary'), sbtn('Import .critterdeck', 'open-folder', () => imp.click()), imp);
   body.append(row);
-  const list = el('div', 'decklist'); body.append(el('h4', 'decksec', 'Your library'), list);
+  const list = el('div', 'decklist'), draft = el('div'); body.append(draft, el('h4', 'decksec', 'Your library'), list);
+  dkIdbGet(dkDraftKey()).then(dr => {
+    if (!dr || !dr.d || ED || !$('#deckWin')) return;
+    const r = el('div', 'deckrow'), info = el('div', 'deckinfo'), acts = el('div', 'deckacts');
+    info.append(el('b', '', (dr.d.name || 'Deck') + ': not saved'), el('small', '', `Kept on this computer when Critter VTT closed, ${new Date(dr.ts || 0).toLocaleString()}`));
+    const no = sbtn('Discard', 'trash-can', null, 'ghost'); no.onclick = () => twoStep(no, async () => { await dkIdbPut(dkDraftKey(), null).catch(() => {}); renderDecks(); }, 'Discard it?');
+    acts.append(sbtn('Open and save', 'pencil-ruler', () => dkOpenDraft(dr), 'primary'), no); r.append(info, acts); draft.append(r);
+  }).catch(() => {});
   dkIndex().then(ix => {
     if (!$('#deckWin') || ED) return;
     const items = Object.entries(ix.items).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
@@ -20398,7 +20436,7 @@ function renderDecks() {
   }
 }
 async function dkOpen(id) {
-  if (id) { const got = await dkLoad(dkLib(), id); if (!got) { toast('That design couldn\'t be read.'); return; } ED = { id, ...got, sel: 0, dirty: false }; }
+  if (id) { const got = await dkLoad(dkLib(), id); if (!got) { toast('That design couldn\'t be read.'); return; } ED = { id, ...got, sel: 0, dirty: false }; dkSweepLib(id, got.d); }
   else ED = { id: null, d: cleanDesign({ name: 'My deck', cards: [{ t: 'First card', x: 'Some **bold** words and a list:\n- one\n- two', v: '1', s: '' }] }), pics: new Map(), packs: new Map(), sel: 0, dirty: true };
   renderDecks(); if (!id) dkTouch();
 }
@@ -20419,6 +20457,21 @@ async function dkFlush() {
 // a save that's running finishes, then what's left is saved
 async function dkFinish() { const e = ED; if (!e) return true; for (let i = 0; e.saving && i < 300; i++) await new Promise(r => setTimeout(r, 100)); e.err = ''; await dkFlush(); return !e.dirty; }
 function dkStatus() { const s = $('#deckWin .dkstat'); if (s && ED) s.textContent = (ED.saving ? 'Saving…' : ED.err ? 'Not saved' : ED.dirty ? 'Not saved yet' : 'Saved') + ` · pictures ${dkMB(dkPicBytes(ED.d, ED.pics))} of ${dkMB(DECK_PIC_MAX)}`; }
+// quitting while a design can't be saved (Homebase out of reach, a slow save): after 5 s it's kept on this computer,
+// and the deck designer offers it the next time
+const dkDraftKey = () => 'draft/' + (db && S.uid ? S.uid : 'solo');
+async function dkKeepDraft() { const e = ED; if (!e) return; try { await dkIdbPut(dkDraftKey(), { id: e.id, d: e.d, pics: [...e.pics], ts: Date.now() }); } catch {} }
+async function dkFinishOrKeep(ms = 5000) {
+  const ok = await Promise.race([dkFinish().catch(() => false), new Promise(r => setTimeout(() => r(false), ms))]);
+  if (!ok) await dkKeepDraft(); return ok;
+}
+async function dkOpenDraft(dr) {
+  const d = cleanDesign(dr.d); if (!d) { await dkIdbPut(dkDraftKey(), null).catch(() => {}); renderDecks(); return; }
+  const pics = new Map((Array.isArray(dr.pics) ? dr.pics : []).filter(x => Array.isArray(x) && dkPicId(x[0]) && dkUrlOk(x[1])));
+  const got = dr.id ? await dkLoad(dkLib(), dr.id).catch(() => null) : null;
+  ED = { id: got ? dr.id : null, d, pics, packs: got ? got.packs : new Map(), sel: 0, dirty: true };
+  await dkIdbPut(dkDraftKey(), null).catch(() => {}); renderDecks(); dkTouch();
+}
 async function dkClose() { if (!(await dkFinish())) return; ED = null; DKLIB = null; renderDecks(); }
 // closing the tab while a design waits to be saved: the save starts and the browser asks first
 addEventListener('beforeunload', ev => { if (ED && (ED.dirty || ED.saving)) { dkFlush(); ev.preventDefault(); ev.returnValue = ''; } });
