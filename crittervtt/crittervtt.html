@@ -15934,7 +15934,7 @@ function targetStrip(m) {
   const tg = (Array.isArray(m.tg) ? m.tg : []).map(t => (t && typeof t.id === 'string') ? t.id : '').filter(tgtOk).filter(id => S.shapes.has(id)).slice(0, 24);
   if (!tg.length) return null;
   const n = Math.max(0, Math.round(+m.total || 0));
-  const wrap = el('div', 'tgs');
+  const wrap = el('div', 'tgs'); const chipTimer = {};
   const head = el('div', 'tgshead'); head.innerHTML = icon('eye-target'); head.append(el('span', 'tglabel', m.uid === meId() ? 'Apply to your targets' : 'Targets'));
   const hasResist = tg.some(id => { const d = (sheetEnt(id) || {}).data || {}; return String(d.resist || d.traits || d.notes || d.features || d.abilities || d.motives || '').trim() !== ''; });
   let type = '';
@@ -15992,6 +15992,7 @@ function targetStrip(m) {
       row.append(btn('Heal instead', 'heart-plus', () => doApply(id, n, 'heal', type), 'healbtn'));
       const last = UNDO_LAST.get(id + ':' + meId());
       if (last && Date.now() - last.ts < 10000) {
+        clearTimeout(chipTimer[id]); chipTimer[id] = setTimeout(() => { if (wrap.isConnected) paint(); }, Math.max(50, last.ts + 10050 - Date.now()));   // the chip hides itself when the 10 s are up
         const un = btn('Undo', 'anticlockwise-rotation', () => { last.undo(); paint(); }, 'undobtn');
         un.title = 'Put that back (within 10 seconds)'; row.append(un);
         if (last.kind !== 'heal' && e && condOf(sys, 'concentrating') && condsOf(e).some(c => c[0] === 'concentrating'))
