@@ -247,13 +247,14 @@ function startServer(base) {
   // the table's autosaves on the Homebase (lobby owner and co-owners); an older Homebase that doesn't know them never answers
   // a request that times out is taken back: if it is still waiting offline it never goes out on reconnect, so a
   // restore can't run minutes after the GM was told it failed
+  let savesOk = false;   // this Homebase has answered an autosave request before
   const ask = m => new Promise((resolve, reject) => {
     const id = ++rid, msg = { ...m, rid: id };
     const t = setTimeout(() => {
       waits.delete(id); const i = outq.indexOf(msg); if (i >= 0) outq.splice(i, 1);
-      reject(errCode({ message: i >= 0 ? "Homebase couldn't be reached, so nothing changed." : 'This Homebase has no autosaves yet. Update it to get them.' }));
+      reject(errCode({ message: i >= 0 ? "Homebase couldn't be reached, so nothing changed." : savesOk ? 'No answer yet: check the saves list before trying again.' : 'This Homebase has no autosaves yet. Update it to get them.' }));
     }, 9000);
-    waits.set(id, { resolve: v => { clearTimeout(t); resolve(v); }, reject: e => { clearTimeout(t); reject(e); }, on: open ? ws : null });
+    waits.set(id, { resolve: v => { clearTimeout(t); savesOk = true; resolve(v); }, reject: e => { clearTimeout(t); savesOk = true; reject(e); }, on: open ? ws : null });
     sendRaw(msg);
   });
   const homebase = {
