@@ -3255,7 +3255,7 @@ function leaveLobby() {
   noteSubs.forEach(u => { try { u(); } catch {} }); noteSubs = []; NOTES.clear(); noteSubKey = ''; $('#noteView')?.remove();
   S.plist = []; S.claims = {}; S.plv = 0; S.nv = 0; S.lobbyLoaded = false; claimsReady = false; plPrompted = ''; $('#plPick')?.remove();
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); S.sel = null; S.selIds = new Set(); meas = null;
+  folFirstSnap = false; S.lobby = null; S.owner = null; S.roles = {}; S.peers = []; S.rules = cloneRules(DEFAULT_RULES); S.log = []; S.shapes = new Map(); S.sel = null; S.selIds = new Set(); meas = null;
   seenLog.clear(); undoStack.length = 0; reorder(); renderQuick(); syncBackground(null);
   targetSubs.forEach(u => { try { u(); } catch {} }); targetSubs = [];
   MY_TARGETS = new Set(); TARGETS.clear(); UNDO_LAST.clear(); for (const k of Object.keys(TGT_SEATS)) delete TGT_SEATS[k]; S.monsterDmg = false;
@@ -3446,6 +3446,7 @@ async function enterLobby(code) {
     S.claims = o; claimsReady = true; { const w = whoOf(S.uid); if (isPid(w)) heldSeat = { lobby: S.lobby, pid: w }; } onIdentity();
   }, () => {}));
   subscribeThreads(); loadHidden(); switchChat('table'); subscribeTable(); subscribeEnts(); subscribeHandouts(); subscribeTargets(); noteSubKey = '';
+  folFirstSnap = false;
   lobbySubs.push(db.collection(base + '/shapes').orderBy('ts', 'desc').limit(1000).onSnapshot(s => {
     const m = new Map(); s.docs.forEach(d => m.set(d.id, d.data()));
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
@@ -15102,14 +15103,18 @@ function unfollow(fid, leadId) {
 // the first leg (unless a wall is there). Returns the waypoints up to that spot and the spot itself.
 const folWall = (x0, y0, x1, y1) => sceneWalls().some(w => blocksMove(w) && segsCross(x0, y0, x1, y1, w.a[0], w.a[1], w.a[2], w.a[3]));
 function folTrail(path, back) {
+  // counted in squares along the walk (a diagonal step is one square, like the table's diagonal rule), and the stop
+  // is snapped to a square centre, so followers never end up between squares or two on one diagonal square
+  const cheb = (a, b) => Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  const snap = (x, y) => [r1((Math.round((x - SQ / 2) / SQ) + 0.5) * SQ), r1((Math.round((y - SQ / 2) / SQ) + 0.5) * SQ)];
   let rem = back;
   for (let i = path.length - 1; i > 0; i--) {
-    const a = path[i - 1], b = path[i], seg = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (rem <= seg) { const u = seg ? 1 - rem / seg : 0, e = [r1(a[0] + (b[0] - a[0]) * u), r1(a[1] + (b[1] - a[1]) * u)]; return { pts: path.slice(0, i).concat([e]), end: e }; }
+    const a = path[i - 1], b = path[i], seg = cheb(a, b);
+    if (rem <= seg) { const u = seg ? 1 - rem / seg : 0, e = snap(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u); return { pts: path.slice(0, i).concat([e]), end: e }; }
     rem -= seg;
   }
-  const a = path[0], b = path[1], seg = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  const e = [r1(a[0] - (b[0] - a[0]) / seg * rem), r1(a[1] - (b[1] - a[1]) / seg * rem)];
+  const a = path[0], b = path[1], seg = cheb(a, b) || 1;
+  const e = snap(a[0] - (b[0] - a[0]) / seg * rem, a[1] - (b[1] - a[1]) / seg * rem);
   if (folWall(a[0], a[1], e[0], e[1])) return { pts: [a], end: a };
   return { pts: [e], end: e };
 }
@@ -15156,16 +15161,18 @@ function folOnLeaderWalk(leadId) {
 }
 function folFlush() { if (!FOLQ.size) return; const qs = [...FOLQ]; FOLQ.clear(); for (const leadId of qs) folDrive(leadId); }
 // what the board sync brought in: followers replay a leader's fresh walk; following whose leader is gone clears itself
+let folFirstSnap = false;
 function folDiff(old, now) {
-  // a leader that is gone: one client clears the following (the GM, or the follower's owner when no GM is at the table)
-  const gmHere = S.peers.some(p => !p.isMe && p.by && roleOf(p.by) === 'owner' || (!p.isMe && p.by && roleOf(p.by) === 'co'));
+  // a leader that is gone: one client clears the following (the owner; a co-owner only when the owner is away)
+  const ownerHere = mode !== 'shared' || S.peers.some(p => !p.isMe && p.by && p.by === S.owner);
   for (const [id, s] of now) {
-    if (s.t === 'token' && s.fol && s.fol.lead && !now.has(s.fol.lead) && mayTouch(s) && !(s.gm && !amGM()) && (amGM() || !gmHere)) {
-      const { fol, ...rest } = S.shapes.get(id) || s; putShape(id, rest);
+    if (s.t === 'token' && s.fol && s.fol.lead && !now.has(s.fol.lead) && mayTouch(s) && !(s.gm && !amGM())) {
+      const mine = isOwner() || (amGM() && !ownerHere);
+      if (mine) { const { fol, ...rest } = S.shapes.get(id) || s; putShape(id, rest); }
     }
   }
   // the first snapshot (joining, reloading) has nothing to compare with: those walks are old news
-  if (!old || !old.size) return;
+  if (!folFirstSnap) { folFirstSnap = true; return; }
   for (const [id, s] of now) {
     if (s.t !== 'token' || !s.mv || !s.mv.k || !s.mv.at || Date.now() - s.mv.at > 15000) continue;
     const o = old.get(id);
@@ -15765,7 +15772,7 @@ function sysApply(e, n, kind) {
       let extra = '';
       if (cur <= 0 && d.hp > 0) {
         sheetCond(e, 'unconscious', 0);
-        if (sys === 'pf2e') { sheetCond(e, 'dying', 0); extra = ' — no longer dying'; }
+        if (sys === 'pf2e') { if ((+d.dying || 0) > 0) { d.wounded = Math.min(9, (+d.wounded || 0) + 1); extra = ` — no longer dying, Wounded ${d.wounded}`; } d.dying = 0; }
         if (sys === 'dnd5e') { d.ds_s = 0; d.ds_f = 0; extra = ' — back on their feet, death saves cleared'; }
       }
       return cap ? `+${n} → ${d.hp}/${cap}${extra}` : `+${n} → ${d.hp} hit points${extra}`;
@@ -15778,15 +15785,15 @@ function sysApply(e, n, kind) {
         return `Hit at 0 hit points: a death save failure (${d.ds_f}/3; a critical hit counts as two)` + (d.ds_f >= 3 ? ' — dead.' : '.');
       }
       if (sys === 'pf2e') {
-        const dy = Math.min(4, sheetCondV(e, 'dying') + 1); sheetCond(e, 'dying', dy);
-        return `Hit while dying → Dying ${dy}` + (dy >= 4 ? ' — dead.' : ' (a critical hit adds another).');
+        const lim = 4 - Math.min(3, sheetCondV(e, 'doomed')), dy = Math.min(lim, (+d.dying || 0) + 1); d.dying = dy;
+        return `Hit while dying → Dying ${dy}` + (dy >= lim ? ' — dead.' : ' (a critical hit adds another).');
       }
     }
     const cur = Math.max(0, hp0 - n);
     d.hp = cur;
     if (cur <= 0) {
       if (sys === 'dnd5e') { sheetCond(e, 'unconscious', 1); return `Down at 0 hit points — death saving throws.`; }
-      if (sys === 'pf2e') { const dy = 1 + sheetCondV(e, 'wounded'); sheetCond(e, 'dying', Math.min(4, dy)); sheetCond(e, 'unconscious', 1); return `Down at 0 hit points — Dying ${Math.min(4, dy)}.`; }
+      if (sys === 'pf2e') { const lim = 4 - Math.min(3, sheetCondV(e, 'doomed')), dy = Math.min(lim, 1 + (+d.wounded || 0)); d.dying = dy; sheetCond(e, 'unconscious', 1); return `Down at 0 hit points — Dying ${dy}` + (dy >= lim ? ' — dead.' : '.'); }
       sheetCond(e, 'unconscious', 1); return 'Down: unconscious.';
     }
     return `−${n} → ${cur}/${max}` + (+d.hptemp > 0 ? ` (+${d.hptemp} temp)` : '');
@@ -15834,7 +15841,8 @@ function sysApply(e, n, kind) {
       if (over > body) return `physical track full and ${over} over, past Body ${body} — dead.`;
       sheetCond(e, 'unconscious', 1); return `physical track full (${max}) — down and dying (${over} over; dead past ${body}).`;
     }
-    if (heal && val < max) sheetCond(e, 'unconscious', 0);
+    // up again only when neither track is full
+    if (heal && (+d.stun || 0) < 8 + Math.ceil((+d.willpower || 3) / 2) && (+d.phys || 0) < 8 + Math.ceil(body / 2)) sheetCond(e, 'unconscious', 0);
     return `${heal ? '+' : '−'}${n} ${k === 'stun' ? 'stun' : 'physical'} → ${max - val}/${max} condition`;
   }
   if (sys === 'savage') {
@@ -15883,7 +15891,14 @@ function applyTarget(shapeId, amount, kind, type) {
   const touched = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   const undo = () => {
     if (Date.now() - t0 > 10000) { toast('Too late to undo that.'); return; }
-    for (const k of touched) { if (before[k] === undefined) delete e.data[k]; else e.data[k] = JSON.parse(JSON.stringify(before[k])); }
+    for (const k of touched) {
+      if (k === 'conds' && before.conds && typeof before.conds === 'object' && e.data.conds && typeof e.data.conds === 'object') {
+        // conditions go back one by one, so ones someone else changed meanwhile stay
+        const c = { ...e.data.conds }, b = before.conds, a = after.conds || {};
+        for (const ck of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[ck]) !== JSON.stringify(b[ck]) && JSON.stringify(c[ck]) === JSON.stringify(a[ck])) { if (b[ck] === undefined) delete c[ck]; else c[ck] = JSON.parse(JSON.stringify(b[ck])); }
+        e.data.conds = c;
+      } else if (before[k] === undefined) delete e.data[k]; else e.data[k] = JSON.parse(JSON.stringify(before[k]));
+    }
     persistEnt(e); refreshEntWin(e.id, true); requestDraw(); renderLibrary(); toast('Undone.');
   };
   UNDO_LAST.set(shapeId + ':' + meId(), { undo, ts: t0, kind, n });
@@ -15962,7 +15977,11 @@ function targetStrip(m) {
           const w0 = +(e.data.wounds || 0);
           if (!doApply(id, n, 'damage', type)) return;
           const back = Math.min(savageSoak(e), Math.max(0, (+e.data.wounds || 0) - w0));
-          if (back > 0) { e.data.wounds = Math.max(0, (+e.data.wounds || 0) - back); persistEnt(e); refreshEntWin(e.id, true); toast(`Soaked ${back} wound${back > 1 ? 's' : ''}.`); }
+          if (back > 0) {
+            const gained = Math.max(0, (+e.data.wounds || 0) - w0);
+            e.data.wounds = Math.max(0, (+e.data.wounds || 0) - back);
+            if (back >= gained && gained > 0) sheetCond(e, 'shaken', 0);   // every wound of that hit soaked: no longer Shaken
+            persistEnt(e); refreshEntWin(e.id, true); toast(`Soaked ${back} wound${back > 1 ? 's' : ''}.`); }
           paint();
         }));
       } else {
