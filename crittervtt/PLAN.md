@@ -34,14 +34,14 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [x] Mockup approved: picker with four duration tiles; reminder card with coloured rows
 
 ## 3. Elevation
-- [ ] `shape.elev` in the table's distance unit, grid steps; Alt+wheel and PgUp/PgDn on desktop; −/+ in the long-press menu on phones
-- [ ] Badge "↑ 30" / "↓ 10" on the token's edge
-- [ ] Flying: token drawn lifted (up to ⅓ square) and slightly larger, with a soft shadow on its true square; both scale with height
-- [ ] Below: drawn smaller, faded, dashed rim
-- [ ] Reduce motion: no lift; shadow + badge only
-- [ ] Grab by the drawn token or its shadow; the shadow square is the true position
-- [ ] Ruler and turn-reminder range count height with the table's diagonal rule
-- [ ] Not in scope: templates, auras, lighting, walls ignore elevation
+- [x] `shape.elev` in the table's distance unit, grid steps; Alt+wheel and PgUp/PgDn on desktop; −/+ in the long-press menu on phones
+- [x] Badge "↑ 30" / "↓ 10" on the token's edge
+- [x] Flying: token drawn lifted (up to ⅓ square) and slightly larger, with a soft shadow on its true square; both scale with height
+- [x] Below: drawn smaller, faded, dashed rim
+- [x] Reduce motion: no lift; shadow + badge only
+- [x] Grab by the drawn token or its shadow; the shadow square is the true position
+- [x] Ruler and turn-reminder range count height with the table's diagonal rule (the reminder card shows durations, not ranges — height counts in the move ruler and the measure tools)
+- [x] Not in scope: templates, auras, lighting, walls ignore elevation
 
 ## 4. Follow the leader
 - [ ] Long-press → "Follow…" → pick a leader; players for their own tokens, GM for any / several ("Party follows …")
