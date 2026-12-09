@@ -45,3 +45,27 @@ Found while testing the GM request helper: opening the table in a second owner t
 - A: leave it for now, look at it in a later pass (**recommended**)
 - B: fix it on t7-shops now
 Waiting on it: nothing.
+
+## T8a cards: approve the card tray as built
+PLAN asks for final approval of the tray on the built version (desktop: hand fan at the bottom with small deck/discard stacks and one tab per deck; phone: a strip above the dice bar that opens into a sheet with two rows). The PLAN box stays unticked until you OK it.
+- A: approve as built (**recommended** once you've looked at it)
+- B: send changes to the look
+Waiting on it: only that PLAN box.
+
+## T8a cards: who writes the piles
+Every pile change (deck, discard and hands) goes through the GM request helper (`askGM('cards', …)`): the elected GM tab writes all piles of a move, plus the board card and the chat line, in one batch. With no GM tab online the cards are read-only ("Waiting for the GM").
+- A: the GM tab writes every pile, hands included (**recommended**: one writer per move, so a card can't be in two places)
+- B: players write their own hand directly when no other pile is involved (sort, reorder); faster, but splits moves across writers
+Waiting on it: nothing (built as A; sorting is local only).
+
+## T8a cards: shape field name
+The brief and PLAN say board cards are shapes with `kind: 'card'`. Every board shape here uses `t` for its type (`t: 'token'`, `t: 'note'`), so cards are `t: 'card'`.
+- A: keep `t: 'card'` (**recommended**: matches every other shape and the existing checks)
+- B: add a `kind` field as well
+Waiting on it: nothing.
+
+## T8a cards: live drag view
+A card dragged on the board shows to others through the existing drawing preview (presence, at the cursor rate, only while someone else is there); only the drop is written.
+- A: keep (**recommended**)
+- B: no live view, others see the card jump
+Waiting on it: nothing.

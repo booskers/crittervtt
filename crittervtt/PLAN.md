@@ -92,23 +92,23 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - Savage Worlds initiative keeps `TRN.deck` and its logic untouched; only its cards are drawn with the engine's 52 faces
 
 ### 8a. Engine and play
-- [ ] Pile docs + single-writer request path (GM / owner fallback, read-only when neither is online)
+- [x] Pile docs + single-writer request path (GM / owner fallback, read-only when neither is online)
 - [ ] Played cards are board shapes: `kind: 'card'` via `putShape` with `{design, card, faceUp, owner}`; drag, rotate (tap), layers, scene, undo
 - [ ] Card tray: desktop bottom fan (hand) + small stacks for deck/discard; phone collapsed strip → swipeable sheet (like the dice panel); layout direction OK'd from a rough sketch (2026-12-09: board cards, shared pile, count badges, tray with deck tabs, phone strip); final approval on the built version with critter-design tokens
 - [ ] Built-in designs: standard 52 + 2 jokers, 78-card tarot — our own simple faces (pips + design-system icons), no borrowed art
-- [ ] Requests carry an id (a retry never applies twice); no answer in ~5 s → the card snaps back with "GM didn't answer"; lobby owner takes over as writer
-- [ ] A card move writes the pile doc and the card shape in one batch; scene undo restores both together (no duplicates); Rewind restores piles + shapes together
+- [x] Requests carry an id (a retry never applies twice); no answer in ~5 s → the card snaps back with "GM didn't answer"; lobby owner takes over as writer
+- [x] A card move writes the pile doc and the card shape in one batch; scene undo restores both together (no duplicates); Rewind restores piles + shapes together
 - [ ] Face-down board cards: only the owner or GM may flip or peek; everyone else sees the back
 - [ ] Several decks per table: named piles, tray tabs per deck
 - [ ] Leaving or removed players: their piles stay, keyed by player id (`meId()`, never `S.uid`); GM gets "Return to deck"
 - [ ] Solo browser mode (no lobby) works through the `persistEnt` solo store; own client writes every pile
 - [ ] Accessibility: keyboard hand (arrows, Enter to play), screen-reader names ("Queen of hearts, face up"), four-colour suit option, shuffle/deal animations respect reduce motion
-- [ ] Check: two clients draw from one shared pile at the same moment → no duplicate; GM goes offline → owner fallback / read-only; tray at 375×812
+- [x] Check: two clients draw from one shared pile at the same moment → no duplicate; GM goes offline → owner fallback / read-only; tray at 375×812
 - [ ] Deck actions: shuffle, draw N, deal N to people, peek top N (owner/GM), put back top/bottom, reset (gather + reshuffle), search (owner/GM, logged)
 - [ ] Hand actions: play to board face-up/down, discard, give to a person, reveal to all / one person, sort
 - [ ] Board card actions: flip, rotate 90°, move, return to hand, discard, back onto deck (top / bottom / shuffled in)
 - [ ] Discard: anyone looks through; owner/GM takes a card back; reshuffle into the deck
-- [ ] Permissions: GM may act on any pile; players on their own piles and on shared piles when "Players draw freely" is on (per shared pile, default on)
+- [x] Permissions: GM may act on any pile; players on their own piles and on shared piles when "Players draw freely" is on (per shared pile, default on)
 - [ ] Chat card lines: draws, deals, plays and reveals (card face inline, click to enlarge), searches, peeks, gives, discards from hand, resets; not sorting, board moves/rotations or private flips
 - [ ] Savage Worlds initiative shows its dealt cards with the 52 faces (turn order + small reveal)
 - [ ] Card shapes ignore walls, lights, elevation, follow and targeting, and stay out of the keyboard token list; fog hides them like drawings
@@ -120,8 +120,8 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - [ ] Piles: flat with faked depth — deck = top back + 1–4 offset edges by count + count chip; empty = dashed slot; discard = top face-up, slightly rotated, earlier edges peeking; short riffle on shuffle (off with reduce motion); shared piles can sit on the board as one object (deck + discard), personal piles stay in the tray; no 3D (board is 2D canvas, three.js stays Camp-only)
 - [ ] Big hands: fan overlaps tighter past ~10 cards, hover/tap enlarges; past ~20 the hand scrolls sideways; phone sheet shows two rows
 - [ ] GM "Clear cards": all board cards on the current scene go back to their discards in one undoable step
-- [ ] Fair shuffle: Fisher–Yates with `crypto.getRandomValues`, run by the pile's writer
-- [ ] Dev-build invariant: cards across a design's piles + board cards = deck size; warn on mismatch
+- [x] Fair shuffle: Fisher–Yates with `crypto.getRandomValues`, run by the pile's writer
+- [x] Dev-build invariant: cards across a design's piles + board cards = deck size; warn on mismatch
 - [ ] Piles and board cards save with the table; in a campaign a player's hand carries to the next session; temporary lobbies discard everything
 - [ ] Card drags behave like token drags: only the final position is written; live movement at the ~8/s cursor rate, only when someone else is present
 - [ ] Discoverability: one hands-on tour step, help/command-list entry, CHANGELOG line, website feature line

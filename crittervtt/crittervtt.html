@@ -2090,6 +2090,45 @@ body.mob.chatoff #panel{transform:none;pointer-events:auto}
 .btn.danger:hover{background:#c9353b;filter:brightness(1.08)}
 .btn.danger:active{filter:brightness(.94)}
 .obui{margin-top:10px}
+/* cards: the tray above the chat, cards on the chat, the turn-order face */
+.ctray{position:fixed;left:72px;bottom:calc(64px + var(--sab,env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 72px - 420px);z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--panel);border-radius:10px;box-shadow:var(--shadow);--cw:90px}
+.ctray.shut{padding:4px 8px 4px 4px}
+.ctray .ctop{display:flex;align-items:center;gap:6px;min-width:0}
+.ctray .ccount{font-size:13px;color:var(--muted)}
+.ctray .ctabs{display:flex;gap:4px;overflow-x:auto;min-width:0;align-items:center}
+.ctray .ctab{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;display:flex;gap:6px;align-items:center;min-height:32px}
+.ctray .ctab[aria-selected="true"]{background:var(--panel2,rgba(127,127,127,.15));color:var(--text)}
+.ctray .cbody{display:flex;gap:12px;align-items:flex-end;min-width:0}
+.ctray .cstack{position:relative;width:var(--cw);height:calc(var(--cw)*1.4);flex:none;border:0;padding:0;background:transparent;cursor:pointer;border-radius:6px}
+.ctray .cstack .cimg,.ctray .cslot{position:absolute;inset:0;width:100%;height:100%;border-radius:6px}
+.ctray .cslot{border:2px dashed var(--line);box-sizing:border-box}
+.ctray .cunder{position:absolute;inset:0;border-radius:6px;background:#fbfaf6;box-shadow:0 1px 2px rgba(0,0,0,.35);transform:translate(calc(var(--i)*2px),calc(var(--i)*-2px))}
+.ctray .cnum{position:absolute;right:-6px;bottom:-6px;min-width:22px;padding:1px 6px;border-radius:11px;background:var(--accent);color:var(--on-accent,#fff);font-size:12px;font-weight:700;box-sizing:border-box;text-align:center}
+.ctray .chand{display:flex;align-items:flex-end;min-width:0;padding:10px 6px 2px;overflow-x:auto;overflow-y:visible}
+.ctray .chand .hcard{width:var(--cw);flex:none;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:grab;transition:transform .12s ease;touch-action:none}
+.ctray .chand .hcard+.hcard{margin-left:var(--ov)}
+.ctray .chand .hcard:hover,.ctray .chand .hcard:focus-visible{transform:translateY(-10px) scale(1.12);z-index:200!important;outline:none}
+.ctray .chand .hcard:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+.ctray .chand .hcard.lifted{opacity:.3}
+.ctray .cempty{align-self:center;max-width:220px}
+.cimg{display:block;user-select:none}
+.cfloat{position:fixed;z-index:60;pointer-events:none;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:width .15s ease}
+.cfloat.instant{transition:none}
+.cseat{display:inline-flex;align-items:center;gap:3px;margin-left:6px;border:0;border-radius:10px;padding:1px 7px;background:var(--panel2,rgba(127,127,127,.18));color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.cseat svg{width:13px;height:13px}
+.chatcards{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chatcard{border:0;padding:0;background:transparent;cursor:zoom-in;border-radius:5px}
+.chatcard .cimg{width:56px;border-radius:5px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.cardsdlg .clook{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px;max-height:min(60vh,520px);overflow:auto;padding:2px}
+.cardsdlg .clookit{display:flex;flex-direction:column;gap:6px;align-items:center}
+.cardsdlg .clookit .cimg{width:90px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.cardsdlg .czoom{width:min(250px,70vw);margin:0 auto;border-radius:12px}
+.tval .tcard{width:26px;border-radius:3px;display:inline-block;vertical-align:middle}
+body.mob .ctray{left:8px;right:auto;max-width:calc(100vw - 16px);bottom:calc(var(--sheet-h,160px) + 64px);--cw:64px}
+body.mob .ctray .cbody{flex-wrap:wrap}
+body.mob .ctray .chand{flex-basis:100%;order:3}
+@media (pointer:coarse){.ctray .ctop .icon-btn,.ctray .ctab{min-width:44px;min-height:44px}}
+@media (prefers-reduced-motion:reduce){.ctray .chand .hcard,.cfloat{transition:none}}
 </style>
 <a class="skiplink" href="#quick" data-skip="#quick">Skip to the dice and chat</a><a class="skiplink" href="#tokList" data-skip="#tokList">Skip to the tokens on the board</a>
 <div id="splash" role="status" aria-label="Critter VTT is starting"><div class="splashin"><div class="splashmark"><svg class="logo-svg splashlogo" viewBox="0 0 1451 330" aria-hidden="true" style="fill-rule:evenodd;clip-rule:evenodd"><g transform="matrix(1,0,0,1,-172.125294,-523.908812)"><g transform="matrix(0.700363,0,0,0.700363,-224.411329,279.420451)"><path class="logo-mark" d="M626.242,752.16C629.555,754.073 631.818,757.388 632.393,761.169C632.969,764.951 631.793,768.789 629.199,771.6C619.422,782.22 616.903,795.12 616.008,800.929C615.233,805.952 615.131,810.019 615.117,810.083C614.877,811.2 614.813,812.369 614.396,813.432C614.21,813.907 613.104,816.728 610.267,818.28C605.804,820.72 602.153,817.581 601.624,817.126C600.79,816.409 600.064,815.541 599.513,814.589C598.466,812.778 598.546,812.729 598.174,810.672C593.987,787.487 598.333,769.213 606.12,755.315C607.753,752.376 610.499,750.216 613.739,749.319C616.98,748.422 620.445,748.864 623.358,750.545C624.312,751.045 625.272,751.6 626.242,752.16ZM923.514,752.16C924.485,751.6 925.445,751.045 926.399,750.545C929.311,748.864 932.777,748.422 936.018,749.319C939.258,750.216 942.004,752.376 943.637,755.315C951.424,769.213 955.77,787.487 951.583,810.672C951.211,812.729 951.29,812.778 950.243,814.589C949.693,815.541 948.967,816.409 948.133,817.126C947.604,817.581 943.953,820.72 939.49,818.28C936.653,816.728 935.547,813.907 935.361,813.432C934.944,812.369 934.88,811.2 934.639,810.083C934.626,810.019 934.524,805.952 933.749,800.929C932.854,795.12 930.335,782.22 920.558,771.6C917.963,768.789 916.788,764.951 917.363,761.169C917.939,757.388 920.202,754.073 923.514,752.16ZM747.464,740.806C753.498,743.376 759.965,745.124 766.724,745.91L766.724,756.766C766.724,758.172 767.283,759.521 768.277,760.515C769.271,761.509 770.62,762.068 772.026,762.068L777.782,762.068C779.188,762.068 780.537,761.509 781.531,760.515C782.525,759.521 783.084,758.172 783.084,756.766L783.084,745.91C789.843,745.124 796.31,743.376 802.344,740.806L807.473,749.69C808.176,750.908 809.334,751.796 810.692,752.16C812.05,752.524 813.497,752.333 814.715,751.63L819.701,748.752C820.918,748.049 821.807,746.891 822.171,745.533C822.535,744.175 822.344,742.728 821.641,741.51L816.545,732.683C825.376,726.158 832.625,717.613 837.608,707.732L855.489,707.732C858.786,707.732 861.759,709.715 863.026,712.758C864.293,715.802 863.605,719.308 861.283,721.648L780.672,802.844C779.139,804.388 777.054,805.256 774.878,805.256C772.703,805.256 770.618,804.388 769.085,802.844L688.474,721.648C686.152,719.308 685.464,715.802 686.731,712.758C687.998,709.715 690.971,707.732 694.268,707.732L712.2,707.732C717.183,717.613 724.432,726.158 733.263,732.683L728.167,741.51C727.464,742.728 727.273,744.175 727.637,745.533C728.001,746.891 728.89,748.049 730.107,748.752L735.093,751.63C736.311,752.333 737.758,752.524 739.116,752.16C740.474,751.796 741.632,750.908 742.335,749.69L747.464,740.806ZM706.361,691.322L681.436,691.322C678.607,691.322 675.979,689.857 674.492,687.45C673.004,685.043 672.869,682.038 674.134,679.507L767.577,492.622C768.959,489.856 771.786,488.109 774.878,488.109C777.971,488.109 780.797,489.856 782.18,492.622L875.623,679.507C876.888,682.038 876.753,685.043 875.265,687.45C873.778,689.857 871.15,691.322 868.321,691.322L843.447,691.322C844.518,686.452 845.082,681.394 845.082,676.204C845.082,637.472 813.636,606.026 774.904,606.026C736.172,606.026 704.726,637.472 704.726,676.204C704.726,681.394 705.29,686.452 706.361,691.322ZM610.538,450.829C606.849,450.814 603.628,448.328 602.68,444.763C601.732,441.197 603.293,437.439 606.488,435.595L754.427,350.182C756.953,348.724 760.065,348.724 762.591,350.182C765.117,351.64 766.673,354.335 766.673,357.252L766.673,443.238C766.673,445.408 765.809,447.49 764.271,449.022C762.733,450.554 760.648,451.41 758.478,451.401L610.538,450.829ZM783.084,357.252C783.084,354.335 784.64,351.64 787.166,350.182C789.692,348.724 792.804,348.724 795.329,350.182L944.371,436.231C947.571,438.079 949.131,441.845 948.175,445.414C947.219,448.983 943.984,451.465 940.289,451.465L791.248,451.465C786.739,451.465 783.084,447.81 783.084,443.301L783.084,357.252ZM967.749,526.062C969.121,522.354 972.953,520.163 976.845,520.86C980.737,521.557 983.569,524.942 983.569,528.896L983.569,683.158C983.569,685.323 982.709,687.399 981.178,688.93C979.647,690.461 977.571,691.322 975.406,691.322L918.318,691.322C915.647,691.322 913.145,690.015 911.619,687.822C910.092,685.63 909.735,682.83 910.662,680.324L967.749,526.062ZM939.428,707.732C943.123,707.732 946.357,710.214 947.314,713.783C948.27,717.352 946.71,721.119 943.51,722.966L854.931,774.107C851.388,776.153 846.878,775.26 844.381,772.019C841.885,768.778 842.173,764.189 845.056,761.286L895.828,710.144C897.361,708.601 899.446,707.732 901.622,707.732L939.428,707.732ZM704.701,761.286C707.584,764.189 707.872,768.778 705.376,772.019C702.879,775.26 698.369,776.153 694.826,774.107L606.247,722.966C603.047,721.119 601.487,717.352 602.443,713.783C603.399,710.214 606.634,707.732 610.329,707.732L648.135,707.732C650.311,707.732 652.396,708.601 653.929,710.144L704.701,761.286ZM574.351,691.322C572.186,691.322 570.11,690.461 568.579,688.93C567.048,687.399 566.187,685.323 566.187,683.158L566.187,528.896C566.187,524.942 569.02,521.557 572.912,520.86C576.804,520.163 580.635,522.354 582.008,526.062L639.095,680.324C640.022,682.83 639.665,685.63 638.138,687.822C636.612,690.015 634.11,691.322 631.438,691.322L574.351,691.322ZM664.498,662.083C663.043,664.993 659.999,666.761 656.751,666.584C653.502,666.406 650.669,664.317 649.54,661.265L581.777,478.155C580.848,475.644 581.209,472.838 582.743,470.644C584.276,468.45 586.788,467.148 589.465,467.158L748.475,467.774C751.299,467.785 753.917,469.254 755.397,471.659C756.876,474.064 757.008,477.063 755.746,479.588L664.498,662.083ZM960.058,467.876C962.729,467.876 965.231,469.183 966.758,471.375C968.284,473.567 968.641,476.368 967.714,478.873L900.217,661.265C899.088,664.317 896.255,666.406 893.006,666.584C889.757,666.761 886.714,664.993 885.259,662.083L794.062,479.691C792.797,477.16 792.932,474.154 794.42,471.748C795.907,469.341 798.535,467.876 801.364,467.876L960.058,467.876ZM774.904,619.686C799.201,619.686 818.927,639.412 818.927,663.709C818.927,688.006 799.201,707.732 774.904,707.732C750.607,707.732 730.881,688.006 730.881,663.709C730.881,639.412 750.607,619.686 774.904,619.686Z" style="fill:var(--logo-c,#ff5c00);"/><g transform="matrix(1,0,0,1,191.716502,-107.178037)"><path d="M1008.218,831.246C986.103,831.246 966.179,826.291 948.445,816.382C930.712,806.472 916.786,792.911 906.668,775.699C896.549,758.487 891.49,739.137 891.49,717.648C891.49,696.159 896.549,676.809 906.668,659.597C916.786,642.385 930.66,628.824 948.289,618.914C965.918,609.005 985.686,604.05 1007.592,604.05C1026.368,604.05 1043.632,607.753 1059.384,615.159C1075.135,622.565 1088.331,632.945 1098.971,646.297C1109.611,659.649 1116.704,674.983 1120.251,692.3L1071.432,692.3C1067.051,678.739 1059.279,668.099 1048.118,660.379C1036.956,652.66 1023.76,648.801 1008.53,648.801C995.596,648.801 984.017,651.669 973.794,657.406C963.571,663.144 955.643,671.228 950.01,681.66C944.377,692.091 941.561,704.087 941.561,717.648C941.561,731.209 944.429,743.205 950.167,753.636C955.904,764.068 963.884,772.152 974.107,777.89C984.33,783.627 996.013,786.495 1009.156,786.495C1025.012,786.495 1038.625,782.375 1049.995,774.134C1061.366,765.893 1069.033,754.68 1072.997,740.493L1121.503,740.493C1118.165,758.226 1111.228,773.978 1100.692,787.747C1090.156,801.517 1076.909,812.209 1060.948,819.824C1044.988,827.439 1027.411,831.246 1008.218,831.246Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1148.729,669.142L1192.541,669.142C1192.332,675.401 1191.446,681.503 1189.881,687.449C1188.316,693.395 1185.761,700.54 1182.214,708.886L1196.609,715.144C1201.825,698.663 1208.658,686.875 1217.107,679.782C1225.556,672.689 1237.083,669.142 1251.687,669.142C1256.068,669.142 1259.406,669.246 1261.701,669.455L1261.701,712.641C1255.442,712.224 1250.957,712.015 1248.245,712.015C1229.051,712.015 1215.386,716.292 1207.249,724.846C1199.113,733.399 1195.044,747.378 1195.044,766.78L1195.044,827.178L1148.729,827.178L1148.729,669.142Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1282.356,669.142L1328.671,669.142L1328.671,827.178L1282.356,827.178L1282.356,669.142ZM1278.287,595.287L1331.801,595.287L1331.801,642.229L1278.287,642.229L1278.287,595.287Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1470.434,826.552C1459.377,827.595 1450.197,828.117 1442.895,828.117C1427.457,828.117 1415.252,826.083 1406.281,822.014C1397.31,817.946 1390.842,811.583 1386.879,802.925C1382.915,794.267 1380.933,782.636 1380.933,768.032L1380.933,707.634L1353.081,707.634L1353.081,669.455C1362.886,669.455 1370.345,668.151 1375.456,665.543C1380.568,662.935 1384.114,658.45 1386.096,652.086C1388.078,645.723 1389.069,636.387 1389.069,624.078L1434.133,624.078C1433.298,635.761 1430.847,644.68 1426.779,650.835C1422.711,656.989 1415.356,663.092 1404.716,669.142L1411.601,681.347C1420.572,676.34 1429.022,673.001 1436.949,671.332C1444.877,669.663 1455.726,668.933 1469.495,669.142L1469.495,707.634L1427.248,707.634L1427.248,766.154C1427.248,774.291 1428.917,780.028 1432.255,783.366C1435.593,786.704 1441.852,788.373 1451.032,788.373C1455.204,788.373 1461.672,787.852 1470.434,786.808L1470.434,826.552Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1605.939,826.552C1594.881,827.595 1585.702,828.117 1578.4,828.117C1562.961,828.117 1550.756,826.083 1541.785,822.014C1532.814,817.946 1526.347,811.583 1522.383,802.925C1518.419,794.267 1516.437,782.636 1516.437,768.032L1516.437,707.634L1488.585,707.634L1488.585,669.455C1498.391,669.455 1505.849,668.151 1510.96,665.543C1516.072,662.935 1519.619,658.45 1521.601,652.086C1523.582,645.723 1524.573,636.387 1524.573,624.078L1569.637,624.078C1568.803,635.761 1566.351,644.68 1562.283,650.835C1558.215,656.989 1550.861,663.092 1540.221,669.142L1547.105,681.347C1556.076,676.34 1564.526,673.001 1572.454,671.332C1580.382,669.663 1591.23,668.933 1605,669.142L1605,707.634L1562.753,707.634L1562.753,766.154C1562.753,774.291 1564.422,780.028 1567.76,783.366C1571.098,786.704 1577.357,788.373 1586.536,788.373C1590.709,788.373 1597.176,787.852 1605.939,786.808L1605.939,826.552Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1713.278,831.246C1696.379,831.246 1681.201,827.647 1667.745,820.45C1654.288,813.252 1643.753,803.394 1636.138,790.877C1628.523,778.359 1624.715,764.172 1624.715,748.316C1624.715,732.461 1628.523,718.222 1636.138,705.6C1643.753,692.978 1654.34,683.12 1667.901,676.027C1681.462,668.933 1696.692,665.387 1713.591,665.387C1730.699,665.387 1746.033,668.985 1759.594,676.183C1773.155,683.381 1783.69,693.291 1791.201,705.913C1798.712,718.535 1802.467,732.774 1802.467,748.629C1802.467,753.219 1802.154,757.913 1801.528,762.712L1669.779,762.712C1671.865,772.726 1676.82,780.758 1684.644,786.808C1692.467,792.859 1702.012,795.884 1713.278,795.884C1721.623,795.884 1729.134,794.267 1735.81,791.033C1742.486,787.799 1747.91,783.157 1752.083,777.107L1798.086,777.107C1791.827,793.797 1781.135,806.993 1766.009,816.694C1750.883,826.396 1733.306,831.246 1713.278,831.246ZM1758.029,734.234C1755.734,723.803 1750.623,715.562 1742.695,709.511C1734.767,703.461 1725.066,700.436 1713.591,700.436C1702.116,700.436 1692.467,703.513 1684.644,709.668C1676.82,715.822 1671.761,724.011 1669.466,734.234L1758.029,734.234Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1830.632,669.142L1874.444,669.142C1874.235,675.401 1873.348,681.503 1871.784,687.449C1870.219,693.395 1867.663,700.54 1864.117,708.886L1878.512,715.144C1883.728,698.663 1890.56,686.875 1899.01,679.782C1907.459,672.689 1918.986,669.142 1933.59,669.142C1937.971,669.142 1941.309,669.246 1943.604,669.455L1943.604,712.641C1937.345,712.224 1932.86,712.015 1930.148,712.015C1910.954,712.015 1897.289,716.292 1889.152,724.846C1881.016,733.399 1876.947,747.378 1876.947,766.78L1876.947,827.178L1830.632,827.178L1830.632,669.142Z" style="fill:currentColor;fill-rule:nonzero;"/></g></g><g transform="matrix(0.695626,0,0,0.791371,318.811656,-19.428206)"><path d="M1825.63,817.365C1852.55,817.365 1874.406,836.577 1874.406,860.24L1874.406,975.559C1874.406,999.222 1852.55,1018.434 1825.63,1018.434L1485.36,1018.434C1458.44,1018.434 1436.584,999.222 1436.584,975.559L1436.584,860.24C1436.584,836.577 1458.44,817.365 1485.36,817.365L1825.63,817.365Z" style="fill:var(--logo-c,#ff5c00);"/></g><g transform="matrix(0.778264,0,0,0.778264,197.923318,9.407861)"><path d="M1504.81,850.241L1527.447,850.241C1534.028,867.175 1538.788,879.766 1541.727,888.014C1544.667,896.262 1546.685,902.974 1547.781,908.151C1548.878,913.328 1549.558,918.812 1549.821,924.603L1556.007,924.603C1556.27,918.812 1556.95,913.328 1558.047,908.151C1559.144,902.974 1561.162,896.262 1564.101,888.014C1567.041,879.766 1571.801,867.175 1578.382,850.241L1600.887,850.241L1564.43,942.371L1541.267,942.371L1504.81,850.241Z" style="fill:white;fill-rule:nonzero;"/><path d="M1633.659,868.667L1604.836,868.667L1604.836,850.241L1683.014,850.241L1683.014,868.667L1654.191,868.667L1654.191,942.371L1633.659,942.371L1633.659,868.667Z" style="fill:white;fill-rule:nonzero;"/><path d="M1715.917,868.667L1687.094,868.667L1687.094,850.241L1765.272,850.241L1765.272,868.667L1736.449,868.667L1736.449,942.371L1715.917,942.371L1715.917,868.667Z" style="fill:white;fill-rule:nonzero;"/></g></g></svg><span class="alpha">Alpha</span></div><p class="splashsub">Open source Virtual Table Top System</p><div class="splashbar"><span></span></div></div></div>
@@ -3192,11 +3231,12 @@ function putShape(id, data) {
     if (data.gm === undefined && data.t !== 'wall' && data.t !== 'light' && typeof gmLayer !== 'undefined' && gmLayer && isHost()) data = { ...data, gm: true };
   }
   S.shapes.set(id, data); reorder(); requestDraw();
-  if (shared()) db.doc(lobbyPath() + '/shapes/' + id).set(data).catch(writeErr); else saveLocalShapes();
+  if (shared()) { const w = db.doc(lobbyPath() + '/shapes/' + id).set(data); w.catch(writeErr); return w; } else saveLocalShapes();
+  return null;
 }
 function removeShape(id) {
   shapePend.delete(id); S.shapes.delete(id); if (S.selIds) S.selIds.delete(id); if (S.sel === id) S.sel = [...(S.selIds || [])][0] || null; reorder(); requestDraw();
-  if (shared()) db.doc(lobbyPath() + '/shapes/' + id).delete().catch(writeErr); else {
+  if (shared()) { const w = db.doc(lobbyPath() + '/shapes/' + id).delete(); w.catch(writeErr); return w; } else {
     // solo: followers whose leader is gone stop following (on a table the sync clears it for everyone)
     for (const [fid, f] of [...S.shapes]) if (f.t === 'token' && f.fol && f.fol.lead === id) { const { fol, ...rest } = f; putShape(fid, rest); }
     saveLocalShapes();
@@ -3347,7 +3387,7 @@ function clearTableLeftovers() {
   renderChatBar();
 }
 // playing on this computer, a new table replaces the one that was here: every piece of it goes
-const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters'];
+const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
   leaveLobby();
@@ -3675,6 +3715,7 @@ function renderSeats() {
     if (mode === 'shared' && rl !== 'player') { const h = el('span', 'host role-' + rl, rl === 'owner' ? 'owner' : rl === 'co' ? 'co-owner' : 'watching'); h.title = rl === 'owner' ? 'Lobby owner' : ROLES[rl]; chip.append(h); }
     if (p.me) { chip.type = 'button'; chip.title = 'Change your name or token'; chip.append(el('span', 'you', 'you')); chip.onclick = () => openOnboard(true); }
     else if (p.uid && mode === 'shared') { chip.style.cursor = 'pointer'; chip.title = `Whisper to ${p.name}`; chip.tabIndex = 0; chip.setAttribute('role', 'button'); const who = whoOf(p.uid) || 'u_' + p.uid; chip.onclick = () => openThread(who); chip.onkeydown = e => { if (e.key === 'Enter') openThread(who); }; }
+    { const who = p.me ? meId() : p.uid && whoOf(p.uid); if (who) cardSeatBadge(chip, who); }
     box.append(chip);
   }
   if (!box.children.length) box.append(el('span', 'pempty', 'Nobody has sat down yet.'));
@@ -3894,6 +3935,7 @@ function renderEntryCore(m, fresh) {
       if (m.undone) body.append(el('span', 'badge tone-info', 'Undone'));
       else if (amGM()) { const u = el('button', 'btn small ghost'); u.type = 'button'; u.innerHTML = icon('anticlockwise-rotation'); u.append('Undo'); u.title = m.shop.t === 'buy' ? 'Money back, the item off the sheet, the stock back' : 'The item back on the sheet, the money back to the shop'; u.onclick = () => shopUndo(m, u); body.append(u); }
     }
+    { const cc = chatCards(m); if (cc) body.append(cc); }
     if (m.loot) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('open-treasure-chest'); b.append('Open the party purse'); b.onclick = openPurse; body.append(b); }
     if (m.shopOpen && SHOP.open) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('coins'); b.append('Go to the shop'); b.onclick = openShop; body.append(b); }
     row.append(el('span')); chatEntryDraggable(row, m, (face || prof).name); return row;
@@ -5008,6 +5050,7 @@ function validShape(s) {
   if (['line', 'arrow', 'rect', 'ellipse'].includes(s.t)) return Array.isArray(s.a) && s.a.length === 4 && s.a.every(fin);
   if (s.t === 'token') return fin(s.x) && fin(s.y) && fin(s.r) && s.r >= 6 && s.r <= 200 && typeof s.name === 'string';
   if (s.t === 'text') return typeof s.text === 'string' && fin(s.x) && fin(s.y) && fin(s.size) && s.size > 2 && s.size < 400;
+  if (s.t === 'card') return fin(s.x) && fin(s.y) && fin(s.cs) && s.cs >= 1 && s.cs <= 6 && typeof s.card === 'string' && typeof s.deck === 'string';
   // a note pinned to the board; walls and lights from the scene builder
   if (s.t === 'note') return fin(s.x) && fin(s.y) && typeof s.nid === 'string';
   // a wall is one segment, or (plain walls and glass, from map imports) a run of connected points in one row
@@ -5272,6 +5315,7 @@ function drawShape(s, alpha) {
     ctx.font = `600 13px ${FONT.b}`; ctx.fillStyle = T.ink; ctx.textBaseline = 'top'; ctx.fillText(clampStr(s.name, 24), s.x, s.y + s.r + 4);
   } else if (s.t === 'note') { drawBoardNote(s);
   } else if (s.t === 'wall' || s.t === 'light') { drawBuilderShape(s);
+  } else if (s.t === 'card') { drawBoardCard(s);
   } else if (s.t === 'text') {
     ctx.font = `500 ${s.size}px ${CANVAS_FONT}`; ctx.textBaseline = 'top';
     s.text.slice(0, 2000).split('\n').forEach((ln, i) => ctx.fillText(ln, s.x, s.y + i * s.size * 1.2));
@@ -5285,6 +5329,7 @@ function bbox(s) {
     return { x: s.x - Math.max(SQ / 2, r), y: top, w: Math.max(SQ, r * 2), h: s.y + SQ / 2 + 18 - top };
   }
   if (s.t === 'note') return { x: s.x - 22, y: s.y - 26, w: 44, h: 70 };
+  if (s.t === 'card') { const [w, h] = cardWH(s); return { x: s.x - w / 2, y: s.y - h / 2, w, h }; }
   if (s.t === 'light') return { x: s.x - 16, y: s.y - 16, w: 32, h: 32 };
   if (s.t === 'pen') {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -5308,6 +5353,7 @@ function segDist(px, py, x1, y1, x2, y2) {
 function hit(s, p, extra) {
   if (!validShape(s)) return false;
   const tol = s.w / 2 + extra;
+  if (s.t === 'card') { const [w, h] = cardWH(s); return Math.abs(p.x - s.x) <= w / 2 + extra && Math.abs(p.y - s.y) <= h / 2 + extra; }
   if (s.t === 'pen') {
     const q = s.pts; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= tol;
     for (let i = 0; i < q.length - 2; i += 2) if (segDist(p.x, p.y, q[i], q[i + 1], q[i + 2], q[i + 3]) <= tol) return true;
@@ -5344,7 +5390,7 @@ function topHit(p, extra) {
 function translated(s, dx, dy) {
   if (s.t === 'pen') return { ...s, pts: s.pts.map((v, i) => r1(v + (i % 2 ? dy : dx))) };
   if (s.t === 'token') { const { mv, ...r } = s; return { ...r, x: r1(s.x + dx), y: r1(s.y + dy) }; }
-  if (s.t === 'text' || s.t === 'note' || s.t === 'light') return { ...s, x: r1(s.x + dx), y: r1(s.y + dy) };
+  if (s.t === 'text' || s.t === 'note' || s.t === 'light' || s.t === 'card') return { ...s, x: r1(s.x + dx), y: r1(s.y + dy) };
   return { ...s, a: s.a.map((v, i) => r1(v + (i % 2 ? dy : dx))) };
 }
 
@@ -5460,6 +5506,7 @@ function draw() {
   }
   if (mvd) { const ls = S.shapes.get(act.lead); drawMoveRuler(ls, mvd[0], mvd[1]); }
   for (const p of S.peers) { if (!p.sameTab && p.presence && p.presence.d && peerHere(p)) drawShape(p.presence.d, 0.5); }
+  drawCardGhosts();
   if (act && act.kind === 'draw') drawShape(act.shape, 1);
   measures.forEach(x => drawMeasure(x.m, x.col, lit));
   drawEncGhost();
@@ -5467,7 +5514,9 @@ function draw() {
     const sel = S.shapes.get(id); if (!sel || !validShape(sel)) continue;
     const b = bbox(moving && moving.has(id) ? translated(sel, mvd[0], mvd[1]) : sel), pad = 5 / V.z;
     ctx.save(); ctx.setLineDash([6 / V.z, 4 / V.z]); ctx.strokeStyle = T.accent; ctx.lineWidth = 1.5 / V.z;
-    ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2); ctx.restore();
+    ctx.strokeRect(b.x - pad, b.y - pad, b.w + pad * 2, b.h + pad * 2);
+    if (sel.t === 'card' && S.selIds.size === 1 && !moving) { const k = 10 / V.z; ctx.setLineDash([]); ctx.fillStyle = T.accent; ctx.fillRect(b.x + b.w + pad - k / 2, b.y + b.h + pad - k / 2, k, k); }
+    ctx.restore();
   }
   if (TOKL && TOKL.focus) { const fs = S.shapes.get(TOKL.focus); if (fs && fs.t === 'token') { const p = tokPos(fs), r = SQ / 2 + 7 / V.z; ctx.save(); ctx.lineWidth = 5 / V.z; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 3 / V.z; ctx.strokeStyle = T.accent; ctx.stroke(); ctx.restore(); } }
   if (act && (act.kind === 'fog' || act.kind === 'gridalign')) {
@@ -5532,12 +5581,13 @@ function mayTouch(s) {
   if (isSpectator()) return false;
   if (s.t === 'token') { if (s.pu && s.pu === meId()) return true; const e = s.ent && ENTS.get(s.ent); return e ? e.owner === meId() : s.uid === meId(); }
   if (s.t === 'wall' || s.t === 'light' || s.t === 'note') return false;
+  if (s.t === 'card') return s.owner === meId();
   return !!s.uid && (s.uid === (S.uid || 'local') || s.uid === meId());
 }
 const touchable = ids => ids.filter(id => mayTouch(S.shapes.get(id)));
 function eraseAt(p) {
   const id = topHit(p, 10 / V.z);
-  if (id && mayTouch(S.shapes.get(id))) { const shape = S.shapes.get(id); act.items.push({ id, shape }); removeShape(id); }
+  if (id && mayTouch(S.shapes.get(id)) && S.shapes.get(id).t !== 'card') { const shape = S.shapes.get(id); act.items.push({ id, shape }); removeShape(id); }
 }
 /* ---------------- selection: click, rectangle or lasso; grouped tokens come along together ---------------- */
 S.selIds = new Set();
@@ -5552,8 +5602,10 @@ function withGroups(ids) {
   return [...out];
 }
 function deleteSelection() {
-  const items = [...S.selIds].map(id => ({ id, shape: S.shapes.get(id) })).filter(x => x.shape && mayTouch(x.shape));
-  if (!items.length) return;
+  const all = [...S.selIds].map(id => ({ id, shape: S.shapes.get(id) })).filter(x => x.shape && mayTouch(x.shape));
+  const cards = all.filter(x => x.shape.t === 'card'), items = all.filter(x => x.shape.t !== 'card');
+  if (cards.length) cardsBoardTo(cards.map(x => x.id), 'D');
+  if (!items.length) { if (cards.length) clearSel(); return; }
   items.forEach(x => removeShape(x.id)); pushUndo({ op: 'del', items }); clearSel();
 }
 function inPoly(x, y, pts) {
@@ -5657,7 +5709,8 @@ cv.addEventListener('contextmenu', e => {
 });
 // the menu of what's on the board at a spot: a right-click, or a long press on a touch screen
 function boardMenuAt(cx, cy, id) {
-  if (id && S.shapes.get(id).t === 'token') openTokMenu(id, cx, cy);
+  if (id && S.shapes.get(id).t === 'card') cardBoardMenu(id, cx, cy);
+  else if (id && S.shapes.get(id).t === 'token') openTokMenu(id, cx, cy);
   else if (id) {
     const s = S.shapes.get(id), mine = mayTouch(s), drawing = ['pen', 'line', 'arrow', 'rect', 'ellipse'].includes(s.t);
     openCtx(cx, cy, [
@@ -5728,6 +5781,7 @@ cv.addEventListener('pointerdown', e => {
   } else if (tool === 'select') {
     // a player only picks up what's theirs; anything else under the pointer is just board to drag the view across
     let id = topHit(w, 6 / V.z); if (id && !mayTouch(S.shapes.get(id))) id = null;
+    const ch = cardHandleAt(w); if (ch) { act = { kind: 'cardsize', id: ch, before: S.shapes.get(ch) }; return; }
     if (id) {
       // shift adds or removes; alt picks one token out of its group
       if (e.shiftKey) { const ids = e.altKey ? [id] : withGroups([id]), has = S.selIds.has(id); setSel(has ? [...S.selIds].filter(x => !ids.includes(x)) : [...S.selIds, ...ids]); return; }
@@ -5772,8 +5826,11 @@ cv.addEventListener('pointermove', e => {
     const wx = act.m0.x / act.v0.z + act.v0.x, wy = act.m0.y / act.v0.z + act.v0.y;
     V.z = z; V.x = wx - m.x / z; V.y = wy - m.y / z;
   } else if (act.kind === 'pan') { V.x = act.vx - (e.clientX - act.sx) / V.z; V.y = act.vy - (e.clientY - act.sy) / V.z; }
+  else if (act.kind === 'cardsize') { cardResizeTo(act, w); }
   else if (act.kind === 'move') {
     act.dx = w.x - act.sx; act.dy = w.y - act.sy;
+    // a card dragged on the board shows to the others through the drawing preview, at the cursor rate
+    const cl = S.shapes.get(act.lead); if (cl && cl.t === 'card' && act.ids.length === 1) setDraftPresence(translated(cl, act.dx, act.dy));
     if (act.walk) {
       // the route is worked out again only when the square under the pointer changes
       const s = S.shapes.get(act.lead), d = s ? moveDelta(s, act.dx, act.dy) : [0, 0], key = d.join(',');
@@ -5832,6 +5889,10 @@ function endPointer(e) {
     return;
   }
   if (act.kind === 'draw') { commitDraw(act.shape); setDraftPresence(null); }
+  else if (act.kind === 'cardsize') { const s = S.shapes.get(act.id); if (s && act.before && s.cs !== act.before.cs) { putShape(act.id, s); pushUndo({ op: 'set', id: act.id, before: act.before }); } }
+  else if (act.kind === 'move' && S.shapes.get(act.lead) && S.shapes.get(act.lead).t === 'card' && (act.dx || act.dy) && overTray(e.clientX, e.clientY)) {
+    setDraftPresence(null); cardsBoardTo(act.ids.filter(id => (S.shapes.get(id) || {}).t === 'card'), 'H');
+  }
   else if (act.kind === 'move' && (act.dx || act.dy) && overNotes(e.clientX, e.clientY) && boardToNotes(act.ids, e.clientX, e.clientY)) { /* copied into the notes; the drawings stay where they were */ }
   else if (act.kind === 'move' && act.walk) {
     const before = S.shapes.get(act.lead), path = act.path;
@@ -5864,6 +5925,7 @@ function endPointer(e) {
       if (moved.mv) folOnLeaderWalk(id);
     }
     if (items.length) pushUndo({ op: 'sets', items });
+    if (items.some(x => x.before.t === 'card')) setDraftPresence(null);
   } else if (act.kind === 'marquee' || act.kind === 'lasso') finishAreaSelect(act);
   else if (act.kind === 'erase' && act.items.length) pushUndo({ op: 'del', items: act.items });
   cv.classList.remove('panning');
@@ -5877,6 +5939,7 @@ function boardOpenAt(cx, cy) {
   const door = doorAt(toWorld(cx, cy)); if (door) { toggleDoor(door); return true; }
   const id = topHit(toWorld(cx, cy), 4 / V.z), s = id && S.shapes.get(id);
   if (s && s.t === 'text' && mayTouch(s)) openTextEditor(null, id);
+  else if (s && s.t === 'card' && mayTouch(s)) cardTurn(id);
   else if (s && s.t === 'token' && s.ent) openEnt(s.ent);
   else if (s && s.t === 'note') openBoardNote(s);
   else return false;
@@ -7101,7 +7164,7 @@ function paintRail() {
 }
 /* ---------------- clearing the board: the GM picks what goes, scene by scene ---------------- */
 const isPlayerTok = s => s.t === 'token' && (!!s.pu || (ENTS.get(s.ent) || {}).kind === 'char');
-const shapeCat = s => s.t === 'wall' ? 'walls' : s.t === 'light' ? 'lights' : s.t === 'note' ? 'notes' : s.t === 'text' ? 'text' : s.t === 'token' ? (isPlayerTok(s) ? 'ptokens' : 'tokens') : 'drawings';
+const shapeCat = s => s.t === 'card' ? 'cards' : s.t === 'wall' ? 'walls' : s.t === 'light' ? 'lights' : s.t === 'note' ? 'notes' : s.t === 'text' ? 'text' : s.t === 'token' ? (isPlayerTok(s) ? 'ptokens' : 'tokens') : 'drawings';
 const CLEAR_CATS = [['drawings', 'Drawings', 'Pen strokes, lines, arrows and shapes'], ['text', 'Text', 'Words written on the board'], ['tokens', 'Enemy and NPC tokens', 'Every token that isn\'t a player character'], ['ptokens', 'Player tokens', 'The players\' character tokens'], ['walls', 'Walls and doors', 'From the scene builder'], ['lights', 'Light sources', 'From the scene builder'], ['notes', 'Notes on the board', 'Pinned notes; the notes themselves stay in the Notes'], ['fog', 'Fog of war', 'Everything revealed or hidden goes back to fully covered']];
 function clearBoard() {
   if (!isHost()) { toast('Only the lobby owner can clear the board.'); return; }
@@ -7112,7 +7175,7 @@ function clearBoard() {
   let scope = 'here', gmOnly = false;
   const picked = new Set(['drawings', 'text']);
   const list = el('div', 'clearlist'), go = el('button', 'btn primary', 'Delete'); go.type = 'submit';
-  const targets = () => [...S.shapes].filter(([, s]) => (scope === 'all' || (s.sc || 'main') === S.scene) && (!gmOnly || s.gm));
+  const targets = () => [...S.shapes].filter(([, s]) => s.t !== 'card' && (scope === 'all' || (s.sc || 'main') === S.scene) && (!gmOnly || s.gm));
   const paint = () => {
     const counts = {}; for (const [, s] of targets()) { const c = shapeCat(s); counts[c] = (counts[c] || 0) + 1; }
     const fogN = scope === 'all' ? Object.values(FOG.scenes).filter(f => f.ops.length).length : fogHere().ops.length ? 1 : 0;
@@ -7273,7 +7336,7 @@ async function tableData(opts) {
     system: S.rules.sys, rules: S.rules,
     background: S.bg ? { ...S.bg, image: bgSrc || null } : null,
     players, rollLog: S.log, board: [...S.shapes].map(([id, s]) => ({ id, ...s })),
-    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()],
+    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })),
     sheets: [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: e.shared, linked: e.linked !== false, data: e.data, ...(e.img ? { img: e.img, imgT: e.imgT } : {}) })),
     // the players people pick, their roles, and who had which (the same accounts get their player back after a restore)
     tablePlayers: S.plist, roles: S.roles, claims: S.claims,
@@ -7424,6 +7487,8 @@ async function restoreTable() {
   // the backup's encounters replace the table's own
   const encIn = (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60), encKeep = new Set(encIn.map(x => x && x.id));
   for (const id of [...ENCS.keys()]) if (!encKeep.has(id)) encDelete(id);
+  // the backup's decks, hands and discards replace the table's own (its board cards came back with the board)
+  if (Array.isArray(o.cards)) { const ps = o.cards.slice(0, 200).map(p => p && [String(p.id || ''), cleanPile(String(p.id || ''), p)]).filter(x => x && x[1] && /^[\w-]{1,120}$/.test(x[0])), keep = new Set(ps.map(x => x[0])); for (const id of [...CARDS.keys()]) if (!keep.has(id)) cardsWrite(id, null); for (const [id, p] of ps) cardsWrite(id, p); }
   for (const x of encIn) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
   // trackers and the turn order, as they were when the backup was made
   if (o.trackers && typeof o.trackers === 'object') stateWrite('tracks', { fear: Math.max(0, Math.min(12, Math.trunc(Number(o.trackers.fear)) || 0)), clocks: Array.isArray(o.trackers.clocks) ? cleanSheet(o.trackers.clocks.slice(0, 16)) : [] });
@@ -12809,7 +12874,7 @@ function renderDmPop() {
     const tl = el('textarea'); tl.rows = 4; tl.placeholder = 'One entry per line. [[1d6]] rolls dice inside an entry.'; tl.setAttribute('aria-label', 'Table entries');
     det.append(tn, tl, btn('Save the table', () => { if (!tn.value.trim()) return; const list = TABLES.list.slice(); const t = { name: tn.value.trim(), lines: tl.value }; if (editing >= 0) list[editing] = t; else list.push(t); tablesWrite(list); }));
     p.append(det);
-    p.append(el('div', 'sec-label', 'More'), HB.el('div', 'sysrow', btn('Encounter builder', () => { closePop(); openEncounter(); }), withIcon(btn('Shop', () => { closePop(); openShop(); }), 'coins'), withIcon(btn('Party purse & loot', () => { closePop(); openPurse(); }), 'open-treasure-chest'), btn('Handouts', () => { closePop(); openNotes('handouts'); })));
+    p.append(el('div', 'sec-label', 'More'), HB.el('div', 'sysrow', btn('Encounter builder', () => { closePop(); openEncounter(); }), withIcon(btn('Shop', () => { closePop(); openShop(); }), 'coins'), withIcon(btn('Party purse & loot', () => { closePop(); openPurse(); }), 'open-treasure-chest'), btn('Handouts', () => { closePop(); openNotes('handouts'); }), withIcon(btn('Cards', () => { closePop(); cardDecks().length ? (CT.open = true, renderCardTray()) : cardNewDlg(); }), 'card-ace-spades')));
     return;
   }
   if (dmTab === 'roles') { renderPlayersTab(p, btn); return; }
@@ -13244,7 +13309,7 @@ async function duplicateScene(id) {
   const src = S.scenes[i] || {}, list = S.scenes.slice(); list.splice(i + 1, 0, { ...src, id: nid, name: clampStr(sceneName(id) + ' (copy)', 30) });
   { const before = S.scenes.map(x => ({ ...x })); pushUndo({ op: 'fn', said: 'the copy', undo: () => { if (S.scene === nid) setView(S.live); for (const [sid, s] of [...S.shapes]) if (s.sc === nid) removeShape(sid); setScenes({ scenes: before }); } }); }
   setScenes({ scenes: list });
-  for (const [, s] of [...S.shapes]) if ((s.sc || 'main') === id) putShape(newId(), { ...s, sc: nid, ts: (s.ts || Date.now()) + 1 });
+  for (const [, s] of [...S.shapes]) if ((s.sc || 'main') === id && s.t !== 'card') putShape(newId(), { ...s, sc: nid, ts: (s.ts || Date.now()) + 1 });
   const f = FOG.scenes[id]; if (f) { FOG = sanitizeFog({ scenes: { ...FOG.scenes, [nid]: f } }); if (shared()) db.doc(`${lobbyPath()}/state/fog`).set(FOG).catch(writeErr); else saveSoloState(); }
   const bg = id === S.live ? { bg: S.bg, src: bgSrc } : (await stashLoad(id), STASH.get(id) || {});
   if (bg.bg) await stashWrite(nid, { ...bg.bg, v: newId() }, bg.src || '');
@@ -13291,7 +13356,7 @@ async function setSceneBg(id, st) {
 async function deleteScene(id) {
   if (id === 'main' || id === S.live) return;
   // everything it had, so Undo can bring it back: its place in the list, drawings and tokens, fog and background
-  const i = S.scenes.findIndex(x => x.id === id), entry = { ...S.scenes[i] }, shapes = [...S.shapes].filter(([, s]) => s.sc === id).map(([sid, s]) => ({ id: sid, shape: s }));
+  const i = S.scenes.findIndex(x => x.id === id), entry = { ...S.scenes[i] }, shapes = [...S.shapes].filter(([, s]) => s.sc === id && s.t !== 'card').map(([sid, s]) => ({ id: sid, shape: s }));
   const fog = FOG.scenes[id] ? JSON.parse(JSON.stringify(FOG.scenes[id])) : null, bg = await sceneBgState(id).catch(() => ({ bg: null, src: '' }));
   pushUndo({ op: 'fn', said: `deleting ${entry.name}`, undo: async () => {
     const L = S.scenes.slice(); L.splice(Math.min(i, L.length), 0, entry); setScenes({ scenes: L });
@@ -13300,7 +13365,9 @@ async function deleteScene(id) {
     if (bg.bg) await stashWrite(id, bg.bg, bg.src);
   } });
   if (S.scene === id) setView(S.live);
-  for (const [sid, s] of [...S.shapes]) if (s.sc === id) removeShape(sid);
+  // its board cards go to their discard piles, through the pile writer
+  if ([...S.shapes.values()].some(s => s.sc === id && s.t === 'card')) askGM('cards', { op: 'clear', sc: id }).then(r => { if (!r.ok && r.msg) toast(r.msg); });
+  for (const [sid, s] of [...S.shapes]) if (s.sc === id && s.t !== 'card') removeShape(sid);
   if (shared()) { db.doc(`${lobbyPath()}/scenes/${id}`).delete().catch(() => {}); for (let k = 0; k < 12; k++) db.doc(`${lobbyPath()}/scenebg/${id}_${k}`).delete().catch(() => {}); }
   else localStorage.removeItem('tt.scenebg.' + id);
   STASH.delete(id); thumbs.delete(id);
@@ -15862,6 +15929,7 @@ const hpVisible = e => !!e && (e.kind === 'char' || amGM() || e.owner === meId()
 function drawTokenExtras(s) {
   const fx = elevFx(s), R = SQ / 2 * fx.scale, cy = s.y + fx.dy, e = s.ent && ENTS.get(s.ent);
   const hp = hpVisible(e) ? hpOf(e) : null;
+  drawTokenCards(s, R, cy);
   if (hp) {
     const w = SQ * 0.9, x = s.x - w / 2, y = cy - R - 9, f = Math.max(0, Math.min(1, hp.cur / hp.max));
     ctx.save(); ctx.fillStyle = 'rgba(10,11,14,.85)'; ctx.fillRect(x - 1, y - 1, w + 2, 6);
@@ -17720,7 +17788,7 @@ function sanitizeHandout(id, d) {
   return { id, title: clampStr(d.title || 'Handout', 60), text: String(d.text || '').slice(0, 4000), img, to: d.to === 'all' ? 'all' : (Array.isArray(d.to) ? d.to.filter(x => typeof x === 'string').slice(0, 30) : []), by: String(d.by || ''), ts: fin(d.ts) ? d.ts : 0 };
 }
 function subscribeHandouts() {
-  subscribeEncounters();
+  subscribeEncounters(); subscribeCards();
   HAND.clear();
   if (!shared()) return;
   let first = true;
@@ -17855,7 +17923,7 @@ function mdHtml(src) {
   return out.join('');
 }
 // where a note or message first came from, said small and grey
-const creditText = f => !f ? '' : f.t === 'loot' ? 'loot from the GM' : f.t === 'lvl' ? 'levelled up' : f.t === 'notes' ? `from ${f.n || 'someone'}'s notes` : f.t === 'dm' ? 'from the GM' : f.t === 'board' ? 'from a note on the board' : f.t === 'roll' ? `${f.n || 'someone'}'s roll` : `from the chat${f.n ? ` (${f.n})` : ''}`;
+const creditText = f => !f ? '' : f.t === 'loot' ? 'loot from the GM' : f.t === 'cards' ? 'from the cards' : f.t === 'lvl' ? 'levelled up' : f.t === 'notes' ? `from ${f.n || 'someone'}'s notes` : f.t === 'dm' ? 'from the GM' : f.t === 'board' ? 'from a note on the board' : f.t === 'roll' ? `${f.n || 'someone'}'s roll` : `from the chat${f.n ? ` (${f.n})` : ''}`;
 const NOTE_DND = 'application/x-critter-note', NOTE_MOVE = 'application/x-critter-noteid';
 
 /* ---------------- shops, the party purse and loot: money per system; lobby docs state/shop and state/purse ---------------- */
@@ -18416,6 +18484,692 @@ gmHandles('loot', ({ total, ids, items }, who, q) => {
   w.push(addLog({ k: 'msg', text: lines.join('\n'), from: { t: 'loot' }, loot: 1 }, q));
   return { ok: true, msg: `Loot handed out.${lostNote(m, lost)}${missed.length ? ` Not on the sheet any more, so left out: ${missed.join(', ')}.` : ''}`, w };
 });
+/* ---------------- cards: decks, hands, discards and cards on the board ---------------- */
+// Each pile is one document at lobbies/<CODE>/cards/<pile id>: the deck k…, its discard d_<deck>, each hand h_<deck>_<person>.
+// Every card of a deck is in exactly one place: a pile, or the board as a 'card' shape (cd_<deck>_<card>).
+// Only the elected GM writer moves cards between places (gmHandles('cards') below); players ask with askGM, so
+// two people drawing at once never get the same card. Flipping, turning and moving a card on the board stay direct.
+const CARD_SUIT = { S: ['spades', 'spade'], H: ['hearts', 'heart'], D: ['diamonds', 'diamond'], C: ['clubs', 'club'] };
+const TAROT_SUIT = { W: 'wands', C: 'cups', S: 'swords', P: 'pentacles' };
+const CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const TAROT_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'P', 'N', 'Q', 'K'];
+const TAROT_MAJ = ['The Fool', 'The Magician', 'The High Priestess', 'The Empress', 'The Emperor', 'The Hierophant', 'The Lovers', 'The Chariot', 'Strength', 'The Hermit', 'Wheel of Fortune', 'Justice', 'The Hanged Man', 'Death', 'Temperance', 'The Devil', 'The Tower', 'The Star', 'The Moon', 'The Sun', 'Judgement', 'The World'];
+const CARD_DESIGNS = {
+  std: { name: 'Playing cards with jokers', short: 'Playing cards', cards: () => [...Object.keys(CARD_SUIT).flatMap(s => CARD_RANKS.map(r => r + s)), 'J1', 'J2'] },
+  std52: { name: 'Playing cards, no jokers', short: 'Playing cards', cards: () => Object.keys(CARD_SUIT).flatMap(s => CARD_RANKS.map(r => r + s)) },
+  tarot: { name: 'Tarot (78 cards)', short: 'Tarot', cards: () => [...TAROT_MAJ.map((_, i) => 'M' + i), ...Object.keys(TAROT_SUIT).flatMap(s => TAROT_RANKS.map(r => r + s))] },
+};
+const CARD_SET = {}; for (const k in CARD_DESIGNS) CARD_SET[k] = new Set(CARD_DESIGNS[k].cards());
+const cardOk = (d, c) => !!CARD_SET[d] && CARD_SET[d].has(c);
+const RANK_WORD = { A: 'Ace', J: 'Jack', Q: 'Queen', K: 'King', P: 'Page', N: 'Knight' };
+function cardName(d, c) {
+  if (!cardOk(d, c)) return 'a card';
+  if (c === 'J1') return 'Red joker'; if (c === 'J2') return 'Black joker';
+  if (c[0] === 'M') return TAROT_MAJ[+c.slice(1)];
+  const r = c.slice(0, -1), s = c.slice(-1), rw = d === 'tarot' && r === 'J' ? 'Page' : RANK_WORD[r] || r;
+  return `${rw} of ${d === 'tarot' ? TAROT_SUIT[s] : CARD_SUIT[s][0]}`;
+}
+const cardNames = (d, cs) => cs.map(c => cardName(d, c)).join(', ');
+// four colours (each suit its own colour) is a personal choice, kept on this device
+let CARDS4 = !!lsGet('tt.cards4', false);
+const cardCol = (d, s) => d === 'tarot' ? { W: '#b5651d', C: '#1f5fbf', S: '#4a4f5a', P: '#a07a10' }[s]
+  : CARDS4 ? { S: '#1d1f24', H: '#c0392b', D: '#1f5fbf', C: '#1e7a3c' }[s] : { S: '#1d1f24', H: '#c0392b', D: '#c0392b', C: '#1d1f24' }[s];
+// suit marks drawn from our own paths (no font glyphs), in a 100 × 100 box
+const SUIT_PATH = {
+  H: '<path d="M50 90C22 66 5 50 5 30 5 15 16 5 29 5c9 0 17 5 21 13 4-8 12-13 21-13 13 0 24 10 24 25 0 20-17 36-45 60z"/>',
+  D: '<path d="M50 3 87 50 50 97 13 50z"/>',
+  S: '<path d="M50 4C34 26 7 40 7 60c0 13 10 22 22 22 7 0 13-3 17-8-2 10-6 17-12 22h32c-6-5-10-12-12-22 4 5 10 8 17 8 12 0 22-9 22-22C93 40 66 26 50 4z"/>',
+  C: '<circle cx="50" cy="27" r="20"/><circle cx="27" cy="58" r="20"/><circle cx="73" cy="58" r="20"/><path d="M45 50h10l5 46H40z"/>',
+  W: '<path d="M44 96 56 96 58 20 42 20z"/><path d="M50 4c10 8 14 16 8 22-4-6-12-6-16 0-6-6-2-14 8-22z"/><circle cx="57" cy="48" r="5"/><circle cx="43" cy="70" r="5"/>',
+  Cc: '<path d="M18 10h64c0 30-12 46-28 50v22h16v10H30V82h16V60C30 56 18 40 18 10z"/>',
+  Ss: '<path d="M47 4h6l4 62H43z"/><path d="M26 66h48v8H26z"/><path d="M45 74h10v14H45z"/><circle cx="50" cy="93" r="6"/>',
+  P: '<circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="8"/><path d="M50 14 59 40 86 40 64 56 72 82 50 66 28 82 36 56 14 40 41 40z"/>',
+};
+const suitKey = (d, s) => d === 'tarot' ? ({ W: 'W', C: 'Cc', S: 'Ss', P: 'P' })[s] : s;
+const pip = (d, s, x, y, size, flip) => `<g transform="translate(${x} ${y}) rotate(${flip ? 180 : 0}) translate(${-size / 2} ${-size / 2}) scale(${size / 100})">${SUIT_PATH[suitKey(d, s)]}</g>`;
+const PIPS = {
+  2: [[125, 80], [125, 270]], 3: [[125, 80], [125, 175], [125, 270]],
+  4: [[80, 80], [170, 80], [80, 270], [170, 270]], 5: [[80, 80], [170, 80], [125, 175], [80, 270], [170, 270]],
+  6: [[80, 80], [170, 80], [80, 175], [170, 175], [80, 270], [170, 270]],
+  7: [[80, 80], [170, 80], [125, 127], [80, 175], [170, 175], [80, 270], [170, 270]],
+  8: [[80, 80], [170, 80], [125, 127], [80, 175], [170, 175], [125, 223], [80, 270], [170, 270]],
+  9: [[80, 80], [170, 80], [80, 143], [170, 143], [125, 175], [80, 207], [170, 207], [80, 270], [170, 270]],
+  10: [[80, 80], [170, 80], [125, 111], [80, 143], [170, 143], [80, 207], [170, 207], [125, 239], [80, 270], [170, 270]],
+};
+const ROMAN = n => n ? ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'][n] : '0';
+const STAR = (x, y, r) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; p += `${i ? 'L' : 'M'}${(x + q * Math.cos(a)).toFixed(1)} ${(y + q * Math.sin(a)).toFixed(1)}`; } return p + 'Z'; };
+const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+const CARD_FONT = `font-family="Georgia,'Times New Roman',serif" font-weight="700"`;
+function cardFaceSvg(d, c) {
+  const frame = inner => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350"><rect x="2" y="2" width="246" height="346" rx="16" fill="#fbfaf6" stroke="#c9c4b8" stroke-width="3"/>${inner}</svg>`;
+  if (c === 'J1' || c === 'J2') {
+    const col = c === 'J1' ? '#c0392b' : '#1d1f24';
+    const letters = [...'JOKER'].map((l, i) => `<text x="26" y="${48 + i * 26}" font-size="24" text-anchor="middle" fill="${col}" ${CARD_FONT}>${l}</text>`).join('');
+    return frame(`${letters}<g transform="rotate(180 125 175)">${letters}</g><path d="${STAR(125, 175, 70)}" fill="${col}"/><circle cx="125" cy="175" r="16" fill="#fbfaf6"/>`);
+  }
+  if (c[0] === 'M') {
+    const n = +c.slice(1), col = '#4b2a6b';
+    return frame(`<rect x="18" y="18" width="214" height="314" rx="8" fill="none" stroke="${col}" stroke-width="3"/><text x="125" y="58" font-size="30" text-anchor="middle" fill="${col}" ${CARD_FONT}>${ROMAN(n)}</text>`
+      + `<circle cx="125" cy="170" r="62" fill="#efe6f5"/><path d="${STAR(125, 170, 52)}" fill="${col}"/>`
+      + `<text x="125" y="300" font-size="${TAROT_MAJ[n].length > 14 ? 18 : 22}" text-anchor="middle" fill="${col}" ${CARD_FONT}>${TAROT_MAJ[n]}</text>`);
+  }
+  const r = c.slice(0, -1), s = c.slice(-1), col = cardCol(d, s), label = r === 'N' ? 'Kn' : r;
+  const corner = `<text x="26" y="50" font-size="${label.length > 1 ? 30 : 36}" text-anchor="middle" fill="${col}" ${CARD_FONT}>${label}</text>${pip(d, s, 26, 74, 26)}`;
+  let mid;
+  if (PIPS[r]) mid = PIPS[r].map(([x, y]) => pip(d, s, x, y, 46, y > 175)).join('');
+  else if (r === 'A') mid = pip(d, s, 125, 175, 110);
+  else mid = `<rect x="58" y="62" width="134" height="226" rx="10" fill="none" stroke="${col}" stroke-width="3"/><text x="125" y="160" font-size="84" text-anchor="middle" fill="${col}" ${CARD_FONT}>${label}</text>${pip(d, s, 125, 225, 70)}`;
+  return frame(`<g fill="${col}" color="${col}">${corner}<g transform="rotate(180 125 175)">${corner}</g>${mid}</g>`);
+}
+function cardBackSvg(d) {
+  const tarot = d === 'tarot', bg = tarot ? '#4b2a6b' : '#1f4e8c', ln = tarot ? '#8d6bb0' : '#5f8cc8';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 350" width="250" height="350"><defs><pattern id="l" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0L20 20M20 0L0 20" stroke="${ln}" stroke-width="2"/></pattern></defs>`
+    + `<rect x="2" y="2" width="246" height="346" rx="16" fill="#fbfaf6" stroke="#c9c4b8" stroke-width="3"/><rect x="14" y="14" width="222" height="322" rx="10" fill="${bg}"/>`
+    + (tarot ? `<path d="${STAR(125, 175, 70)}" fill="#e9d98f"/><circle cx="125" cy="175" r="96" fill="none" stroke="#e9d98f" stroke-width="3"/>` : `<rect x="24" y="24" width="202" height="302" rx="6" fill="url(#l)"/><rect x="24" y="24" width="202" height="302" rx="6" fill="none" stroke="#fbfaf6" stroke-width="3"/>`)
+    + '</svg>';
+}
+const CARD_IMG = new Map();
+// the picture of a face (or back, c = null) as a URL for <img>, and as an Image for the board
+const cardUrl = (d, c) => { const k = `${d}|${c || '#'}|${CARDS4 ? 4 : 2}`; let u = CARD_IMG.get(k); if (!u) { u = svgUrl(c ? cardFaceSvg(d, c) : cardBackSvg(d)); CARD_IMG.set(k, u); } return u; };
+const CARD_BMP = new Map();
+function cardBmp(d, c) {
+  const u = cardUrl(d, c); let im = CARD_BMP.get(u);
+  if (!im) { im = new Image(); im.onload = () => requestDraw(); im.src = u; CARD_BMP.set(u, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function setCards4(on) { CARDS4 = !!on; lsSet('tt.cards4', CARDS4); CARD_IMG.clear(); CARD_BMP.clear(); cardsChanged(); }
+
+/* --- the piles --- */
+let CARDS = new Map(), CARDCFG = { badges: true };
+const CPEND = new Map();
+const discId = deck => 'd_' + deck, handId = (deck, who) => 'h_' + deck + '_' + who, boardId = (deck, c) => 'cd_' + deck + '_' + c;
+const cardDecks = () => [...CARDS.values()].filter(p => p.role === 'deck').sort((a, b) => (a.made || 0) - (b.made || 0));
+const pileOf = id => CARDS.get(id) || null;
+const handsOf = deck => [...CARDS.values()].filter(p => p.role === 'hand' && p.deck === deck);
+const boardCardsOf = deck => [...S.shapes].filter(([, s]) => s.t === 'card' && s.deck === deck);
+const heldBy = who => [...CARDS.values()].filter(p => p.role === 'hand' && p.owner === who && p.order.length);
+function cleanPile(id, d) {
+  if (!d || typeof d !== 'object' || typeof id !== 'string' || id.length > 120) return null;
+  if (id === 'cfg') return { role: 'cfg', badges: d.badges !== false, ts: fin(d.ts) ? d.ts : 0 };
+  if (!['deck', 'discard', 'hand'].includes(d.role) || typeof d.deck !== 'string' || d.deck.length > 40) return null;
+  const design = d.role === 'deck' ? d.design : null;
+  if (d.role === 'deck' && !CARD_DESIGNS[design]) return null;
+  const order = (Array.isArray(d.order) ? d.order : []).filter(c => typeof c === 'string' && c.length <= 4).slice(0, 120);
+  const p = { role: d.role, deck: d.deck, order, ts: fin(d.ts) ? d.ts : 0 };
+  if (d.role === 'deck') Object.assign(p, { design, name: clampStr(d.name || CARD_DESIGNS[design].short, 40), free: d.free !== false, made: fin(d.made) ? d.made : 0 });
+  if (d.role === 'hand') p.owner = clampStr(d.owner || '', 60);
+  if (d.role === 'discard') p.by = d.by && typeof d.by === 'object' ? Object.fromEntries(Object.entries(d.by).filter(([k, v]) => order.includes(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 60)])) : {};
+  return p;
+}
+const designOf = deck => (pileOf(deck) || {}).design || 'std';
+const cardsSaveSolo = () => lsSet('tt.cards', { piles: [...CARDS].map(([id, p]) => ({ ...p, id })) });
+// a change of one pile: shown at once, then written; a server copy that comes in while our write is on its way is held
+function cardsWrite(id, p) {
+  const cur = CARDS.get(id);
+  if (p) { p = { ...p, ts: docTs(cur && cur.ts) }; CARDS.set(id, p); if (p.role === 'cfg') CARDCFG = { badges: p.badges }; } else CARDS.delete(id);
+  cardsChanged();
+  if (!shared()) { cardsSaveSolo(); return null; }
+  let c = CPEND.get(id); if (!c) CPEND.set(id, c = { n: 0, ts: 0, held: undefined });
+  c.n++; c.ts = Math.max(c.ts, p ? p.ts : 0);
+  const ref = db.doc(`${lobbyPath()}/cards/${id}`), w = p ? ref.set(p) : ref.delete();
+  w.catch(writeErr).finally(() => {
+    if (--c.n) return;
+    CPEND.delete(id);
+    if (c.held && c.held.ts >= c.ts) { CARDS.set(id, c.held); cardsChanged(); }
+  });
+  return w;
+}
+function onCardsSnap(docs) {
+  const seen = new Set();
+  for (const [id, raw] of docs) {
+    const d = cleanPile(id, raw); if (!d) continue; seen.add(id);
+    const c = CPEND.get(id);
+    if (c) { if (d.ts > c.ts) { c.ts = d.ts; c.held = undefined; CARDS.set(id, d); } else c.held = d; continue; }
+    CARDS.set(id, d);
+  }
+  for (const id of [...CARDS.keys()]) if (!seen.has(id) && !CPEND.has(id)) CARDS.delete(id);
+  const cfg = CARDS.get('cfg'); CARDCFG = { badges: !cfg || cfg.badges !== false };
+  cardsChanged();
+}
+function subscribeCards() {
+  CARDS = new Map(); CPEND.clear(); CARDCFG = { badges: true }; CT.ghost.clear();
+  if (!shared()) {
+    const st = lsGet('tt.cards', null);
+    for (const p of (st && Array.isArray(st.piles) ? st.piles : [])) { const d = p && cleanPile(p.id, p); if (d) CARDS.set(p.id, d); }
+    const cfg = CARDS.get('cfg'); CARDCFG = { badges: !cfg || cfg.badges !== false };
+    cardsChanged(); return;
+  }
+  lobbySubs.push(db.collection(`${lobbyPath()}/cards`).onSnapshot(s => onCardsSnap(s.docs.map(d => [d.id, d.data()])), () => {}));
+  cardsChanged();
+}
+let cardsT = 0;
+function cardsChanged() {
+  clearTimeout(cardsT);
+  cardsT = setTimeout(() => { renderCardTray(); renderSeats(); requestDraw(); cardsHeal(); cardsCheckSoon(); }, 30);
+}
+
+/* --- the writer: every move of a card between places --- */
+function cardShuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const r = new Uint32Array(1); crypto.getRandomValues(r); const j = r[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const cardWho = who => who === meId() && S.me && S.me.name ? S.me.name : who === 'gm' ? whoName('gm', 'The GM') : whoName(who, 'Someone');
+gmHandles('cards', (data, from, q) => {
+  const op = data.op, host = !!from.host, who = clampStr(from.who || '', 60), w = [];
+  const fail = msg => ({ ok: false, msg });
+  // working copies of the piles this request touches; written together at the end
+  const work = new Map();
+  const get = (id, role, deck, extra) => { if (!work.has(id)) { const p = CARDS.get(id); work.set(id, p ? { ...p, order: p.order.slice(), ...(p.by ? { by: { ...p.by } } : {}) } : { role, deck, order: [], ...(role === 'discard' ? { by: {} } : {}), ...extra }); } return work.get(id); };
+  const flush = () => { for (const [id, p] of work) w.push(cardsWrite(id, p.role !== 'deck' && !p.order.length ? null : p)); };
+  const log = (text, faces, design) => w.push(addLog({ k: 'msg', text: `**Cards** · ${text}`, from: { t: 'cards' }, ...(faces && faces.length ? { cards: { d: design, c: faces.slice(0, 12) } } : {}) }, q));
+  const me = cardWho(who);
+  // spectators only watch: cards are for the GM and the players
+  if (!host && !isPid(who)) return fail('Spectators only watch. Ask the lobby owner for a player to play cards.');
+  if (op === 'badges') { if (!host) return fail(''); w.push(cardsWrite('cfg', { role: 'cfg', badges: !!data.on })); return { ok: true, msg: data.on ? 'Card badges are on.' : 'Card badges are off.', w }; }
+  if (op === 'new') {
+    if (!host) return fail('Only the GM can put out a deck.');
+    const design = CARD_DESIGNS[data.design] ? data.design : 'std';
+    if (cardDecks().length >= 6) return fail('There are six decks already: remove one first.');
+    const id = 'k' + newId().replace(/[^\w]/g, '').slice(-8), name = clampStr(data.name || '', 40).trim() || CARD_DESIGNS[design].short;
+    w.push(cardsWrite(id, { role: 'deck', deck: id, design, name, free: true, made: Date.now(), order: cardShuffle(CARD_DESIGNS[design].cards()) }));
+    log(`${me} put out a new deck: ${name}, ${plural(CARD_SET[design].size, 'card', 'cards')}, shuffled.`);
+    return { ok: true, msg: `${name} is on the table.`, w };
+  }
+  if (op === 'clear') {
+    if (!host) return fail('');
+    const sc = typeof data.sc === 'string' ? data.sc : 'main';
+    let n = 0;
+    for (const [sid, s] of [...S.shapes]) if (s.t === 'card' && (s.sc || 'main') === sc && pileOf(s.deck)) { const d = get(discId(s.deck), 'discard', s.deck); d.order.push(s.card); w.push(removeShape(sid)); n++; }
+    if (!n) return fail('There are no cards on that scene.');
+    flush(); log(`${me} cleared ${plural(n, 'card', 'cards')} off ${sceneName(sc)} onto the discards.`);
+    return { ok: true, msg: `${plural(n, 'card', 'cards')} went to the discards.`, w };
+  }
+  const deck = typeof data.deck === 'string' ? pileOf(data.deck) : null;
+  if (!deck || deck.role !== 'deck') return fail('That deck is gone.');
+  const did = data.deck, design = deck.design, dname = deck.name;
+  if (op === 'remove') {
+    if (!host) return fail('');
+    for (const [id, p] of CARDS) if (p.deck === did) w.push(cardsWrite(id, null));
+    for (const [sid] of boardCardsOf(did)) w.push(removeShape(sid));
+    log(`${me} put away ${dname}.`);
+    return { ok: true, msg: `${dname} is put away.`, w };
+  }
+  if (op === 'free') { if (!host) return fail(''); w.push(cardsWrite(did, { ...deck, free: !!data.on })); return { ok: true, msg: data.on ? `Everyone may draw from ${dname}.` : `Only the GM deals from ${dname} now.`, w }; }
+  const mayDeck = host || deck.free;
+  if (op === 'shuffle') {
+    if (!mayDeck) return fail('Only the GM can shuffle this deck.');
+    const k = get(did); k.order = cardShuffle(k.order); flush();
+    log(`${me} shuffled ${dname}.`); return { ok: true, msg: `${dname} is shuffled.`, w };
+  }
+  if (op === 'reshuffle') {
+    if (!mayDeck) return fail('Only the GM can do that with this deck.');
+    const k = get(did), d = get(discId(did), 'discard', did); if (!d.order.length) return fail('The discard pile is empty.');
+    const n = d.order.length; k.order = cardShuffle([...k.order, ...d.order]); d.order = []; d.by = {}; flush();
+    log(`${me} shuffled the discard pile (${plural(n, 'card', 'cards')}) back into ${dname}.`); return { ok: true, msg: `${dname} is shuffled with its discards.`, w };
+  }
+  if (op === 'reset') {
+    if (!host) return fail('');
+    const all = CARD_DESIGNS[design].cards();
+    for (const [id, p] of CARDS) if (p.deck === did && id !== did) w.push(cardsWrite(id, null));
+    for (const [sid] of boardCardsOf(did)) w.push(removeShape(sid));
+    w.push(cardsWrite(did, { ...deck, order: cardShuffle(all) }));
+    log(`${me} gathered every card of ${dname} and shuffled it.`); return { ok: true, msg: `${dname} is whole again and shuffled.`, w };
+  }
+  if (op === 'draw' || op === 'deal') {
+    const n = Math.max(1, Math.min(10, Math.floor(+data.n) || 1));
+    const to = op === 'draw' ? [who] : (Array.isArray(data.to) ? data.to : []).filter(x => typeof x === 'string').slice(0, 12).map(x => x.slice(0, 60));
+    if (op === 'deal' && !host) return fail('Only the GM deals.');
+    if (op === 'draw' && !mayDeck) return fail('The GM deals from this deck.');
+    if (!to.length) return fail('Pick who gets cards.');
+    const k = get(did), got = new Map(to.map(x => [x, 0]));
+    if (!k.order.length) return fail(`${dname} is empty.`);
+    outer: for (let i = 0; i < n; i++) for (const x of to) { if (!k.order.length) break outer; get(handId(did, x), 'hand', did, { owner: x }).order.push(k.order.pop()); got.set(x, got.get(x) + 1); }
+    flush();
+    const tot = [...got.values()].reduce((a, b) => a + b, 0), short = tot < n * to.length ? ` ${dname} ran out.` : '';
+    if (op === 'draw') { log(`${me} drew ${plural(tot, 'card', 'cards')} from ${dname}.${short}`); return { ok: true, msg: `You drew ${plural(tot, 'card', 'cards')}.${short}`, w }; }
+    log(`${me} dealt ${[...got].map(([x, m]) => `${plural(m, 'card', 'cards')} to ${cardWho(x)}`).join(', ')} from ${dname}.${short}`);
+    return { ok: true, msg: `Dealt.${short}`, w };
+  }
+  if (op === 'return') {
+    if (!host) return fail('');
+    const x = clampStr(data.who || '', 60), h = get(handId(did, x), 'hand', did, { owner: x }); if (!h.order.length) return fail('That hand is empty.');
+    const n = h.order.length; const k = get(did); k.order = [...h.order, ...k.order]; h.order = []; flush();
+    log(`${me} put ${cardWho(x)}'s ${plural(n, 'card', 'cards')} back under ${dname}.`); return { ok: true, msg: 'The hand is back in the deck.', w };
+  }
+  if (op !== 'move') return fail('');
+  // move: items [{ c, f, t, x, y, up, rot, cs }]; f and t are pile ids of this deck, or 'b' for the board
+  const items = (Array.isArray(data.items) ? data.items : []).slice(0, 20).filter(it => it && cardOk(design, it.c) && typeof it.f === 'string' && typeof it.t === 'string');
+  if (!items.length) return fail('');
+  const at = ['top', 'bottom', 'shuffle'].includes(data.at) ? data.at : 'top', sc = typeof data.sc === 'string' ? data.sc.slice(0, 40) : 'main';
+  const pileRole = id => id === did ? 'deck' : id === discId(did) ? 'discard' : id.startsWith('h_' + did + '_') ? 'hand' : null;
+  const handOwner = id => id.slice(('h_' + did + '_').length);
+  const out = [], seenC = new Set();
+  for (const it of items) {
+    if (seenC.has(it.c)) continue; seenC.add(it.c);
+    const fr = it.f === 'b' ? 'board' : pileRole(it.f), tr = it.t === 'b' ? 'board' : pileRole(it.t);
+    if (!fr || !tr || it.f === it.t) return fail('');
+    // where the card is now, and whether this person may take it from there
+    let shape = null;
+    if (fr === 'board') { shape = S.shapes.get(boardId(did, it.c)); if (!shape) return fail(`${cardName(design, it.c)} isn't on the board any more.`); if (!host && shape.owner !== who) return fail('That card belongs to someone else.'); }
+    else {
+      const p = get(it.f, fr, did, fr === 'hand' ? { owner: handOwner(it.f) } : {});
+      if (!p.order.includes(it.c)) return fail(`${cardName(design, it.c)} has moved: nothing changed.`);
+      if (fr === 'deck' && !mayDeck) return fail('The GM deals from this deck.');
+      if (fr === 'hand' && !host && p.owner !== who) return fail('That is someone else\'s hand.');
+      if (fr === 'discard' && !host && p.by[it.c] !== who) return fail('Only the GM can take that card back.');
+    }
+    if (tr === 'hand' && handOwner(it.t) !== who && !host && fr !== 'hand') return fail('Only the GM can hand out cards.');
+    out.push({ ...it, fr, tr, shape });
+  }
+  // everything checks out: take each card from its place, then put it down
+  for (const it of out) {
+    if (it.fr === 'board') w.push(removeShape(boardId(did, it.c)));
+    else { const p = get(it.f); p.order.splice(p.order.indexOf(it.c), 1); if (p.by) delete p.by[it.c]; }
+  }
+  const tops = out.filter(it => it.tr !== 'board');
+  for (const id of new Set(tops.map(it => it.t))) {
+    const tr = pileRole(id), p = get(id, tr, did, tr === 'hand' ? { owner: handOwner(id) } : {}), cs = tops.filter(it => it.t === id);
+    if (tr === 'hand') p.order.push(...cs.map(it => it.c));
+    else if (at === 'bottom') p.order.unshift(...cs.map(it => it.c));
+    else if (at === 'shuffle' && tr === 'deck') for (const it of cs) { const r = new Uint32Array(1); crypto.getRandomValues(r); p.order.splice(r[0] % (p.order.length + 1), 0, it.c); }
+    else p.order.push(...cs.map(it => it.c).reverse());
+    if (tr === 'discard') for (const it of cs) if (it.fr === 'hand' || it.fr === 'board') p.by[it.c] = it.fr === 'board' ? it.shape.owner || who : handOwner(it.f);
+  }
+  for (const it of out.filter(it => it.tr === 'board')) {
+    const old = it.shape || {};
+    const cs = fin(it.cs) ? Math.max(1, Math.min(6, it.cs)) : 2.5;
+    w.push(putShape(boardId(did, it.c), { t: 'card', x: fin(it.x) ? Math.round(it.x) : old.x || 0, y: fin(it.y) ? Math.round(it.y) : old.y || 0, cs, rot: it.rot === 90 ? 90 : 0, design, deck: did, card: it.c, up: !!it.up, owner: it.fr === 'hand' ? handOwner(it.f) : who, w: 0, gm: false, sc, ts: Date.now() }));
+  }
+  flush();
+  // the chat line: faces only for cards everyone may see now
+  const a = out[0], n = out.length, cs = out.map(it => it.c), them = plural(n, 'card', 'cards');
+  const pub = cs.filter((c, i) => out[i].tr === 'discard' || (out[i].tr === 'board' && out[i].up) || (out[i].fr === 'discard') || (out[i].fr === 'board' && out[i].shape.up && out[i].tr !== 'deck'));
+  const where = at === 'bottom' ? 'at the bottom of' : at === 'shuffle' ? 'shuffled into' : 'on top of';
+  let text;
+  if (a.tr === 'board') text = a.fr === 'hand' ? (pub.length ? `${me} played ${cardNames(design, pub)}.` : `${me} played ${plural(n, 'card', 'cards')} face down.`) : `${me} turned ${pub.length ? cardNames(design, pub) : them + ' face down'} from ${dname} onto the table.`;
+  else if (a.tr === 'discard') text = `${me} discarded ${cardNames(design, cs)}.`;
+  else if (a.tr === 'deck') text = `${me} put ${them} back ${where} ${dname}.`;
+  else if (a.fr === 'discard') text = `${me} took ${cardNames(design, cs)} back from the discard pile.`;
+  else if (a.fr === 'hand') text = `${me} gave ${them} to ${cardWho(handOwner(a.t))}.`;
+  else if (a.fr === 'board') text = handOwner(a.t) === who ? `${me} picked up ${pub.length ? cardNames(design, pub) : them}.` : `${me} gave ${them} from the table to ${cardWho(handOwner(a.t))}.`;
+  else text = `${me} moved ${them} from ${dname} to ${cardWho(handOwner(a.t))}.`;
+  log(text, pub, design);
+  return { ok: true, msg: '', w };
+});
+
+/* --- asking, with undo for what can be undone --- */
+const CT = { deck: lsGet('tt.cards.tab', null), open: !lsGet('tt.cards.shut', false), sort: new Set(), hide: new Set(), ghost: new Map(), sel: 0, sheet: false };
+async function cardsAsk(data, undo) {
+  const r = await askGM('cards', data);
+  if (r && r.ok && undo) pushUndo({ op: 'fn', said: undo.said, undo: () => askGM('cards', undo.data).then(x => { if (!x.ok && x.msg) toast(x.msg); }) });
+  if (r && !r.ok && r.msg) toast(r.msg);
+  return r;
+}
+// a move with its way back: the inverse puts each card where it was (board cards at the same spot, the same way up)
+function cardsMove(deck, items, at, said, noUndo) {
+  const inv = noUndo ? null : { said, data: { op: 'move', deck, at: 'top', sc: S.scene, items: items.map(it => { const s = it.f === 'b' ? S.shapes.get(boardId(deck, it.c)) : null; return { c: it.c, f: it.t, t: it.f, ...(s ? { x: s.x, y: s.y, up: s.up, rot: s.rot, cs: s.cs } : {}) }; }) } };
+  // what the asker sees while waiting: the hand card gone, a see-through card on the board
+  const ghosts = items.filter(it => it.t === 'b');
+  for (const it of items) CT.hide.add(deck + '|' + it.c);
+  for (const it of ghosts) CT.ghost.set(boardId(deck, it.c), { t: 'card', x: it.x, y: it.y, cs: it.cs || 2.5, rot: it.rot || 0, design: designOf(deck), deck, card: it.c, up: !!it.up, owner: meId(), w: 0, sc: S.scene, t0: Date.now() });
+  renderCardTray(); requestDraw();
+  const gt = ghosts.length ? setTimeout(() => { let any = false; for (const it of ghosts) any = CT.ghost.delete(boardId(deck, it.c)) || any; if (any) { requestDraw(); toast('The GM didn\'t answer yet: the card stays in your hand until they do.'); } }, 5000) : 0;
+  return cardsAsk({ op: 'move', deck, at: at || 'top', sc: S.scene, items }, inv).finally(() => {
+    clearTimeout(gt); for (const it of items) { CT.hide.delete(deck + '|' + it.c); CT.ghost.delete(boardId(deck, it.c)); }
+    renderCardTray(); requestDraw();
+  });
+}
+// board cards picked up (dest 'H', the asker's hand) or thrown away (dest 'D', the discard)
+function cardsBoardTo(ids, dest) {
+  const by = new Map();
+  for (const id of ids) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !pileOf(s.deck)) continue; if (!by.has(s.deck)) by.set(s.deck, []); by.get(s.deck).push(s); }
+  for (const [deck, ss] of by) cardsMove(deck, ss.map(s => ({ c: s.card, f: 'b', t: dest === 'D' ? discId(deck) : handId(deck, amGM() && s.owner && dest !== 'H' ? s.owner : meId()) })), 'top', dest === 'D' ? 'the discard' : 'the pick-up');
+}
+
+/* --- board cards: drawing, turning, resizing --- */
+function cardWH(s) { const w = (fin(s.cs) ? s.cs : 2.5) * SQ, h = w * 1.4; return (s.rot || 0) % 180 ? [h, w] : [w, h]; }
+function drawBoardCard(s, ghost) {
+  const [w, h] = cardWH(s), see = s.up || s.owner === meId() || amGM();
+  const im = cardBmp(s.design, see ? s.card : null), back = cardBmp(s.design, null);
+  ctx.save(); ctx.translate(s.x, s.y); if ((s.rot || 0) % 180) ctx.rotate(Math.PI / 2);
+  const cw = (fin(s.cs) ? s.cs : 2.5) * SQ, ch = cw * 1.4, r = cw * 0.064;
+  if (ghost) ctx.globalAlpha *= 0.45;
+  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.beginPath(); ctx.roundRect(-cw / 2, -ch / 2, cw, ch, r); ctx.fillStyle = '#fbfaf6'; ctx.fill(); ctx.shadowColor = 'transparent';
+  ctx.save(); ctx.clip();
+  if (!s.up && see && back) { ctx.drawImage(back, -cw / 2, -ch / 2, cw, ch); ctx.globalAlpha *= 0.55; }
+  const pic = s.up || !see ? (s.up ? im : back) : im;
+  if (pic) ctx.drawImage(pic, -cw / 2, -ch / 2, cw, ch);
+  ctx.restore();
+  // face down but seen by its owner (or the GM): an eye in the corner says the others see the back
+  if (!s.up && see) { ctx.globalAlpha = 1; const k = Math.max(10, cw * 0.16); ctx.fillStyle = 'rgba(10,11,14,.8)'; ctx.beginPath(); ctx.arc(cw / 2 - k, -ch / 2 + k, k * 0.8, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = k * 0.12; ctx.beginPath(); ctx.ellipse(cw / 2 - k, -ch / 2 + k, k * 0.5, k * 0.3, 0, 0, 7); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cw / 2 - k, -ch / 2 + k, k * 0.14, 0, 7); ctx.fill(); }
+  ctx.restore(); void w; void h;
+}
+function drawCardGhosts() { for (const [id, g] of CT.ghost) if (!S.shapes.has(id) && (g.sc || 'main') === S.scene) drawBoardCard(g, true); }
+function cardTurn(id) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return; const before = s; putShape(id, { ...s, rot: s.rot ? 0 : 90 }); pushUndo({ op: 'set', id, before }); }
+function cardFlip(id) { const s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return; const before = s; putShape(id, { ...s, up: !s.up }); pushUndo({ op: 'set', id, before }); }
+function cardHandleAt(w) {
+  if (S.selIds.size !== 1) return null;
+  const id = [...S.selIds][0], s = S.shapes.get(id); if (!s || s.t !== 'card' || !mayTouch(s)) return null;
+  const [cw, ch] = cardWH(s), pad = 4 / V.z, k = 10 / V.z;
+  return Math.abs(w.x - (s.x + cw / 2 + pad)) <= k && Math.abs(w.y - (s.y + ch / 2 + pad)) <= k ? id : null;
+}
+function cardResizeTo(act, w) {
+  const s = S.shapes.get(act.id); if (!s) return;
+  const half = (s.rot || 0) % 180 ? Math.max(Math.abs(w.y - s.y), Math.abs(w.x - s.x) / 1.4) : Math.max(Math.abs(w.x - s.x), Math.abs(w.y - s.y) / 1.4);
+  const cs = Math.max(1, Math.min(6, Math.round(half * 2 / SQ * 4) / 4));
+  if (cs !== s.cs) { S.shapes.set(act.id, { ...s, cs }); requestDraw(); }
+}
+function cardBoardMenu(id, cx, cy) {
+  const s = S.shapes.get(id); if (!s) return;
+  const mine = mayTouch(s), deck = pileOf(s.deck), nm = s.up || s.owner === meId() || amGM() ? cardName(s.design, s.card) : 'A face-down card';
+  if (!mine || !deck) { openCtx(cx, cy, [{ label: 'Nothing to do: it is someone else\'s card', icon: 'card-ace-spades', disabled: true, fn() {} }], nm); return; }
+  const mv = (t, at, said) => cardsMove(s.deck, [{ c: s.card, f: 'b', t }], at, said);
+  openCtx(cx, cy, [
+    { label: s.up ? 'Turn face down' : 'Turn face up', icon: 'card-random', fn: () => cardFlip(id) },
+    { label: s.rot ? 'Untap (straighten)' : 'Tap (turn sideways)', icon: 'anticlockwise-rotation', fn: () => cardTurn(id) },
+    'sep',
+    { label: 'Take into your hand', icon: 'grab', fn: () => mv(handId(s.deck, meId()), 'top', 'the pick-up') },
+    amGM() && s.owner && s.owner !== meId() ? { label: `Back to ${cardWho(s.owner)}'s hand`, icon: 'grab', fn: () => mv(handId(s.deck, s.owner), 'top', 'the return') } : null,
+    { label: 'Discard', icon: 'trash-can', fn: () => mv(discId(s.deck), 'top', 'the discard') },
+    { label: `On top of ${deck.name}`, icon: 'card-ace-spades', fn: () => mv(s.deck, 'top', 'the put-back') },
+    { label: `Under ${deck.name}`, icon: 'card-ace-spades', fn: () => mv(s.deck, 'bottom', 'the put-back') },
+    { label: `Shuffle into ${deck.name}`, icon: 'cycle', fn: () => mv(s.deck, 'shuffle', 'the put-back') },
+    'sep',
+    { label: 'Bring to front', icon: 'upgrade', fn: () => { const b = s; putShape(id, { ...s, ts: Date.now() }); pushUndo({ op: 'set', id, before: b }); } },
+    { label: 'Send to back', icon: 'stairs-goal', fn: () => { const b = s, lo = Math.min(...[...S.shapes.values()].map(x => x.ts || 0)); putShape(id, { ...s, ts: lo - 1 }); pushUndo({ op: 'set', id, before: b }); } },
+  ], nm);
+}
+
+/* --- the writer keeps the table whole --- */
+const cardsWriterHere = () => !shared() || (amGM() && gmView([]).w === myPeer());
+let healT = 0;
+// a board card whose card is also in a pile (a write that came in late) goes, once it has stayed that way for 3 s
+function cardsHeal() {
+  clearTimeout(healT); if (!cardsWriterHere()) return;
+  const dupes = () => { const inPile = new Set(); for (const p of CARDS.values()) if (p.order) for (const c of p.order) inPile.add(p.deck + '|' + c); return [...S.shapes].filter(([, s]) => s.t === 'card' && (inPile.has(s.deck + '|' + s.card) || !pileOf(s.deck))).map(([id]) => id); };
+  const first = dupes(); if (!first.length) return;
+  healT = setTimeout(() => { if (!cardsWriterHere() || CPEND.size) return; for (const id of dupes()) if (first.includes(id)) removeShape(id); }, 3000);
+}
+// development builds check that every card is in exactly one place
+const CARDS_DEV = !window.CRITTER_VERSION || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let checkT = 0, lastBad = '';
+// development builds: a handle for checks from the console
+if (CARDS_DEV) window.__cards = { piles: () => Object.fromEntries([...CARDS].map(([id, p]) => [id, p.order ? p.order.length : p])), board: () => [...S.shapes.values()].filter(s => s.t === 'card').map(s => s.card + (s.up ? '^' : 'v')), ask: d => askGM('cards', d), move: (deck, items, at) => cardsMove(deck, items, at, 'test'), hand: deck => myHand(deck), decks: () => cardDecks().map(k => k.deck), me: () => meId(), bad: () => window.__cardsBad };
+function cardsCheckSoon() {
+  if (!CARDS_DEV) return; clearTimeout(checkT);
+  checkT = setTimeout(() => {
+    if (CPEND.size) { cardsCheckSoon(); return; }
+    const bad = [];
+    for (const k of cardDecks()) {
+      const n = new Map(); const add = c => n.set(c, (n.get(c) || 0) + 1);
+      for (const p of CARDS.values()) if (p.deck === k.deck && p.order) p.order.forEach(add);
+      for (const [, s] of boardCardsOf(k.deck)) add(s.card);
+      for (const c of CARD_SET[k.design]) if (n.get(c) !== 1) bad.push(`${k.name}: ${c} × ${n.get(c) || 0}`);
+      for (const c of n.keys()) if (!CARD_SET[k.design].has(c)) bad.push(`${k.name}: stray ${c}`);
+    }
+    window.__cardsBad = bad;
+    const sig = bad.join(); if (sig && sig !== lastBad) { console.warn('[cards] not every card is in exactly one place:', bad); toast(`Cards check (dev): ${bad.slice(0, 3).join('; ')}`); }
+    lastBad = sig;
+  }, 1500);
+}
+
+/* --- the tray: deck tabs, the deck and its discard, your hand --- */
+const cardImg = (d, c, cls, alt) => { const im = el('img', cls || 'cimg'); im.src = cardUrl(d, c); im.alt = alt || ''; im.draggable = false; return im; };
+const overTray = (x, y) => { const t = $('#cardTray'); if (!t || t.hidden) return false; const r = t.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+const myHand = deck => (pileOf(handId(deck, meId())) || { order: [] }).order.filter(c => !CT.hide.has(deck + '|' + c));
+const sortKey = (d, c) => { if (c[0] === 'M') return +c.slice(1); if (c[0] === 'J' && c.length === 2 && /\d/.test(c[1])) return 999; const r = c.slice(0, -1), s = c.slice(-1); return 100 + 'SHDCWP'.indexOf(s) * 20 + (d === 'tarot' ? TAROT_RANKS : CARD_RANKS).indexOf(r); };
+function renderCardTray() {
+  let t = $('#cardTray');
+  const decks = cardDecks();
+  if (!decks.length) { if (t) t.hidden = true; return; }
+  if (!t) { t = el('section', 'ctray'); t.id = 'cardTray'; t.setAttribute('aria-label', 'Cards'); document.body.append(t); }
+  if (!decks.some(k => k.deck === CT.deck)) CT.deck = decks[0].deck;
+  const k = pileOf(CT.deck), d = k.design, disc = pileOf(discId(k.deck)) || { order: [], by: {} };
+  let hand = myHand(k.deck); if (CT.sort.has(k.deck)) hand = hand.slice().sort((a, b) => sortKey(d, a) - sortKey(d, b));
+  const held = decks.reduce((n, x) => n + myHand(x.deck).length, 0);
+  t.hidden = false; t.textContent = ''; t.classList.toggle('shut', !CT.open);
+  const head = el('div', 'ctop');
+  const tog = el('button', 'icon-btn ctog'); tog.type = 'button'; tog.innerHTML = icon('card-ace-spades'); tog.setAttribute('aria-expanded', String(CT.open));
+  tog.title = CT.open ? 'Hide the cards' : 'Show the cards'; tog.setAttribute('aria-label', tog.title);
+  tog.onclick = () => { CT.open = !CT.open; lsSet('tt.cards.shut', !CT.open); renderCardTray(); };
+  head.append(tog);
+  if (!CT.open) { head.append(el('span', 'ccount', held ? plural(held, 'card', 'cards') : 'Cards')); t.append(head); return; }
+  const tabs = el('div', 'ctabs'); tabs.setAttribute('role', 'tablist');
+  for (const x of decks) {
+    const b = el('button', 'ctab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(x.deck === k.deck));
+    b.textContent = clampStr(x.name, 24); const n = myHand(x.deck).length; if (n) b.append(el('span', 'upip', String(n)));
+    b.onclick = () => { CT.deck = x.deck; lsSet('tt.cards.tab', x.deck); renderCardTray(); }; tabs.append(b);
+  }
+  if (amGM()) { const nb = el('button', 'icon-btn'); nb.type = 'button'; nb.innerHTML = icon('cog'); nb.title = 'Cards for the table: new deck, clear, badges'; nb.setAttribute('aria-label', nb.title); nb.onclick = () => { const r = nb.getBoundingClientRect(); cardsGmMenu(r.left, r.top); }; tabs.append(nb); }
+  head.append(tabs); t.append(head);
+  const body = el('div', 'cbody');
+  // the deck: a stack whose depth shows how many are left
+  const stack = (cls, n, face, label, fn) => {
+    const b = el('button', 'cstack ' + cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label;
+    if (n) { const depth = Math.min(4, Math.ceil(n / 12)); for (let i = depth; i > 0; i--) { const u = el('span', 'cunder'); u.style.setProperty('--i', i); b.append(u); } b.append(face); }
+    else b.append(el('span', 'cslot'));
+    b.append(el('span', 'cnum', String(n)));
+    b.onclick = e => { const r = b.getBoundingClientRect(); fn(e.clientX || r.left, e.clientY || r.top); };
+    b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); fn(e.clientX, e.clientY); };
+    return b;
+  };
+  const top = disc.order[disc.order.length - 1];
+  const dface = top ? cardImg(d, top, 'cimg dtop', '') : null;
+  body.append(
+    stack('cdeck', k.order.length, cardImg(d, null), `${k.name}: ${plural(k.order.length, 'card', 'cards')} left. Open its menu`, (x, y) => cardDeckMenu(k.deck, x, y)),
+    stack('cdisc', disc.order.length, dface, `Discard pile: ${plural(disc.order.length, 'card', 'cards')}${top ? `, ${cardName(d, top)} on top` : ''}. Open its menu`, (x, y) => cardDiscMenu(k.deck, x, y)));
+  // your hand, fanned
+  const fan = el('div', 'chand'); fan.setAttribute('role', 'listbox'); fan.setAttribute('aria-label', `Your hand: ${plural(hand.length, 'card', 'cards')}`);
+  fan.style.setProperty('--ov', hand.length > 10 ? '-52px' : hand.length > 5 ? '-34px' : '-14px');
+  fan.classList.toggle('many', hand.length > 20);
+  if (!hand.length) fan.append(el('span', 'hint cempty', k.free || amGM() ? 'Your hand is empty. Use the deck to draw.' : 'Your hand is empty.'));
+  CT.sel = Math.max(0, Math.min(CT.sel, hand.length - 1));
+  hand.forEach((c, i) => {
+    const im = cardImg(d, c, 'cimg hcard', ''); im.setAttribute('role', 'option'); im.setAttribute('aria-label', cardName(d, c)); im.tabIndex = i === CT.sel ? 0 : -1;
+    im.setAttribute('aria-selected', String(i === CT.sel)); im.style.zIndex = i + 1;
+    im.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); cardHandMenu(k.deck, c, e.clientX, e.clientY); };
+    im.onkeydown = e => {
+      const go = j => { CT.sel = (j + hand.length) % hand.length; renderCardTray(); $('#cardTray .hcard[tabindex="0"]')?.focus(); };
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(i + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(i - 1); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cardPlay(k.deck, c, true); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cardsMove(k.deck, [{ c, f: handId(k.deck, meId()), t: discId(k.deck) }], 'top', 'the discard'); }
+      else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { e.preventDefault(); const r = im.getBoundingClientRect(); cardHandMenu(k.deck, c, r.left, r.top); }
+    };
+    im.onfocus = () => { CT.sel = i; };
+    im.onpointerdown = e => cardDragStart(e, k.deck, c, im);
+    fan.append(im);
+  });
+  body.append(fan); t.append(body);
+}
+// the centre of the view, for a card played from the keyboard or a menu
+const viewMid = () => ({ x: V.x + innerWidth / 2 / V.z, y: V.y + innerHeight / 2 / V.z });
+function cardPlay(deck, c, up, at) {
+  const p = at || viewMid(), n = boardCardsOf(deck).length;
+  cardsMove(deck, [{ c, f: handId(deck, meId()), t: 'b', x: p.x + (at ? 0 : (n % 5) * SQ * 0.6), y: p.y, up: !!up, rot: 0, cs: 2.5 }], 'top', 'the play');
+}
+// dragging from the hand: the card follows the pointer and grows to its board size over the table
+function cardDragStart(e, deck, c, src) {
+  if (e.button !== 0) return;
+  const sx = e.clientX, sy = e.clientY; let fl = null;
+  const move = ev => {
+    if (!fl) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; fl = cardImg(designOf(deck), c, 'cimg cfloat', ''); document.body.append(fl); src.classList.add('lifted'); }
+    const big = !overTray(ev.clientX, ev.clientY), wpx = big ? 2.5 * SQ * V.z : src.offsetWidth;
+    fl.classList.toggle('instant', reduceMotion.matches);
+    fl.style.width = wpx + 'px'; fl.style.left = ev.clientX - wpx / 2 + 'px'; fl.style.top = ev.clientY - wpx * 0.7 + 'px';
+  };
+  const up = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    if (!fl) return; fl.remove(); src.classList.remove('lifted');
+    if (ev.type === 'pointercancel') return;
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY), stack = hit && hit.closest && hit.closest('.cstack');
+    if (stack && stack.classList.contains('cdisc')) { cardsMove(deck, [{ c, f: handId(deck, meId()), t: discId(deck) }], 'top', 'the discard'); return; }
+    if (stack && stack.classList.contains('cdeck')) { cardsMove(deck, [{ c, f: handId(deck, meId()), t: deck }], 'top', 'the put-back'); return; }
+    if (overTray(ev.clientX, ev.clientY) || !hit || hit.id !== 'board') return;
+    const w = toWorld(ev.clientX, ev.clientY); cardPlay(deck, c, !ev.altKey, w);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+
+/* --- the menus --- */
+function cardDeckMenu(deck, x, y) {
+  const k = pileOf(deck); if (!k) return;
+  const gm = amGM(), may = gm || k.free, n = k.order.length;
+  openCtx(x, y, [
+    may ? { label: 'Draw a card', icon: 'card-random', disabled: !n, fn: () => cardsAsk({ op: 'draw', deck, n: 1, k: newId() }) } : null,
+    may ? { label: 'Draw several…', icon: 'card-random', disabled: n < 2, fn: () => cardNumDlg('Draw cards', `How many from ${k.name}?`, Math.min(10, n), v => cardsAsk({ op: 'draw', deck, n: v, k: newId() })) } : null,
+    may ? { label: 'Shuffle', icon: 'cycle', disabled: n < 2, fn: () => cardsAsk({ op: 'shuffle', deck, k: newId() }) } : null,
+    gm ? { label: 'Deal…', icon: 'paper-plane', disabled: !n, fn: () => cardDealDlg(deck) } : null,
+    gm ? { label: 'Look at the top cards…', icon: 'eyeball', disabled: !n, fn: () => cardNumDlg('Look at the top', 'How many cards?', Math.min(10, n), v => cardLookDlg(deck, 'top', v)) } : null,
+    gm ? { label: 'Search the deck', icon: 'magnifying-glass', disabled: !n, fn: () => cardLookDlg(deck, 'all') } : null,
+    !may ? { label: 'The GM deals from this deck', icon: 'padlock', disabled: true, fn() {} } : null,
+    gm ? 'sep' : null,
+    gm ? { label: k.free ? 'Players may draw: on' : 'Players may draw: off', icon: k.free ? 'grab' : 'padlock', fn: () => cardsAsk({ op: 'free', deck, on: !k.free }) } : null,
+    gm ? { label: 'Gather all cards and shuffle', icon: 'cycle', confirm: 'Gather every hand and table card?', fn: () => cardsAsk({ op: 'reset', deck }) } : null,
+    gm ? { label: 'Put this deck away', icon: 'trash-can', danger: true, confirm: 'Remove the deck and all its cards?', fn: () => cardsAsk({ op: 'remove', deck }) } : null,
+  ], `${k.name} · ${plural(n, 'card', 'cards')}`);
+}
+function cardDiscMenu(deck, x, y) {
+  const k = pileOf(deck), d = pileOf(discId(deck)) || { order: [], by: {} }; if (!k) return;
+  const top = d.order[d.order.length - 1], gm = amGM();
+  openCtx(x, y, [
+    { label: 'Look through', icon: 'eyeball', disabled: !d.order.length, fn: () => cardLookDlg(deck, 'disc') },
+    top && (gm || d.by[top] === meId()) ? { label: `Take back ${cardName(k.design, top)}`, icon: 'grab', fn: () => cardsMove(deck, [{ c: top, f: discId(deck), t: handId(deck, meId()) }], 'top', 'the take-back') } : null,
+    gm || k.free ? { label: `Shuffle into ${k.name}`, icon: 'cycle', disabled: !d.order.length, fn: () => cardsAsk({ op: 'reshuffle', deck }) } : null,
+  ], `Discard pile · ${plural(d.order.length, 'card', 'cards')}`);
+}
+function cardHandMenu(deck, c, x, y) {
+  const k = pileOf(deck); if (!k) return;
+  const d = k.design, me = handId(deck, meId()), others = tablePeople().filter(p => p.id !== meId());
+  openCtx(x, y, [
+    { label: 'Play face up', icon: 'card-ace-spades', fn: () => cardPlay(deck, c, true) },
+    { label: 'Play face down', icon: 'card-random', fn: () => cardPlay(deck, c, false) },
+    { label: 'Discard', icon: 'trash-can', fn: () => cardsMove(deck, [{ c, f: me, t: discId(deck) }], 'top', 'the discard') },
+    ...others.slice(0, 8).map(p => ({ label: `Give to ${clampStr(p.name, 24)}`, icon: 'paper-plane', fn: () => cardsMove(deck, [{ c, f: me, t: handId(deck, p.id) }], 'top', '', true) })),
+    'sep',
+    { label: 'Show everyone', icon: 'conversation', fn: () => cardReveal(deck, c, null) },
+    ...(shared() ? others.slice(0, 8).map(p => ({ label: `Show only ${clampStr(p.name, 24)}`, icon: 'eye-target', fn: () => cardReveal(deck, c, p.id) })) : []),
+    { label: `On top of ${k.name}`, icon: 'card-ace-spades', fn: () => cardsMove(deck, [{ c, f: me, t: deck }], 'top', 'the put-back') },
+    { label: `Under ${k.name}`, icon: 'card-ace-spades', fn: () => cardsMove(deck, [{ c, f: me, t: deck }], 'bottom', 'the put-back') },
+    { label: CT.sort.has(deck) ? 'Keep the order I drew' : 'Sort my hand', icon: 'book-pile', fn: () => { CT.sort.has(deck) ? CT.sort.delete(deck) : CT.sort.add(deck); renderCardTray(); } },
+  ], cardName(d, c));
+}
+// showing a card keeps it in the hand: a chat line with its face, for everyone or as a whisper to one person
+function cardReveal(deck, c, to) {
+  const d = designOf(deck), text = `**Cards** · ${S.me && S.me.name || 'Someone'} shows ${cardName(d, c)}.`;
+  if (!to) { addLog({ k: 'msg', text, from: { t: 'cards' }, cards: { d, c: [c] } }); return; }
+  const doc = { k: 'msg', text: `${S.me && S.me.name || 'Someone'} shows you ${cardName(d, c)}.`, from: meId(), cards: { d, c: [c] }, members: [meId(), to].sort(), uid: S.uid || 'local', n: S.me.name, a: S.me.avatar, c: S.me.color, ts: Date.now() };
+  db.collection(`${lobbyPath()}/whispers`).add(doc).then(() => toast(`Shown to ${cardWho(to)} only.`), writeErr);
+}
+function cardsGmMenu(x, y) {
+  const n = [...S.shapes.values()].filter(s => s.t === 'card' && (s.sc || 'main') === S.scene).length;
+  openCtx(x, y, [
+    { label: 'New deck…', icon: 'card-ace-spades', fn: cardNewDlg },
+    { label: 'Clear the cards off this scene', icon: 'broom', disabled: !n, fn: () => cardsAsk({ op: 'clear', sc: S.scene }) },
+    ...cardDecks().flatMap(k => heldBy && handsOf(k.deck).filter(h => h.order.length).map(h => ({ label: `${k.name}: ${cardWho(h.owner)}'s hand back`, icon: 'anticlockwise-rotation', fn: () => cardsAsk({ op: 'return', deck: k.deck, who: h.owner }) }))).slice(0, 8),
+    'sep',
+    { label: CARDCFG.badges ? 'Card badges on tokens: on' : 'Card badges on tokens: off', icon: 'id-card', fn: () => cardsAsk({ op: 'badges', on: !CARDCFG.badges }) },
+    { label: CARDS4 ? 'Four-colour suits (this device): on' : 'Four-colour suits (this device): off', icon: 'palette', fn: () => setCards4(!CARDS4) },
+  ], 'Cards');
+}
+
+/* --- small dialogs --- */
+function cardDlg(title, ic, parts, okLabel, onOk) {
+  $('#cardDlg')?.remove();
+  const ov = el('div', 'overlay'); ov.id = 'cardDlg';
+  const card = el('form', 'card cleardlg cardsdlg'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'cardDlgT');
+  const h = el('h2', '', title); h.id = 'cardDlgT'; h.insertAdjacentHTML('afterbegin', icon(ic));
+  const close = () => ov.remove();
+  const cancel = el('button', 'btn ghost', okLabel ? 'Cancel' : 'Close'); cancel.type = 'button'; cancel.onclick = close;
+  const row = HB.el('div', 'prow end', cancel);
+  if (okLabel) { const go = el('button', 'btn primary'); go.type = 'submit'; go.innerHTML = icon(ic); go.append(' ' + okLabel); row.append(go); }
+  card.append(h, ...parts, row);
+  card.onsubmit = e => { e.preventDefault(); if (onOk && onOk() === false) return; close(); };
+  ov.onclick = e => { if (e.target === ov) close(); };
+  ov.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  ov.append(card); document.body.append(ov);
+  (card.querySelector('input,select,button.primary') || cancel).focus();
+  return { ov, close };
+}
+function cardNumDlg(title, label, max, fn) {
+  const n = el('input'); n.type = 'number'; n.min = 1; n.max = Math.max(1, max); n.value = Math.min(2, max); n.setAttribute('aria-label', label);
+  cardDlg(title, 'card-random', [HB.el('label', 'f', label, n)], 'OK', () => { const v = Math.max(1, Math.min(max, Math.floor(+n.value) || 1)); fn(v); });
+}
+function cardNewDlg() {
+  const s = el('select'); s.setAttribute('aria-label', 'Kind of deck');
+  for (const [k, v] of Object.entries(CARD_DESIGNS)) { const o = el('option', '', v.name); o.value = k; s.append(o); }
+  const nm = el('input'); nm.maxLength = 40; nm.placeholder = 'Like "Fate deck" or "Initiative"'; nm.setAttribute('aria-label', 'Deck name');
+  cardDlg('New deck of cards', 'card-ace-spades', [HB.el('label', 'f', 'Kind', s), HB.el('label', 'f', 'Name (optional)', nm), el('p', 'hint', 'It comes shuffled. Everyone may draw from it until you turn that off in its menu. Hands and the deck order are hidden on screen, not locked: someone poking in the browser\'s developer tools could peek.')], 'Put it on the table',
+    () => { cardsAsk({ op: 'new', design: s.value, name: nm.value.trim() }).then(r => { if (r && r.ok && r.msg) toast(r.msg); }); });
+}
+function cardDealDlg(deck) {
+  const k = pileOf(deck); if (!k) return;
+  const n = el('input'); n.type = 'number'; n.min = 1; n.max = 10; n.value = 1; n.setAttribute('aria-label', 'Cards each');
+  const list = el('div', 'clearlist'), boxes = [];
+  for (const p of tablePeople()) { const lab = el('label', 'clearrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = p.id !== meId(); cb.value = p.id; boxes.push(cb); lab.append(cb, el('span', 'clearname', clampStr(p.name, 40))); list.append(lab); }
+  cardDlg(`Deal from ${k.name}`, 'paper-plane', [HB.el('label', 'f', 'Cards each', n), el('p', 'hint', 'One at a time, round the table, face down into each hand.'), list], 'Deal', () => {
+    const to = boxes.filter(b => b.checked).map(b => b.value); if (!to.length) { toast('Pick who gets cards.'); return false; }
+    cardsAsk({ op: 'deal', deck, n: Math.max(1, Math.min(10, Math.floor(+n.value) || 1)), to, k: newId() });
+  });
+}
+// looking through cards: the discard (anyone), the top of the deck or the whole deck (the GM; said in the chat)
+function cardLookDlg(deck, what, n) {
+  const k = pileOf(deck); if (!k) return;
+  const d = k.design, pile = what === 'disc' ? pileOf(discId(deck)) || { order: [], by: {} } : k;
+  let cs = pile.order.slice().reverse(); if (what === 'top') cs = cs.slice(0, n);
+  if (what !== 'disc') addLog({ k: 'msg', text: `**Cards** · ${S.me && S.me.name || 'The GM'} ${what === 'top' ? `looked at the top ${plural(cs.length, 'card', 'cards')} of` : 'searched'} ${k.name}.`, from: { t: 'cards' } });
+  const grid = el('div', 'clook'); grid.setAttribute('role', 'list');
+  const fromId = what === 'disc' ? discId(deck) : deck;
+  for (const c of cs) {
+    const it = el('div', 'clookit'); it.setAttribute('role', 'listitem');
+    it.append(cardImg(d, c, 'cimg', cardName(d, c)));
+    const may = what === 'disc' ? amGM() || pile.by[c] === meId() : amGM();
+    if (may) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('grab'); b.append('Take'); b.title = `Take ${cardName(d, c)} into your hand`; b.onclick = () => { dlg.close(); cardsMove(deck, [{ c, f: fromId, t: handId(deck, meId()) }], 'top', 'the take', what !== 'disc'); }; it.append(b); }
+    grid.append(it);
+  }
+  const title = what === 'disc' ? 'Discard pile' : what === 'top' ? `Top of ${k.name}` : k.name;
+  const dlg = cardDlg(title, 'eyeball', [el('p', 'hint', what === 'disc' ? 'Newest first.' : 'The top card first. Only you see this.'), grid], null);
+}
+// a card face in the chat (or anywhere): click to see it big
+function cardZoom(d, c) {
+  cardDlg(cardName(d, c), 'card-ace-spades', [cardImg(d, c, 'cimg czoom', cardName(d, c))], null);
+}
+function chatCards(m) {
+  const x = m.cards; if (!x || typeof x !== 'object' || !CARD_DESIGNS[x.d] || !Array.isArray(x.c)) return null;
+  const row = el('div', 'chatcards');
+  for (const c of x.c.slice(0, 12)) if (cardOk(x.d, c)) { const b = el('button', 'chatcard'); b.type = 'button'; b.title = `${cardName(x.d, c)}: see it bigger`; b.setAttribute('aria-label', b.title); b.append(cardImg(x.d, c)); b.onclick = () => cardZoom(x.d, c); row.append(b); }
+  return row.children.length ? row : null;
+}
+// how many cards someone holds: a count on their seat; a click names the decks, never the cards
+function cardSeatBadge(chip, who) {
+  const hs = heldBy(who); if (!hs.length) return;
+  const n = hs.reduce((a, h) => a + h.order.length, 0), b = el('button', 'cseat'); b.type = 'button';
+  b.innerHTML = icon('card-ace-spades'); b.append(String(n)); b.title = `${plural(n, 'card', 'cards')} in hand`; b.setAttribute('aria-label', b.title);
+  b.onclick = e => { e.stopPropagation(); const r = b.getBoundingClientRect(); openCtx(r.left, r.bottom + 4, hs.map(h => ({ label: `${plural(h.order.length, 'card', 'cards')} from ${(pileOf(h.deck) || {}).name || 'a deck'}`, icon: 'card-ace-spades', disabled: true, fn() {} })), 'In hand'); };
+  b.onkeydown = e => e.stopPropagation();
+  chip.append(b);
+}
+// on a token: a small card badge at its edge when its player holds cards and cards are in play on this scene
+function drawTokenCards(s, R, cy) {
+  if (!CARDCFG.badges || !CARDS.size) return;
+  const e = s.ent && ENTS.get(s.ent); if (!e || !e.owner) return;
+  const n = heldBy(e.owner).reduce((a, h) => a + h.order.length, 0); if (!n) return;
+  if (![...S.shapes.values()].some(x => x.t === 'card' && onScene(x))) return;
+  const x = s.x + R * 0.75, y = cy + R * 0.6, k = Math.max(7, R * 0.28);
+  ctx.save(); ctx.fillStyle = '#fbfaf6'; ctx.strokeStyle = '#1f4e8c'; ctx.lineWidth = k * 0.18;
+  ctx.beginPath(); ctx.roundRect(x - k * 0.7, y - k, k * 1.4, k * 2, k * 0.25); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1f4e8c'; ctx.font = `700 ${Math.round(k * 1.1)}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.min(n, 99)), x, y + k * 0.05);
+  ctx.restore();
+}
+// the Savage Worlds turn order shows its card as a small face
+function trnCardImg(c) {
+  if (!c) return null;
+  const id = c === 'JK' ? 'J1' : (c[0] === 'T' ? '10' : c[0]) + c[1].toUpperCase();
+  return cardOk('std', id) ? cardImg('std', id, 'cimg tcard', cardText(c)) : null;
+}
+
 function shopWinOpen(id, title, ic, cls, render) {
   let w = $('#' + id);
   if (!w) {
@@ -19862,7 +20616,7 @@ function renderTurns() {
     const val = m === 'cards' ? cardText(e.card) : m === 'spot' ? String(i + 1) : fin(e.val) ? String(e.val) : '–';
     const v = el(host && m !== 'cards' && m !== 'spot' ? 'input' : 'span', 'tval');
     if (v.tagName === 'INPUT') { v.type = 'number'; v.value = fin(e.val) ? e.val : ''; v.setAttribute('aria-label', `${e.name} initiative`); v.onchange = () => turnPut(e.id, { val: v.value === '' ? null : +v.value }); }
-    else v.textContent = val;
+    else { v.textContent = val; const ci = m === 'cards' && trnCardImg(e.card); if (ci) { v.textContent = ''; v.append(ci, el('span', 'sr-only', val)); } }
     li.append(el('span', 'tmark', e.id === TRN.cur ? '▶' : ''), v, el('span', 'tname', clampStr(e.name, 30) || 'Someone'));
     const act = el('span', 'tact');
     if (m === 'roll' && (e.npc ? host : e.id === myTurnId())) { const r = el('button', 'rollbtn'); r.type = 'button'; r.innerHTML = icon('dice-twenty-faces-twenty'); r.title = 'Roll initiative'; r.setAttribute('aria-label', `Roll initiative for ${e.name}`); r.onclick = () => e.npc ? npcRoll(e.id) : joinTurns(); act.append(r); }
