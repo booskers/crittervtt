@@ -272,13 +272,14 @@ body.mob .elevrow .elevbtn{min-width:48px;min-height:48px}
 .dkaa{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.dkaa.bad{color:var(--danger,#b3261e);font-weight:600}
 .dkprev{display:flex;gap:10px;justify-content:center}.dkprev img{width:min(150px,40%);height:auto;filter:drop-shadow(0 2px 6px rgba(0,0,0,.25))}
 .dkcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px;max-height:220px;overflow:auto;padding:2px;flex:none}
-.dkcard{display:flex;align-items:center;gap:6px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-height:40px}
+.dkcard{display:flex;align-items:center;gap:6px;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-height:44px}
 .dkcard:hover{background:rgba(127,127,127,.12)}.dkcard.on{background:var(--accent);color:var(--accent-ink,#111)}
 .dkcard .th{flex:none;width:28px;height:36px;border-radius:4px;border:2px solid;background:#fbfaf6;color:#1d1f24;display:grid;place-items:center;font-size:12px;font-weight:700;overflow:hidden}
 .dkcard .th img{width:100%;height:100%;object-fit:cover}
 .dkcard .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkcard .n{font-size:12px;opacity:.8}
 .dkedit{display:flex;flex-direction:column;gap:8px}
-body.mob .deckwin .btn.small{min-height:44px}
+body.mob .deckwin .btn.small,body.mob .deckwin :is(input,select){min-height:44px}
+body.mob .deckwin .dkfolder{display:none}
 .shopset{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .shopf{display:flex;flex-direction:column;gap:3px;flex:1 1 140px;min-width:0}
 .shopf input,.shoprow input{min-height:36px;min-width:0}
@@ -3465,6 +3466,7 @@ async function closeMyLobby(label, o = {}) {
 // the lobby is put away the next time the GM starts Critter VTT, see reclaimLobby, or when they press Leave lobby)
 // Before that: if the table changed since its newest save, the GM is asked whether to save it (an update closing the app saves without asking)
 if (window.critterDesktop && window.critterDesktop.onQuit) window.critterDesktop.onQuit(async info => {
+  if (ED && (ED.dirty || ED.saving)) { window.critterDesktop.quitWait && window.critterDesktop.quitWait(); await dkFinish(); }
   if (flushNotes()) await new Promise(r => setTimeout(r, 400));   // notes still being typed count as changes, and get saved with the rest
   let act = 'save', changed = false;
   try { changed = await unsavedChanges(); } catch {}
@@ -7484,11 +7486,12 @@ async function restoreTable() {
   // a board card never shows up while its card still sits in one of today's piles, so the writer's heal leaves it be.
   // If the piles can't be restored, today's cards stay as they are, board cards included.
   let cardsBack = false;
-  if (Array.isArray(o.decks)) await deckRestore(o.decks);
   if (Array.isArray(o.cards)) {
     if (shared()) { const r = await askGM('cards', { op: 'restore', piles: o.cards.slice(0, 200) }); cardsBack = !!(r && r.ok); if (r && !r.ok) toast(r.msg || 'The cards stayed as they were: no GM answered.'); }
     else { cardsRestorePiles(o.cards); cardsBack = true; }
   }
+  // the card designs come back with the cards or not at all (decks and their designs belong together)
+  if (Array.isArray(o.decks) && (cardsBack || !Array.isArray(o.cards))) await deckRestore(o.decks);
   const keepCard = s => s && s.t === 'card' && !cardsBack;
   const shapes = (Array.isArray(o.board) ? o.board : []).filter(validShape).filter(s => !keepCard(s)).slice(0, 1000);
   for (const [id, s] of [...S.shapes]) if (!keepCard(s)) removeShape(id);
@@ -17838,12 +17841,13 @@ function subscribeHandouts() {
   }, () => {}));
 }
 // a picture for a handout: up to 1000 px wide and small enough for one database entry
-function handoutImage(file, size = 1000, goal = 190000) {
+function handoutImage(file, size = 1000, goal = 190000, maxSide = Infinity) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
     im.onload = () => {
-      URL.revokeObjectURL(url); let max = size, q = 0.82, out = '';
+      URL.revokeObjectURL(url); if (Math.max(im.naturalWidth, im.naturalHeight) > maxSide) { reject(new Error('big')); return; }
+      let max = size, q = 0.82, out = '';
       for (let i = 0; i < 8; i++) { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < goal) break; max = Math.round(max * 0.82); q = Math.max(0.55, q - 0.06); }
       out.length < 400000 ? resolve(out) : reject(new Error('big'));
     };
@@ -20029,7 +20033,10 @@ const DECK_SIZES = {
 };
 const DECK_PATS = { dots: 'Dots', lines: 'Lines', grid: 'Grid', none: 'Plain' };
 const DECK_ICONS = ['star-swirl', 'sparkles', 'crown', 'fleur-de-lys', 'dragon-spiral', 'moon', 'sun', 'skull-crossed-bones', 'card-ace-spades', 'coins', 'gem-pendant', 'crossed-swords', 'magic-swirl', 'oak-leaf', 'ankh', 'flame', 'open-treasure-chest', 'spider-web', 'eye-target', 'holy-symbol'];
-const DECK_MAX = 200, DECK_PACK = 700000, DECK_TEXT = 300000, DECK_ON_TABLE = 12, DECK_PAPER = '#fbfaf6';
+const DECK_MAX = 200, DECK_PACK = 500000, DECK_TEXT = 300000, DECK_ON_TABLE = 12, DECK_PAPER = '#fbfaf6';
+// picture budgets: one design, one GM's library (it is held in the hub's memory while it's read), one table's designs (of its 64 MB)
+const DECK_PIC_MAX = 8e6, DECK_LIB_MAX = 24e6, DECK_TABLE_MAX = 16e6, DECK_FILE_MAX = 30e6;
+const dkMB = n => (n / 1e6).toFixed(n < 1e6 ? 2 : 1).replace(/\.?0+$/, '') + ' MB';
 const dkHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const dkPicId = x => typeof x === 'string' && /^i\w{1,16}$/.test(x) ? x : '';
 const dkUrlOk = u => typeof u === 'string' && u.length < 300000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u);
@@ -20071,11 +20078,12 @@ function dkNeed(d, pics) {
   add(d.back.pic); for (const c of d.list || d.cards) { add(c.p); add(c.b); }
   return need;
 }
+const dkPicBytes = (d, pics) => [...dkNeed(d, pics).values()].reduce((a, u) => a + u.length, 0);
 // a design ready for play: the engine asks it for its cards, ratio and size
 function deckForPlay(id, d, pics) {
   const phys = []; d.cards.forEach((c, i) => { for (let k = 0; k < c.n; k++) phys.push(i); });
   const ids = phys.map((_, i) => 'n' + i), sz = DECK_SIZES[d.size];
-  return { ...d, id, list: d.cards, short: d.name, pics, phys, set: new Set(ids), cards: () => ids.slice(), ratio: sz.ratio, cs: sz.cs, drev: d.rev, rev: `${d.rev}.${pics.size}` };
+  return { ...d, id, list: d.cards, short: d.name, pics, phys, set: new Set(ids), cards: () => ids.slice(), ratio: sz.ratio, cs: sz.cs, drev: d.rev, rev: `${d.rev}.${d.ts || 0}.${pics.size}` };
 }
 const deckCard = (dz, c) => (dz && typeof c === 'string' && /^n\d{1,3}$/.test(c) ? dz.list[dz.phys[+c.slice(1)]] || null : null);
 function deckCardName(dz, c) { const e = deckCard(dz, c); return e ? (e.t || [e.v, e.s].filter(Boolean).join(' ') || 'a card') : 'a card'; }
@@ -20210,6 +20218,9 @@ async function dkLoad(st, id) {
 // writes the packs that changed, then the design. One pack per message: the client batches writes of the same moment
 // into one message, and a hub takes messages of at most 2 MB. Removed packs go after the design that no longer lists them.
 async function dkStore(st, id, d, pics, oldPacks) {
+  // a card never points at a picture that isn't stored with it
+  const ok = k => (k && pics.has(k) ? k : '');
+  for (const c of d.cards) { c.p = ok(c.p); c.b = ok(c.b); } d.back.pic = ok(d.back.pic);
   const { packs, dirty } = dkPack(dkNeed(d, pics), oldPacks);
   const doc = { ...d, pk: [...packs.keys()].sort((a, b) => a - b) };
   if (JSON.stringify(doc).length > DECK_TEXT) throw new Error('text');
@@ -20243,21 +20254,23 @@ async function dkLoadSolo(g = dkGen) {
     if (g !== dkGen || shared()) return; DKDOCS = docs; dkRebuild();
   } catch {}
 }
-async function deckWipeSolo() { try { for (const k of await dkIdbKeys('solo/')) await dkIdbPut(k, null); } catch {} DKDOCS = new Map(); TDECK.clear(); }
+async function deckWipeSolo() { dkGen++; DKDOCS = new Map(); TDECK.clear(); try { for (const k of await dkIdbKeys('solo/')) await dkIdbPut(k, null); } catch {} if (!shared()) await dkLoadSolo(); else renderDecks(); }
 const dkDecksOf = id => cardDecks().filter(k => k.design === id);
 // a design is in play while any of its cards is outside its deck pile (a hand, a discard, the board)
 const dkInPlay = id => dkDecksOf(id).some(k => [...CARDS].some(([pid, p]) => p.deck === k.deck && pid !== k.deck && p.order.length) || boardCardsOf(k.deck).length);
 // for exports: the table's designs with their pictures
 const deckExport = () => [...TDECK.values()].map(dz => ({ id: dz.id, design: { ...cleanDesign({ ...dz, cards: dz.list }), pk: undefined }, pics: Object.fromEntries(dkNeed(dz, dz.pics)) }));
 async function deckRestore(list) {
-  const st = dkTable(), keep = new Set();
+  const st = dkTable(), keep = new Set(); let bad = 0;
   for (const x of (Array.isArray(list) ? list : []).slice(0, DECK_ON_TABLE)) {
     const d = x && CUSTOM_DESIGN.test(x.id) && cleanDesign(x.design); if (!d) continue; keep.add(x.id);
     const pics = new Map(Object.entries(x.pics && typeof x.pics === 'object' ? x.pics : {}).filter(([k, u]) => dkPicId(k) && dkUrlOk(u)));
     const old = TDECK.get(x.id), stale = new Map((old ? old.pk : []).map(n => [n, { pics: { gone: '' } }]));
     d.rev = (old ? old.drev : d.rev) + 1;
-    try { await dkStore(st, x.id, d, pics, stale); } catch {}
+    if ([...TDECK].reduce((a, [k, z]) => a + (k === x.id ? 0 : dkPicBytes(z, z.pics)), 0) + dkPicBytes(d, pics) > DECK_TABLE_MAX) { bad++; keep.delete(x.id); continue; }
+    try { await dkStore(st, x.id, d, pics, stale); } catch { bad++; }
   }
+  if (bad) toast(`${plural(bad, 'card design', 'card designs')} of the backup couldn't be put back.`);
   // designs the backup didn't have go, unless a deck still uses them
   for (const [id, dz] of [...TDECK]) if (!keep.has(id)) await dkRemoveFromTable(id, dz, true);
   if (!shared()) await dkLoadSolo();
@@ -20275,8 +20288,12 @@ async function deckToTable(id) {
   const old = TDECK.get(id);
   if (!old && TDECK.size >= DECK_ON_TABLE) { toast(`The table holds ${DECK_ON_TABLE} designs: take one off first.`); return; }
   if (old && dkInPlay(id)) { toast('Cards of this design are out (in hands, discards or on the board). Gather them first: Reset in the deck\'s menu.'); return; }
+  const others = [...TDECK].reduce((a, [k, z]) => a + (k === id ? 0 : dkPicBytes(z, z.pics)), 0), mine = dkPicBytes(got.d, got.pics);
+  if (others + mine > DECK_TABLE_MAX) { toast(`The table's card designs may hold ${dkMB(DECK_TABLE_MAX)} of pictures: this one needs ${dkMB(mine)}, ${dkMB(Math.max(0, DECK_TABLE_MAX - others))} are free. Take a design off first.`); return; }
+  // only the packs that changed are sent: the table's copy says what it has
+  const have = new Map((old ? old.pk : []).map(n => { const p = DKDOCS.get(`${id}-p${n}`); return [n, { pics: p && p.pics && typeof p.pics === 'object' ? p.pics : { gone: '' } }]; }));
   const d = got.d; d.rev = (old ? old.drev : 0) + 1;
-  try { await dkStore(dkTable(), id, d, got.pics, new Map((old ? old.pk : []).map(n => [n, { pics: { gone: '' } }]))); }
+  try { await dkStore(dkTable(), id, d, got.pics, have); }
   catch (e) { toast(e && e.message === 'text' ? 'This design is too big to put on the table.' : 'The design couldn\'t be put on the table.'); return; }
   if (!shared()) await dkLoadSolo();
   if (!old) { toast(`${d.name} is on the table. New deck… in the cards menu deals it out.`); renderDecks(); return; }
@@ -20295,37 +20312,47 @@ async function deckExportFile(id) {
   await saveBlob(new Blob([JSON.stringify(o)], { type: 'application/json' }), (got.d.name.replace(/[^\w\- ]+/g, '').trim() || 'deck') + '.critterdeck');
 }
 async function deckImportFile(file) {
+  if (file.size > DECK_FILE_MAX) { toast(`That file is too big for a deck (${dkMB(DECK_FILE_MAX)} at most).`); return null; }
   let o = null; try { o = JSON.parse(await file.text()); } catch {}
   const d = o && o.critter === 'deck' && cleanDesign(o.design);
   if (!d) { toast('That isn\'t a Critter deck file.'); return null; }
-  const pics = new Map();
+  const pics = new Map(); let lost = 0;
   for (const [k, u] of Object.entries(o.pics && typeof o.pics === 'object' ? o.pics : {}).slice(0, 2 * DECK_MAX + 1)) {
     if (!dkPicId(k) || typeof u !== 'string' || !/^data:image\//.test(u)) continue;
-    if (dkUrlOk(u) && u.length < 120000) { pics.set(k, u); continue; }
-    try { pics.set(k, await handoutImage(await (await fetch(u)).blob(), 400, 45000)); } catch {}
+    // every picture is decoded and drawn again: its pixel size is checked, whatever its byte size
+    try { pics.set(k, await handoutImage(await (await fetch(u)).blob(), 400, 45000, 8192)); } catch { lost++; }
   }
+  if (lost) toast(`${plural(lost, 'picture', 'pictures')} couldn't be read or were too big (over 8192 pixels) and were left out.`);
   d.rev = 0; d.ts = Date.now(); d.pk = [];
   return dkSaveNew(d, pics);
 }
 async function dkSaveNew(d, pics) {
   const id = dkNewId();
-  try { await dkStore(dkLib(), id, d, pics, new Map()); } catch (e) { toast(e && e.message === 'text' ? 'This design is too big.' : 'The design couldn\'t be saved.'); return null; }
-  await dkIndexSet(id, d); return id;
+  try { await dkFits(id, d, pics); await dkStore(dkLib(), id, d, pics, new Map()); } catch (e) { toast(dkSaveMsg(e)); return null; }
+  await dkIndexSet(id, d, dkPicBytes(d, pics)); return id;
 }
+// a design's pictures and the library's together stay under their budgets; throws a message for the GM
+async function dkFits(id, d, pics) {
+  const mine = dkPicBytes(d, pics), ix = await dkIndex(), others = Object.entries(ix.items).reduce((a, [k, it]) => a + (k === id ? 0 : +it.pb || 0), 0);
+  if (mine > DECK_PIC_MAX) throw new Error(`msg:This design has ${dkMB(mine)} of pictures; a design may hold ${dkMB(DECK_PIC_MAX)}. Remove some pictures to save it.`);
+  if (others + mine > DECK_LIB_MAX) throw new Error(`msg:Your library is full: ${dkMB(others)} of ${dkMB(DECK_LIB_MAX)} of pictures are used by your other designs. Delete a design or remove pictures to save this one.`);
+}
+const dkSaveMsg = x => (x && /^msg:/.test(x.message) ? x.message.slice(4) : x && x.message === 'text' ? 'The design\'s text is too long to save.' : x && x.message === 'pictures' ? 'Too many pictures to save.' : 'The design couldn\'t be saved.');
+const dkLibBytes = ix => Object.values(ix.items).reduce((a, it) => a + (+it.pb || 0), 0);
 
 /* --- the library list --- */
 let DKLIB = null;
 async function dkIndex() { if (!DKLIB) { let x = null; try { x = await dkLib().getIndex(); } catch {} DKLIB = { items: x && x.items && typeof x.items === 'object' ? x.items : {} }; } return DKLIB; }
-async function dkIndexSet(id, d) {
-  const ix = await dkIndex(), it = d ? { name: d.name, n: dkCount(d), size: d.size, ts: d.ts || Date.now() } : null, was = ix.items[id];
-  if (it && was && was.name === it.name && was.n === it.n && was.size === it.size) return;
+async function dkIndexSet(id, d, pb = 0) {
+  const ix = await dkIndex(), it = d ? { name: d.name, n: dkCount(d), size: d.size, ts: d.ts || Date.now(), pb } : null, was = ix.items[id];
+  if (it && was && was.name === it.name && was.n === it.n && was.size === it.size && was.pb === it.pb) return;
   if (it) ix.items[id] = it; else delete ix.items[id];
   try { await dkLib().putIndex({ items: ix.items }); } catch (e) { writeErr(e); }
 }
 
 /* --- the designer window --- */
 let ED = null, edT = 0;   // the open design: { id, d, pics, packs, sel, dirty }
-const openDecks = () => { if (!amGM()) { toast('Only the GM designs decks.'); return; } DKLIB = null; shopWinOpen('deckWin', 'Deck designer', 'pencil-ruler', 'shopwin deckwin', renderDecks); };
+const openDecks = () => { if (!amGM()) { toast('Only the GM designs decks.'); return; } DKLIB = null; const w = shopWinOpen('deckWin', 'Deck designer', 'pencil-ruler', 'shopwin deckwin', renderDecks); w.querySelector('[data-x]').onclick = () => { w.hidden = true; dkFlush(); }; };
 function renderDecks() {
   const w = $('#deckWin'); if (!w || w.hidden) return;
   if (ED) return renderDeckEditor(w);
@@ -20340,6 +20367,7 @@ function renderDecks() {
   dkIndex().then(ix => {
     if (!$('#deckWin') || ED) return;
     const items = Object.entries(ix.items).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+    list.append(el('p', 'hint', `Pictures: ${dkMB(dkLibBytes(ix))} of ${dkMB(DECK_LIB_MAX)} used.`));
     if (!items.length) list.append(el('p', 'hint', 'No designs yet.'));
     for (const [id, it] of items) {
       const on = TDECK.get(id), r = el('div', 'deckrow');
@@ -20375,24 +20403,33 @@ async function dkOpen(id) {
   renderDecks(); if (!id) dkTouch();
 }
 // changes save themselves a moment after the last one (one design row, plus a pack when a picture changed)
-function dkTouch(redraw) { if (!ED) return; ED.dirty = true; clearTimeout(edT); edT = setTimeout(dkFlush, 1500); if (redraw) renderDecks(); else dkPreview(); dkStatus(); }
+function dkTouch(redraw) { if (!ED) return; ED.dirty = true; ED.err = ''; clearTimeout(edT); edT = setTimeout(dkFlush, 1500); if (redraw) renderDecks(); else dkPreview(); dkStatus(); }
 async function dkFlush() {
   clearTimeout(edT); const e = ED; if (!e || !e.dirty || e.saving) return; e.saving = true; e.dirty = false; dkStatus();
   try {
-    const d = e.d; d.ts = Date.now(); d.rev = (d.rev || 0) + 1;
-    if (!e.id) { e.id = dkNewId(); }
-    e.packs = await dkStore(dkLib(), e.id, d, e.pics, e.packs); await dkIndexSet(e.id, d);
-  } catch (x) { e.dirty = true; toast(x && x.message === 'text' ? 'The design\'s text is too long to save.' : x && x.message === 'pictures' ? 'Too many pictures to save.' : 'The design couldn\'t be saved.'); }
-  e.saving = false; dkStatus(); if (e.dirty && ED === e) { clearTimeout(edT); edT = setTimeout(dkFlush, 3000); }
+    // what's saved is the design as it is now: edits made while it's being sent wait for the next save,
+    // so a card never points at a picture that isn't in a pack
+    e.d.ts = Date.now(); e.d.rev = (e.d.rev || 0) + 1;
+    const d = structuredClone(e.d), pics = new Map(e.pics), id = e.id || dkNewId();
+    await dkFits(id, d, pics); e.id = id;
+    e.packs = await dkStore(dkLib(), id, d, pics, e.packs); e.d.pk = d.pk; e.pb = dkPicBytes(d, pics); await dkIndexSet(id, d, e.pb);
+  } catch (x) { e.dirty = true; e.err = dkSaveMsg(x); toast(e.err); }
+  e.saving = false; dkStatus(); if (e.dirty && ED === e && !e.err) { clearTimeout(edT); edT = setTimeout(dkFlush, 3000); }
 }
-function dkStatus() { const s = $('#deckWin .dkstat'); if (s && ED) s.textContent = ED.saving ? 'Saving…' : ED.dirty ? 'Not saved yet' : 'Saved'; }
-async function dkClose() { await dkFlush(); ED = null; DKLIB = null; renderDecks(); }
+// a save that's running finishes, then what's left is saved
+async function dkFinish() { const e = ED; if (!e) return true; for (let i = 0; e.saving && i < 300; i++) await new Promise(r => setTimeout(r, 100)); e.err = ''; await dkFlush(); return !e.dirty; }
+function dkStatus() { const s = $('#deckWin .dkstat'); if (s && ED) s.textContent = (ED.saving ? 'Saving…' : ED.err ? 'Not saved' : ED.dirty ? 'Not saved yet' : 'Saved') + ` · pictures ${dkMB(dkPicBytes(ED.d, ED.pics))} of ${dkMB(DECK_PIC_MAX)}`; }
+async function dkClose() { if (!(await dkFinish())) return; ED = null; DKLIB = null; renderDecks(); }
+// closing the tab while a design waits to be saved: the save starts and the browser asks first
+addEventListener('beforeunload', ev => { if (ED && (ED.dirty || ED.saving)) { dkFlush(); ev.preventDefault(); ev.returnValue = ''; } });
 async function dkPics(files, fn) {
   const out = [];
-  for (const f of files) { if (!/^image\//.test(f.type)) continue; try { out.push([f, await handoutImage(f, 400, 45000)]); } catch {} }
+  for (const f of files) { if (!/^image\//.test(f.type)) continue; try { out.push([f, await handoutImage(f, 400, 45000, 8192)]); } catch {} }
   for (const [f, u] of out) { const k = dkPicHash(u); ED.pics.set(k, u); fn(k, f); }
   return out.length;
 }
+// phones can't pick a folder: the button is hidden there (Pictures → cards takes several files)
+const dkFolderBtn = () => { const b = sbtn('Folder → cards', 'open-folder', async () => dkCardsFromPictures((await dkPick(true, true)).filter(x => /^image\//.test(x.type))), 'ghost', 'Every picture in a folder becomes a card'); b.classList.add('dkfolder'); return b; };
 const dkPick = (multi, dir) => new Promise(res => { const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!multi; if (dir) i.webkitdirectory = true; i.onchange = () => res([...i.files]); i.click(); });
 async function dkFilesFromDrop(dt) {
   const files = [], walk = async en => {
@@ -20414,10 +20451,13 @@ async function dkCardsFromPictures(files) {
 // fast entry: CSV lines title,text,value,suit,copies
 function dkCsv(src) {
   const rows = []; let row = [], cell = '', q = false;
+  // one delimiter for the whole paste, from the first line outside quotes: tab (a spreadsheet), else the commoner of comma and semicolon
+  const first = (src.split(/\r?\n/).find(l => l.trim()) || '').replace(/"[^"]*"/g, ''), cnt = c => first.split(c).length;
+  const sep = cnt('\t') > 1 ? '\t' : cnt(';') > cnt(',') ? ';' : ',';
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
     if (q) { if (ch === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true; else if (ch === ',' || ch === '\t' || ch === ';') { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && src[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
+    if (ch === '"') q = true; else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && src[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
   const out = rows.filter(r => r.some(c => c.trim()));
@@ -20438,7 +20478,7 @@ function dkPreview() {
   const f = w.querySelector('.dkface'), b = w.querySelector('.dkback'), d = ED.d, c = d.cards[ED.sel];
   if (f) f.src = svgUrl(dkFace(d, ED.pics, c || null));
   if (b) b.src = svgUrl(dkBack(d, ED.pics, c && c.b));
-  const ac = w.querySelector('.dkaa'); if (ac) { const r = dkContrast(d.accent, DECK_PAPER); ac.classList.toggle('bad', r < 4.5); ac.firstChild.textContent = r < 4.5 ? `Contrast ${r.toFixed(1)}:1 on the card: too light for its text. ` : `Contrast ${r.toFixed(1)}:1: easy to read. `; ac.querySelector('button').hidden = r >= 4.5; }
+  const ac = w.querySelector('.dkaa'); if (ac) { const r = Math.min(dkContrast(d.accent, DECK_PAPER), dkContrast(dkInk(d.accent), d.accent)); ac.classList.toggle('bad', r < 4.5); ac.firstChild.textContent = r < 4.5 ? `Contrast ${r.toFixed(1)}:1 on the card: too light for its text. ` : `Contrast ${r.toFixed(1)}:1: easy to read. `; ac.querySelector('button').hidden = r >= 4.5; }
   const cnt = w.querySelector('.dkcount'); if (cnt) cnt.textContent = `${plural(dkCount(d), 'card', 'cards')} of ${DECK_MAX}`;
   const li = w.querySelector(`.dkcards [data-i="${ED.sel}"]`); if (li && c) { li.querySelector('.t').textContent = c.t || c.v || '(no title)'; li.querySelector('.n').textContent = c.n > 1 ? '×' + c.n : ''; }
 }
@@ -20475,7 +20515,7 @@ function renderDeckEditor(w) {
   fast.append(sbtn('Add card', 'card-ace-spades', () => { if (dkCount(d) >= DECK_MAX) { toast(`A design holds ${DECK_MAX} cards.`); return; } d.cards.push({ t: 'New card', x: '', v: '', s: '', n: 1, p: '', b: '' }); ED.sel = d.cards.length - 1; dkTouch(true); }),
     sbtn('Paste CSV', 'scroll-quill', dkCsvDlg, 'ghost', 'Many cards at once from a spreadsheet'),
     sbtn('Pictures → cards', 'photo-camera', async () => dkCardsFromPictures(await dkPick(true)), 'ghost', 'One card per picture, named after the file. You can also drop pictures or a folder here.'),
-    sbtn('Folder → cards', 'open-folder', async () => dkCardsFromPictures((await dkPick(true, true)).filter(x => /^image\//.test(x.type))), 'ghost', 'Every picture in a folder becomes a card'));
+    dkFolderBtn());
   body.append(el('h4', 'decksec', 'Cards'), fast, cnt);
   const list = el('div', 'dkcards'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-label', 'Cards');
   d.cards.forEach((c, i) => {
