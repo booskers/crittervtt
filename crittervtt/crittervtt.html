@@ -18786,9 +18786,10 @@ gmHandles('cards', (data, from, q) => {
     else {
       const p = get(it.f, fr, did, fr === 'hand' ? { owner: handOwner(it.f) } : {});
       if (!p.order.includes(it.c)) return fail(`${cardName(design, it.c)} has moved: nothing changed.`);
-      if (fr === 'deck' && !mayDeck) return fail('The GM deals from this deck.');
+      const putBack = fr === 'deck' && !host && !!(p.by && p.by[it.c] === who);   // undoing their own put-back
+      if (fr === 'deck' && !mayDeck && !putBack) return fail('The GM deals from this deck.');
       // players take from a deck only off the top (undoing their own put-back); searching it is the GM's
-      if (fr === 'deck' && !host && !(p.by && p.by[it.c] === who)) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
+      if (fr === 'deck' && !host && !putBack) { const m = items.filter(x => x.f === it.f).length; if (p.order.indexOf(it.c) < p.order.length - m) return fail(`${cardName(design, it.c)} is in the deck now: only the GM searches it.`); }
       if (fr === 'hand' && !host && p.owner !== who) return fail('That is someone else\'s hand.');
       if (fr === 'discard' && !host && p.by[it.c] !== who) return fail('Only the GM can take that card back.');
     }
