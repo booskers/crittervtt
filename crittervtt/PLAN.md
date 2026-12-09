@@ -49,6 +49,8 @@ Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → camp
 - [x] Marching order list in the leader's menu, drag to reorder
 - [x] Moving your own token ends following; chain icon on followers; dotted line while dragging
 - [x] Paused while the turn order runs
+- [x] Followers stop one square apart behind the leader along its path, in marching order; no chains (picking a follower as leader joins that root leader's march)
+- Accepted limits: a follower whose owner is offline is not replayed until they return; walks queued while the turn order runs (FOLQ) are lost on reload
 
 ## 5. Universal VTT map import
 - [ ] Drop `.dd2vtt` / `.uvtt` / `.df2vtt` on the board, or "Import map" in the scene menu; always a new scene
