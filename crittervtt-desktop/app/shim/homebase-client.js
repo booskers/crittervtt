@@ -227,7 +227,7 @@ function startServer(base) {
       sendRaw({ t: 'join', room: name, peer, presence: {} });
       const push = () => { quick = false; if (!others()) { held = true; return; } lastSend = Date.now(); sendRaw({ t: 'presence', room: name, peer, presence: R.presence }); };
       return {
-        async emit(topic, data) { await request({ t: 'emit', room: name, peer, topic, data: clone(data ?? null) }); },
+        async emit(topic, data, to) { return request({ t: 'emit', room: name, peer, topic, data: clone(data ?? null), ...(to ? { to } : {}) }); },
         on(topic, fn) { if (!handlers.has(topic)) handlers.set(topic, new Set()); handlers.get(topic).add(fn); return () => handlers.get(topic).delete(fn); },
         async presence(patch) {
           const keys = Object.keys(patch || {});
