@@ -15851,20 +15851,20 @@ function campDelete(id, keepPics) {
   CAMPSITES.delete(id);
   if (shared()) db.doc(`${lobbyPath()}/campsites/${id}`).delete().catch(writeErr); else campStoreSolo();
   if (!keepPics) campPicSweep(c);
-  if (CV.id === id) closeCampView();
+  if (CV.id === id) closeCampsite();
   campListsRefresh();
 }
 const campSame = (a, b) => a.name === b.name && a.link === b.link && JSON.stringify(a.set) === JSON.stringify(b.set);
 function campListsRefresh() { const pop = $('#dmPop'); if (pop && !pop.hidden && typeof dmTab !== 'undefined' && dmTab === 'camp' && !(pop.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderDmPop(); }
 function subscribeCampsites() {
   for (const t of campPending.values()) clearTimeout(t);
-  campPending.clear(); closeCampView(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear();
+  campPending.clear(); closeCampsite(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear();
   if (!shared()) { const st = lsGet('tt.campsites', {}) || {}; for (const [id, d] of Object.entries(st)) { const x = sanitizeCampsite(id, d); if (x) CAMPSITES.set(id, x); } return; }
   lobbySubs.push(db.collection(`${lobbyPath()}/campsites`).onSnapshot(s => {
     const seen = new Set();
     s.docs.forEach(d => { seen.add(d.id); if (campPending.has(d.id) || (CV.id === d.id && CV.drag)) return; const x = sanitizeCampsite(d.id, d.data()); if (!x) return; const o = CAMPSITES.get(d.id); if (o && campSame(o, x)) { o.ts = x.ts; return; } x.fresh = true; CAMPSITES.set(d.id, x); });
     for (const id of [...CAMPSITES.keys()]) if (!seen.has(id) && !campPending.has(id)) CAMPSITES.delete(id);
-    if (CV.id && !CAMPSITES.has(CV.id)) closeCampView(); else if (CV.id && !CV.drag && !campPending.has(CV.id) && CAMPSITES.get(CV.id).fresh) { delete CAMPSITES.get(CV.id).fresh; campViewSync(); }
+    if (CV.id && !CAMPSITES.has(CV.id)) closeCampsite(); else if (CV.id && !CV.drag && !campPending.has(CV.id) && CAMPSITES.get(CV.id).fresh) { delete CAMPSITES.get(CV.id).fresh; campViewSync(); }
     campListsRefresh();
   }, () => {}));
 }
@@ -15952,13 +15952,13 @@ function campViewEl() {
   document.body.append(v);
   const qs = v.querySelector('.campq select'); qs.value = campQ();
   qs.onchange = () => { lsSet('tt.campQ', qs.value); if (CV.stage) CV.stage.setQuality(qs.value); };
-  v.querySelector('.campclose').onclick = () => closeCampView();
+  v.querySelector('.campclose').onclick = () => closeCampsite();
   v.querySelector('.campeditbtn').onclick = () => { CV.edit = !CV.edit; campDrawer(); };
   campPointer(v.querySelector('.campcv'));
   v.addEventListener('keydown', campKeys);
   return v;
 }
-function openCampView(id, edit) {
+function openCampsite(id, edit) {
   const c = CAMPSITES.get(id); if (!c || !window.THREE) { if (!window.THREE) toast('The camp needs three.js, which hasn\'t loaded. Check your connection.'); return; }
   const v = campViewEl(), first = !CV.stage;
   v.hidden = false; document.body.classList.add('camping');
@@ -15973,7 +15973,7 @@ function openCampView(id, edit) {
   campViewSync(was === id ? 'keep' : 'fade');
   campDrawer();
 }
-function closeCampView() {
+function closeCampsite() {
   const v = $('#campView'); if (!v) return;
   for (const id of [...campPending.keys()]) campWriteNow(id);
   v.hidden = true; document.body.classList.remove('camping');
@@ -16281,7 +16281,7 @@ function renderCampTab(p) {
   const list = el('div', 'grplist');
   for (const c of [...CAMPSITES.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const r = el('div', 'grpitem'); r.append(el('b', '', c.name), el('span', 'grow'),
-      btn('Open', () => { closePop(); openCampView(c.id, false); }, '', 'flame'), btn('Edit set', () => { closePop(); openCampView(c.id, true); }, 'ghost', 'paint-brush'),
+      btn('Open', () => { closePop(); openCampsite(c.id, false); }, '', 'flame'), btn('Edit set', () => { closePop(); openCampsite(c.id, true); }, 'ghost', 'paint-brush'),
       btn('Delete', () => { if (confirm(`Delete the camp "${c.name}" and its own pictures?`)) campDelete(c.id); }, 'ghost', 'trash-can'));
     list.append(r);
   }
@@ -16291,13 +16291,13 @@ function renderCampTab(p) {
   for (const [k, s] of [...Object.entries(starters), ['empty', { name: 'An empty stage' }]]) { const o = el('option', '', s.name); o.value = k; sel.append(o); }
   p.append(el('div', 'sec-label', 'New camp'), HB.el('div', 'sysrow', sel, btn('Create', () => {
     const s = starters[sel.value], id = campCreate(s ? s.name : 'Camp', s ? { ...s, pieces: s.pieces.map(x => ({ ...x, id: 'p' + newId() })) } : { mood: 'night', pieces: [], lights: [] });
-    if (id) { closePop(); openCampView(id, true); }
+    if (id) { closePop(); openCampsite(id, true); }
   }, 'primary', 'sparkles')));
 }
 // restoring a backup: its camps replace the table's own (older backups have none and leave the camps alone)
 async function campRestore(o) {
   if (!Array.isArray(o.campsites)) return;
-  if (CV.id) closeCampView();
+  if (CV.id) closeCampsite();
   const old = [...CAMPSITES.values()];
   for (const c of old) campDelete(c.id, true);
   const pics = o.campsitePics && typeof o.campsitePics === 'object' ? o.campsitePics : {}, map = {};
