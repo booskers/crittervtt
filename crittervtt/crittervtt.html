@@ -3485,7 +3485,6 @@ const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp',
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('tt.campsitepic.')) localStorage.removeItem(k); } catch {}   // the old table's camp pictures
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('tt.campsitepic.')) localStorage.removeItem(k); } catch {}
   deckWipeSolo();
   leaveLobby();
   syncBackground(null); syncCamp(null); SESS = null; SESSIONS = [];
