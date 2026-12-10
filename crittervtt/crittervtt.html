@@ -16690,9 +16690,9 @@ reduceMotionMQ.addEventListener('change', () => campPoseMarks());
 function campRestKinds(sys) {
   if (sys === 'dnd5e') return [['short', 'Short rest', 'An hour. Spend Hit Dice from the sheet to heal.'], ['long', 'Long rest', 'Eight hours. Hit points back to full; temporary hit points and death saves cleared.']];
   if (sys === 'pf2e') return [['short', '10-minute rest', 'Refocus and Treat Wounds, rolled from the sheet.'], ['long', 'Rest for the night', 'Eight hours. Regain Constitution modifier × level hit points (at least the level).']];
-  if (sys === 'daggerheart') return [['short', 'Short rest', 'Clear 1d4 + tier Hit Points and 1d4 + tier Stress.'], ['long', 'Long rest', 'Clear all Hit Points and all Stress.']];
+  if (sys === 'daggerheart') return [['short', 'Short rest', 'Clear 1d4 + tier Hit Points and 1d4 + tier Stress (the table\'s shortcut: downtime moves are picked from the sheet).'], ['long', 'Long rest', 'Clear all Hit Points and all Stress.']];
   if (sys === 'coc') return [['long', 'A day of rest', 'Regain 1 hit point.']];
-  if (sys === 'shadowrun') return [['long', 'A night\'s sleep', 'The Stun track clears.']];
+  if (sys === 'shadowrun') return [['long', 'A night\'s sleep', 'The Stun track clears (the table\'s shortcut for the recovery tests; physical damage stays).']];
   if (sys === 'generic' || sys === 'pbta') return [['long', 'A full rest', 'Hit points back to full.']];
   return [['long', 'Rest', 'The sheet doesn\'t change by itself: the table decides what the rest restores.']];
 }

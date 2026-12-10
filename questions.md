@@ -131,3 +131,9 @@ The worktree has no node_modules, so `app/build.mjs` can't build www for the loc
 - A: run `npm install` in `crittervtt-desktop/app` for the worktree (**recommended**)
 - B: keep solo checks until the merge
 Waiting on it: multi-person checks in step 5.
+
+## T9 camp: simplified rest rules (review low 11)
+The rest card simplifies two systems on purpose: Daggerheart's short rest clears 1d4 + tier HP and 1d4 + tier Stress in one step instead of each player picking two downtime moves; Shadowrun's night's sleep clears the Stun track instead of rolling recovery tests. Both now say "the table's shortcut" on the card.
+- A: keep the labelled shortcuts (**recommended**)
+- B: build the full downtime-move choice / recovery tests
+Waiting on it: nothing; the shortcut ships.
