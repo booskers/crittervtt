@@ -2186,6 +2186,13 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
 .campdrawbox{background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 16px)}
 .camppaint{width:min(512px,calc(100vw - 40px),calc(100vh - 200px));aspect-ratio:1;touch-action:none;border-radius:8px;background:repeating-conic-gradient(#d9d4cc 0 25%,#f2efe9 0 50%) 0 0/24px 24px;cursor:crosshair}
 body.camping #tools,body.camping #panel{visibility:hidden}
+.campcutdlg{position:fixed;z-index:9000}
+.campcutbox{box-sizing:border-box;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
+.campcutcv{width:auto;height:auto;max-width:100%;max-height:min(52vh,512px);aspect-ratio:auto;align-self:center;cursor:crosshair}
+.campcuttools [aria-pressed=true]{background:var(--accent-soft);color:var(--accent-text)}
+.campcutrange{display:flex;align-items:center;gap:6px;flex:1;min-width:140px}.campcutrange input{flex:1}
+.campfitcv{align-self:center;background:repeating-conic-gradient(#d9d4cc 0 25%,#f2efe9 0 50%) 0 0/20px 20px;border-radius:8px}
+.campartrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 @media (max-width:640px){
   .campbar .campq span{display:none}
   .campdraw{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -7432,7 +7439,7 @@ async function tableData(opts) {
   for (const sc of S.scenes) if (sc.id !== (S.live || 'main')) { await stashLoad(sc.id); const e = STASH.get(sc.id); if (e && e.bg) data.sceneBackgrounds[sc.id] = { ...e.bg, image: e.src || null }; }
   // camp pictures someone uploaded or drew
   data.campsitePics = {};
-  for (const c of CAMPSITES.values()) for (const id of campPicsOf(c)) if (!data.campsitePics[id]) { const src = await campPicSrc(id); if (src) data.campsitePics[id] = src; }
+  for (const id of new Set([...[...CAMPSITES.values()].flatMap(c => [...campPicsOf(c)]), ...campArtPics()])) if (!data.campsitePics[id]) { const src = await campPicSrc(id); if (src) data.campsitePics[id] = src; }
   // everyone's notes (the lobby owner's page only follows their own and the DM's), and the sessions played
   let notes = [...NOTES.values()];
   if (shared() && !(opts && opts.light)) try { const q = await db.collection(`${lobbyPath()}/notes`).get(); notes = q.docs.map(d => sanitizeNote(d.id, d.data())).filter(Boolean); } catch {}
@@ -7987,6 +7994,7 @@ function persistEnt(e) {
   const save = () => { entSaveT.delete(e.id); entSaveFn.delete(e.id); saveEntNow(e); };
   entSaveFn.set(e.id, save);
   entSaveT.set(e.id, setTimeout(save, 1200));
+  campActorsSoon();
 }
 // a sheet as its database row
 // each sheet as last saved or received: a change from elsewhere that arrives while ours waits is merged field by field
@@ -8037,6 +8045,8 @@ function createEnt(kind, sys, data, owner, extra) {
 function deleteEnt(id, local) {
   const e = ENTS.get(id); if (!e || !(amGM() || e.owner === meId())) return;
   ENTS.delete(id); closeEntWin(id);
+  const art = campArtOf(e); if (art && !local) campPicDrop([art.pic]);
+  campActorsSoon();
   // a save still waiting would write the sheet back
   clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id);
   if (shared()) { if (!local) db.doc(`${lobbyPath()}/ents/${id}`).delete().catch(writeErr); } else saveSoloEnts();
@@ -8074,7 +8084,7 @@ function subscribeEnts() {
     }
     for (const id of [...ENTS.keys()]) if (!seen.has(id) && !entSaveT.has(id)) { ENTS.delete(id); closeEntWin(id); }
     if (!entsReady) { entsReady = true; ensureBaseChar(); maybeMigratePlayers(); }
-    renderLibrary(); renderTurns(); renderChatBar(); shopSoon();
+    renderLibrary(); renderTurns(); renderChatBar(); shopSoon(); campActorsSoon();
   }, () => toast('Lost the shared sheets. Reload to reconnect.')));
 }
 // the character linked to my Sheet button for the table's system; moves an older private sheet into the lobby the first time
@@ -12326,12 +12336,13 @@ async function moveImportedToBooks(sys, btn) {
   loaderReset(); loaderShow({ sys, title: 'Copying your imports to this computer…' });
   try {
     btn.textContent = 'Copying to this computer…';
-    await booksPut(sys, list.map(e => ({ kind: e.kind, data: cleanSheet({ ...e.data, name: e.data.name || e.name }) })), (i, t, batch) => { loaderStep(`Copying to this computer: ${i} of ${t}`, i / t / 2); const x = (batch || []).slice(-1)[0]; if (x) loaderLine(x.data.name); });
+    await booksPut(sys, list.map(e => { const { campArt, ...d } = e.data; return { kind: e.kind, data: cleanSheet({ ...d, name: e.data.name || e.name }) }; }), (i, t, batch) => { loaderStep(`Copying to this computer: ${i} of ${t}`, i / t / 2); const x = (batch || []).slice(-1)[0]; if (x) loaderLine(x.data.name); });
     // only once they're safely here, take them off the server, a few at a time
     for (let i = 0; i < list.length; i += 10) {
       const part = list.slice(i, i + 10);
       for (const e of part) { ENTS.delete(e.id); closeEntWin(e.id); }
       if (shared()) await Promise.all(part.map(e => db.doc(`${lobbyPath()}/ents/${e.id}`).delete().catch(writeErr)));
+      campPicDrop(part.map(e => campArtOf(e)).filter(Boolean).map(a => a.pic));
       btn.textContent = `Moving ${Math.min(list.length, i + 10)} of ${list.length}…`;
       loaderStep(`Taking them off the table: ${Math.min(list.length, i + 10)} of ${list.length}`, .5 + Math.min(list.length, i + 10) / list.length / 2); loaderLine(part.map(e => e.data.name || e.name).slice(-1)[0] || '');
       await new Promise(r => setTimeout(r, 60));
@@ -13303,6 +13314,7 @@ function portraitBox() {
   tx.append(el('span', 'hint', ent.img ? 'Rolls from this sheet, or with its token selected, show this picture and its name in the chat. Its tokens use it too.' : can ? 'Add a picture: rolls from this sheet then show it and the sheet\'s name in the chat, and its tokens use it.' : ''));
   if (can && ent.img) { const rm = el('button', 'btn small ghost', 'Remove the picture'); rm.type = 'button'; rm.onclick = () => { const e = ENTS.get(ent.id) || ent; e.img = ''; e.imgT = ''; persistEnt(e); refreshEntWin(e.id, true); requestDraw(); }; tx.append(rm); }
   w.append(pic, tx, fi);
+  const ca = campArtBox(ent, can); if (ca) tx.append(ca);
   return w;
 }
 // whose roll this is in the chat: the sheet it came from, else a character or NPC whose token I have selected
@@ -15784,6 +15796,28 @@ const CampPack = (() => {
 const CAMPSITES = new Map();
 const CAMPPIC = new Map();                     // picture id -> Promise of an image
 const CAMP_PIC_RE = /^(pack:[a-z-]{1,24}|up:[\w-]{1,40})$/;
+// picture budgets, like the card designs': a table holds 64 MB in all; card designs may take 16 MB of it and camps
+// (sets plus the sheets' camp pictures) 12 MB, which leaves the rest for maps, handouts and sheets. One camp picture
+// is at most 1.5 MB, sent in 200 KB packs, one write each.
+const CAMP_PIC_MAX = 1.5e6, CAMP_TABLE_MAX = 12e6, CAMPBYTES = new Map();
+// how much room a picture takes (its header records it; older ones count as full packs)
+async function campPicBytes(id) {
+  if (!id || !id.startsWith('up:')) return 0;
+  if (CAMPBYTES.has(id)) return CAMPBYTES.get(id);
+  const key = id.slice(3); let b = 0;
+  try {
+    if (!shared()) b = (localStorage.getItem('tt.campsitepic.' + key) || '').length;
+    else { const hd = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get(), x = hd.exists ? hd.data() || {} : {}; b = +x.b || Math.min(12, +x.n || 0) * BG_CHUNK; }
+  } catch { return 0; }
+  CAMPBYTES.set(id, b); return b;
+}
+function campPicsUsed() { const used = campArtPics(); for (const o of CAMPSITES.values()) for (const p of campPicsOf(o)) used.add(p); return used; }
+// a picture from a file or a backup is decoded and drawn again at the stage's size; anything that isn't a picture is refused
+async function campPicClean(src, max = 1600) {
+  if (typeof src !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(src)) return '';
+  const im = await loadImg(src); if (!im || !(im.naturalWidth || im.width)) return '';
+  return campShrink(im, max, src.startsWith('data:image/jpeg'));
+}
 const CAMP_MAX = { camps: 24, pieces: 80, lights: 16 };
 const campOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 const campNum = (v, d, a, b) => (Number.isFinite(+v) && v !== '' && v !== null ? Math.max(a, Math.min(b, +v)) : d);
@@ -15873,6 +15907,7 @@ function subscribeCampsites() {
 function campPic(id) {
   if (typeof id !== 'string') return null;
   if (id.startsWith('pack:')) return CampPack.picture(id.slice(5));
+  if (id.startsWith('tok:')) { if (!CAMPTOK.has(id)) { if (CAMPTOK.size > 40) CAMPTOK.clear(); CAMPTOK.set(id, campTok(id)); } return CAMPTOK.get(id); }
   if (!CAMP_PIC_RE.test(id)) return null;
   if (!CAMPPIC.has(id)) CAMPPIC.set(id, campPicSrc(id).then(src => (src ? loadImg(src) : null)).then(im => { if (!im) CAMPPIC.delete(id); return im; }));
   return CAMPPIC.get(id);
@@ -15892,17 +15927,19 @@ async function campPicRead(id) {
     return /^data:image\/(jpeg|png|webp);base64,/.test(src) ? src : '';
   } catch { return ''; }
 }
-async function campPicPut(src) {
+async function campPicPut(src, replaces) {
   if (!/^data:image\/(jpeg|png|webp);base64,/.test(src)) return null;
-  if (src.length > BG_CHUNK * 12) { toast('That picture is too large, even after shrinking it.'); return null; }
+  if (src.length > CAMP_PIC_MAX) { toast('That picture is too large, even after shrinking it.'); return null; }
+  let room = 0; for (const u of campPicsUsed()) if (u !== replaces) room += await campPicBytes(u);
+  if (room + src.length > CAMP_TABLE_MAX) { toast(`Camps may hold ${(CAMP_TABLE_MAX / 1e6).toFixed(0)} MB of pictures on this table and ${(room / 1e6).toFixed(1)} MB are in use. Remove a set piece or a camp picture first.`); return null; }
   const key = newId(), id = 'up:' + key;
   if (!shared()) { try { localStorage.setItem('tt.campsitepic.' + key, src); } catch { toast('This browser has no room left for that picture.'); return null; } }
   else {
     const chunks = []; for (let i = 0; i < src.length; i += BG_CHUNK) chunks.push(src.slice(i, i + BG_CHUNK));
-    try { for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).set({ d: chunks[i] }); await db.doc(`${lobbyPath()}/campsitepic/${key}`).set({ n: chunks.length }); }
+    try { for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).set({ d: chunks[i] }); await db.doc(`${lobbyPath()}/campsitepic/${key}`).set({ n: chunks.length, b: src.length }); }
     catch (e) { writeErr(e); return null; }
   }
-  CAMPPIC.set(id, loadImg(src)); CAMPSRC.set(id, src);
+  CAMPPIC.set(id, loadImg(src)); CAMPSRC.set(id, src); CAMPBYTES.set(id, src.length);
   return id;
 }
 const campPicsOf = c => new Set([c.set.backdrop, ...c.set.pieces.map(p => p.pic)].filter(x => x && x.startsWith('up:')));
@@ -15910,10 +15947,10 @@ const campPicsOf = c => new Set([c.set.backdrop, ...c.set.pieces.map(p => p.pic)
 const campPicSweep = c => campPicDrop(campPicsOf(c));
 // pictures no camp uses any more are deleted
 async function campPicDrop(ids) {
-  const used = new Set(); for (const o of CAMPSITES.values()) for (const p of campPicsOf(o)) used.add(p);
+  const used = campPicsUsed();
   for (const id of ids) {
     if (!id || !id.startsWith('up:') || used.has(id)) continue;
-    const key = id.slice(3); CAMPPIC.delete(id); CAMPSRC.delete(id);
+    const key = id.slice(3); CAMPPIC.delete(id); CAMPSRC.delete(id); CAMPBYTES.delete(id);
     if (!shared()) { localStorage.removeItem('tt.campsitepic.' + key); continue; }
     try { const h = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get(), n = h.exists ? Math.min(12, +(h.data() || {}).n || 0) : 0; for (let i = 0; i < n; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).delete(); await db.doc(`${lobbyPath()}/campsitepic/${key}`).delete(); } catch {}
   }
@@ -15971,7 +16008,7 @@ function openCampsite(id, edit) {
   v.querySelector('.campeditbtn').hidden = !isHost();
   CV.stage.setReduceMotion(reduceMotion.matches);
   campViewSync(was === id ? 'keep' : 'fade');
-  campDrawer();
+  campDrawer(); campActorsSoon();
 }
 function closeCampsite() {
   const v = $('#campView'); if (!v) return;
@@ -16246,8 +16283,8 @@ function campAddPiece(pic, band, h) {
 function campRemovePiece(id) { campEdit(s => { s.pieces = s.pieces.filter(p => p.id !== id); }); if (CV.sel === id) CV.sel = null; campSelBox(); campDrawerBody(); }
 
 /* ---- Draw a piece: a small paint canvas, cut to what was painted ---- */
-function campDraw() {
-  const dlg = el('div', 'campdrawdlg'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Draw a piece'); dlg.setAttribute('aria-modal', 'true');
+function campDraw(opt = {}) {
+  const dlg = el('div', 'campdrawdlg'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', opt.title || 'Draw a piece'); dlg.setAttribute('aria-modal', 'true');
   const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.className = 'camppaint'; cv.setAttribute('aria-label', 'Drawing area');
   const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
   let col = '#6a4a2c', size = 18, erase = false, last = null;
@@ -16264,14 +16301,195 @@ function campDraw() {
   document.addEventListener('keydown', esc, true);
   const b = (t, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || '')); x.type = 'button'; if (ic) x.innerHTML = icon(ic); x.append(t); x.onclick = fn; return x; };
   const box = el('div', 'campdrawbox');
-  box.append(HB.el('div', 'camphead', el('b', '', 'Draw a piece'), el('span', 'grow')), cv,
+  box.append(HB.el('div', 'camphead', el('b', '', opt.title || 'Draw a piece'), el('span', 'grow')), cv,
     HB.el('div', 'sysrow', ci, si, er, b('Clear', 'trash-can', () => g.clearRect(0, 0, 512, 512), 'ghost')),
-    HB.el('div', 'sysrow', b('Cancel', 'exit-door', close, 'ghost'), el('span', 'grow'), b('Add to the set', 'sparkles', async () => {
+    HB.el('div', 'sysrow', b('Cancel', 'exit-door', close, 'ghost'), el('span', 'grow'), b(opt.done ? 'Use it' : 'Add to the set', 'sparkles', async () => {
       const t = campTrim(cv); if (!t) { toast('Draw something first.'); return; }
+      if (opt.done) { close(); opt.done(t); return; }
       const id = await campPicPut(campShrink(t, 700, false)); if (!id) return;
       close(); campAddPiece(id, 'stage', Math.max(0.4, Math.min(4, t.height / 512 * 3)));
     }, 'primary')));
-  dlg.append(box); $('#campView').append(dlg); si.focus();
+  dlg.append(box); (opt.host || $('#campView')).append(dlg); si.focus();
+}
+
+/* ---- characters: a camp picture on the sheet (full art, cut out), else the portrait as a round token on a stand ---- */
+// ent.data.campArt = { pic: 'up:<key>', h: metres }; player for their own sheets, GM for anyone (whoever may edit the sheet)
+const CAMP_ART_KINDS = new Set(['char', 'npc']);
+function campArtOf(e) {
+  const a = e && e.data && e.data.campArt;
+  return a && typeof a === 'object' && typeof a.pic === 'string' && CAMP_PIC_RE.test(a.pic) ? { pic: a.pic, h: Math.max(0.4, Math.min(4, +a.h || 1.75)) } : null;
+}
+const campArtPics = () => { const s = new Set(); for (const e of ENTS.values()) { const a = campArtOf(e); if (a) s.add(a.pic); } return s; };
+// the round token a character without camp art stands as: its portrait, else its initial, ringed in its player's colour
+function campTokId(e) {
+  const col = (S.players[e.owner] && S.players[e.owner].color) || '#7a8597';
+  return `tok:${e.id}:${(e.img || '').length}:${col.slice(1)}:${encodeURIComponent((Array.from((e.data.name || e.name || '').trim())[0] || '?').toUpperCase())}`;
+}
+const CAMPTOK = new Map();                  // token id -> its canvas (the id changes with the portrait, colour or initial)
+async function campTok(id) {
+  const [, eid, , col, ch] = id.split(':'), e = ENTS.get(eid), c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), im = e && e.img ? await loadImg(e.img) : null;
+  g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fillStyle = '#' + (/^[0-9a-f]{6}$/i.test(col) ? col : '7a8597'); g.fill();
+  g.save(); g.beginPath(); g.arc(128, 128, 110, 0, Math.PI * 2); g.clip();
+  if (im) g.drawImage(im, 18, 18, 220, 220);
+  else { g.fillStyle = '#2b2722'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#f2efe9'; g.font = 'bold 120px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(decodeURIComponent(ch || '?'), 128, 136); }
+  g.restore();
+  return c;
+}
+// who stands in camp for now: the party's characters (as the encounter builder finds them), in seat order, spread over the stage
+function campActorList() {
+  const seats = Object.keys(S.players || {}), at = e => { const i = seats.indexOf(e.owner); return i < 0 ? 99 : i; };
+  const chars = encPartyFromSheets().map(p => ENTS.get(p.ent)).filter(Boolean).sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
+  const band = CV.stage ? CV.stage.stageBand().x : 6, n = chars.length, half = Math.min(band * 0.8, n * 0.95);
+  return chars.map((e, i) => {
+    const art = campArtOf(e);
+    return { id: e.id, name: clampStr(e.data.name || e.name || 'Character', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: n > 1 ? -half + (i + 0.5) * (2 * half / n) : 0, d: 0.6, enter: i < n / 2 ? 'left' : 'right' };
+  });
+}
+let campActT = 0;
+function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (CV.stage) CV.stage.setActors(campActorList()); }, 120); }
+
+// the sheet's Camp picture button and dialog: Upload / Draw / Use portrait → cut out → height
+function campArtBox(ent, can) {
+  if (!CAMP_ART_KINDS.has(ent.kind)) return null;
+  const art = campArtOf(ent), w = el('div', 'campartrow');
+  const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('flame'); b.append(art ? 'Camp picture' : 'Add a camp picture');
+  b.hidden = !can; b.onclick = () => campArtDlg(ent.id);
+  w.append(b);
+  if (!can && !art) return null;
+  if (art) w.append(el('span', 'hint', `Stands ${campHeightTx(art.h)} tall in camp.`)); else w.append(el('span', 'hint', 'In camp it stands as its round token until it has one.'));
+  return w;
+}
+const campHeightTx = h => { const inch = Math.round(h / 0.0254), ft = Math.floor(inch / 12); return `${h.toFixed(2)} m (${ft} ft ${inch % 12})`; };
+function campArtDlg(entId) {
+  const e = ENTS.get(entId); if (!e) return;
+  const art = campArtOf(e);
+  const dlg = el('div', 'campdrawdlg campcutdlg'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Camp picture');
+  const box = el('div', 'campdrawbox campcutbox'); dlg.append(box);
+  const close = () => { dlg.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = ev => { if (ev.key === 'Escape' && !dlg.querySelector('.campdrawdlg')) { ev.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc, true);
+  const b = (t, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || '')); x.type = 'button'; if (ic) x.innerHTML = icon(ic); x.append(t); x.onclick = fn; return x; };
+  const fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.hidden = true;
+  fi.onchange = async () => { const f = fi.files[0]; fi.value = ''; if (!f) return; const im = await loadImg(URL.createObjectURL(f)); if (!im) { toast('That picture could not be read.'); return; } URL.revokeObjectURL(im.src); cut(im); };
+  const start = () => {
+    box.replaceChildren(HB.el('div', 'camphead', el('b', '', 'Camp picture'), el('span', 'grow')),
+      el('p', 'hint', 'Full art of the character, standing. In camp it stands on a little base; a picture with a transparent background is used as it is, anything else you cut out next.'),
+      HB.el('div', 'sysrow', b('Upload', 'open-folder', () => fi.click(), 'primary'), b('Draw', 'paint-brush', () => campDraw({ title: 'Draw the character', host: dlg, done: c => cut(c) })),
+        e.img ? b('Use the portrait', 'id-card', async () => { const im = await loadImg(e.img); if (im) cut(im); }) : ''),
+      HB.el('div', 'sysrow', art ? b('Remove the camp picture', 'trash-can', () => { save(null); }, 'ghost danger') : '', el('span', 'grow'), b('Close', 'exit-door', close, 'ghost')), fi);
+    const f = box.querySelector('button'); if (f) f.focus();
+  };
+  const save = async (res) => {
+    const x = ENTS.get(entId); if (!x) { close(); return; }
+    const old = campArtOf(x);
+    let pic = null;
+    if (res) { pic = await campPicPut(res.src, old && old.pic); if (!pic) return false; }
+    if (res) x.data.campArt = { pic, h: res.h }; else delete x.data.campArt;
+    clearTimeout(entSaveT.get(x.id)); entSaveT.delete(x.id); entSaveFn.delete(x.id);
+    const w = saveEntNow(x); refreshEntWin(entId, true); campActorsSoon(); close();
+    // the old picture goes only once no copy of the sheet points at it any more
+    if (old && old.pic !== pic) w.then(() => campPicDrop([old.pic]), () => {});
+    return true;
+  };
+  const cut = im => campCutEditor(box, im, art ? art.h : 1.75, start, save);
+  dlg.onpointerdown = ev => { if (ev.target === dlg) close(); };
+  document.body.append(dlg); start();
+}
+// the cut-out step: magic wand, eraser, restore brush, Undo; then the height (the picture is trimmed, so its bottom is the feet line)
+function campCutEditor(box, im, h0, back, save) {
+  const src = campShrinkCanvas(im, 1024), W = src.width, H = src.height, sg = src.getContext('2d');
+  const orig = sg.getImageData(0, 0, W, H), od = orig.data, mask = new Uint8ClampedArray(W * H);
+  for (let i = 0; i < W * H; i++) mask[i] = od[i * 4 + 3];
+  const out = new ImageData(W, H), dd = out.data, undo = [];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'camppaint campcutcv'; cv.style.aspectRatio = `${W} / ${H}`; cv.setAttribute('aria-label', 'The picture: tap the background to remove it');
+  const g = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const tg = tmp.getContext('2d');
+  let tool = mask.some(a => a < 250) ? 'erase' : 'wand', tol = 24, size = Math.round(Math.max(W, H) / 24), last = null, raf = 0, hgt = h0;
+  const draw = () => { raf = 0; for (let i = 0, j = 0; i < W * H; i++, j += 4) { dd[j] = od[j]; dd[j + 1] = od[j + 1]; dd[j + 2] = od[j + 2]; dd[j + 3] = mask[i]; } tg.putImageData(out, 0, 0); g.clearRect(0, 0, W, H); g.globalAlpha = 0.18; g.drawImage(src, 0, 0); g.globalAlpha = 1; g.drawImage(tmp, 0, 0); };
+  const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  const push = () => { undo.push(mask.slice()); if (undo.length > 15) undo.shift(); ub.disabled = false; };
+  const at = ev => { const r = cv.getBoundingClientRect(); return [Math.floor((ev.clientX - r.left) * W / r.width), Math.floor((ev.clientY - r.top) * H / r.height)]; };
+  // flood from the tapped pixel over every visible neighbour of a similar colour
+  const wand = (x, y) => {
+    if (x < 0 || y < 0 || x >= W || y >= H || mask[y * W + x] < 8) return false;
+    const s = (y * W + x) * 4, r0 = od[s], g0 = od[s + 1], b0 = od[s + 2], t2 = (tol * 2.2) ** 2, seen = new Uint8Array(W * H), st = [y * W + x], gone = [];
+    seen[y * W + x] = 1;
+    while (st.length) {
+      const p = st.pop(), q = p * 4, dr = od[q] - r0, dg = od[q + 1] - g0, db = od[q + 2] - b0;
+      if (mask[p] < 8 || dr * dr + dg * dg + db * db > t2) continue;
+      mask[p] = 0; gone.push(p);
+      const px = p % W;
+      if (px > 0 && !seen[p - 1]) { seen[p - 1] = 1; st.push(p - 1); }
+      if (px < W - 1 && !seen[p + 1]) { seen[p + 1] = 1; st.push(p + 1); }
+      if (p >= W && !seen[p - W]) { seen[p - W] = 1; st.push(p - W); }
+      if (p < W * (H - 1) && !seen[p + W]) { seen[p + W] = 1; st.push(p + W); }
+    }
+    // soften the new edge a little: a pixel left alone among removed ones goes half see-through
+    const soft = q => { if (mask[q] > 200) mask[q] = 170; };
+    for (const p of gone) { const px = p % W; if (px > 0) soft(p - 1); if (px < W - 1) soft(p + 1); if (p >= W) soft(p - W); if (p < W * (H - 1)) soft(p + W); }
+    return true;
+  };
+  const brush = (a, b2) => {
+    const r = size / 2, steps = Math.max(1, Math.ceil(Math.hypot(b2[0] - a[0], b2[1] - a[1]) / Math.max(1, r / 2)));
+    for (let k = 0; k <= steps; k++) {
+      const cx = a[0] + (b2[0] - a[0]) * k / steps, cy = a[1] + (b2[1] - a[1]) * k / steps;
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, Math.ceil(cx + r)); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 > r * r) continue;
+        const p = y * W + x; mask[p] = tool === 'erase' ? 0 : od[p * 4 + 3];
+      }
+    }
+  };
+  cv.onpointerdown = ev => {
+    cv.setPointerCapture(ev.pointerId); ev.preventDefault(); push();
+    const p = at(ev);
+    if (tool === 'wand') { if (!wand(p[0], p[1])) { undo.pop(); ub.disabled = !undo.length; } redraw(); return; }
+    last = p; brush(p, p); redraw();
+  };
+  cv.onpointermove = ev => { if (!last) return; const p = at(ev); brush(last, p); last = p; redraw(); };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; };
+  const b = (t, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || '')); x.type = 'button'; if (ic) x.innerHTML = icon(ic); x.append(t); x.onclick = fn; return x; };
+  const tools = [['wand', 'Magic wand', 'crystal-wand'], ['erase', 'Eraser', 'broom'], ['restore', 'Restore', 'paint-brush']].map(([k, t, ic]) => { const x = b(t, ic, () => { tool = k; mark(); }); x.dataset.k = k; return x; });
+  const mark = () => { for (const x of tools) x.setAttribute('aria-pressed', String(x.dataset.k === tool)); tl.hidden = tool !== 'wand'; sl.hidden = tool === 'wand'; };
+  const ub = b('Undo', 'anticlockwise-rotation', () => { const m = undo.pop(); if (m) { mask.set(m); redraw(); } ub.disabled = !undo.length; }, 'ghost'); ub.disabled = true;
+  const range = (lab, min, max, val, fn) => { const l = el('label', 'campcutrange'), i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.value = val; i.oninput = () => fn(+i.value); l.append(el('span', '', lab), i); return l; };
+  const tl = range('Tolerance', 4, 80, tol, v => { tol = v; }), sl = range('Brush', 4, Math.round(Math.max(W, H) / 6), size, v => { size = v; });
+  const hint = el('p', 'hint', matchMedia('(pointer: coarse)').matches ? 'Tap the background with the magic wand to remove it; the eraser and restore brush fix the edges.' : 'Click the background with the magic wand to remove it; the eraser and restore brush fix the edges.');
+  // step two: the height, next to a 1.75 m figure for scale
+  const fit = () => {
+    const t = campTrimAlpha(cv, mask, src); if (!t) { toast('Nothing is left of the picture: undo a step or restore some of it.'); return; }
+    const pv = document.createElement('canvas'); pv.width = 220; pv.height = 260; pv.className = 'campfitcv'; pv.setAttribute('aria-hidden', 'true');
+    const pg = pv.getContext('2d'), paint = () => {
+      pg.clearRect(0, 0, 220, 260); const px = 220 / 4.2, foot = 248;
+      pg.fillStyle = 'rgba(120,120,120,.35)'; const fh = 1.75 * px; pg.beginPath(); pg.arc(40, foot - fh + 9, 9, 0, Math.PI * 2); pg.fill(); pg.fillRect(31, foot - fh + 20, 18, fh - 20);
+      const ch = hgt * px, cw = ch * t.width / t.height; pg.drawImage(t, 120 - cw / 2 + 30, foot - ch, cw, ch);
+      pg.strokeStyle = 'rgba(120,120,120,.6)'; pg.beginPath(); pg.moveTo(0, foot + 0.5); pg.lineTo(220, foot + 0.5); pg.stroke();
+      ht.textContent = campHeightTx(hgt);
+    };
+    const ht = el('b', 'campfittx');
+    const hr = range('Height', 40, 400, Math.round(hgt * 100), v => { hgt = v / 100; paint(); });
+    box.replaceChildren(HB.el('div', 'camphead', el('b', '', 'How tall is it?'), el('span', 'grow'), ht),
+      el('p', 'hint', 'The grey figure is 1.75 m. The bottom of the picture is where the feet stand.'), pv, hr,
+      HB.el('div', 'sysrow', b('Back', 'exit-door', () => { box.replaceChildren(...editor); redraw(); }, 'ghost'), el('span', 'grow'),
+        b('Save', 'select', async ev => { const sb = ev.currentTarget; sb.disabled = true; if (!(await save({ src: campShrink(t, 1024, false), h: hgt }))) sb.disabled = false; }, 'primary')));
+    paint(); hr.querySelector('input').focus();
+  };
+  const editor = [HB.el('div', 'camphead', el('b', '', 'Cut it out'), el('span', 'grow')), hint, cv,
+    HB.el('div', 'sysrow campcuttools', ...tools, ub), HB.el('div', 'sysrow', tl, sl),
+    HB.el('div', 'sysrow', b('Back', 'exit-door', back, 'ghost'), el('span', 'grow'), b('Next', 'select', fit, 'primary'))];
+  box.replaceChildren(...editor); mark(); draw(); tools[0].focus();
+}
+function campShrinkCanvas(im, max) {
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(iw, ih));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c;
+}
+// the cut-out on its own canvas, trimmed to what is left of it
+function campTrimAlpha(cv, mask, src) {
+  const W = cv.width, H = cv.height, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0); const d = g.getImageData(0, 0, W, H);
+  for (let i = 0; i < W * H; i++) d.data[i * 4 + 3] = mask[i];
+  g.putImageData(d, 0, 0);
+  return campTrim(c);
 }
 
 /* ---- the GM's Camp tab ---- */
@@ -16302,7 +16520,7 @@ async function campRestore(o) {
   for (const c of old) campDelete(c.id, true);
   const pics = o.campsitePics && typeof o.campsitePics === 'object' ? o.campsitePics : {}, map = {};
   // a picture this table still has keeps its id; only missing ones are uploaded again
-  for (const [id, src] of Object.entries(pics).slice(0, 60)) if (id.startsWith('up:') && CAMP_PIC_RE.test(id) && typeof src === 'string' && !(await campPicSrc(id))) { const n = await campPicPut(src); if (n) map[id] = n; }
+  for (const [id, src] of Object.entries(pics).slice(0, 60)) if (id.startsWith('up:') && CAMP_PIC_RE.test(id) && typeof src === 'string' && !(await campPicSrc(id))) { const n = await campPicPut(await campPicClean(src)); if (n) map[id] = n; }
   for (const c of o.campsites.slice(0, CAMP_MAX.camps)) {
     if (!c || typeof c !== 'object') continue;
     const set = JSON.parse(JSON.stringify(c.set || {})), fix = p => map[p] || p;
@@ -16311,6 +16529,7 @@ async function campRestore(o) {
     const id = /^[\w-]{1,40}$/.test(c.id) ? c.id : 'c' + newId(), x = sanitizeCampsite(id, { ...c, set });
     if (x) { CAMPSITES.set(id, x); campWriteNow(id); }
   }
+  for (const e of ENTS.values()) { const a = campArtOf(e); if (a && map[a.pic]) { e.data.campArt.pic = map[a.pic]; persistEnt(e); } }
   for (const c of old) campPicSweep(c);
   campListsRefresh();
 }
