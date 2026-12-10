@@ -8111,7 +8111,8 @@ function subscribeEnts() {
     }
     for (const id of [...ENTS.keys()]) if (!seen.has(id) && !entSaveT.has(id)) { ENTS.delete(id); closeEntWin(id); }
     if (!entsReady) { entsReady = true; ensureBaseChar(); maybeMigratePlayers(); }
-    renderLibrary(); renderTurns(); renderChatBar(); shopSoon(); campActorsSoon();
+    campSnapAt.ents = Date.now();
+    renderLibrary(); renderTurns(); renderChatBar(); shopSoon(); campActorsSoon(); campFolkSweepSoon();
   }, () => toast('Lost the shared sheets. Reload to reconnect.')));
 }
 // the character linked to my Sheet button for the table's system; moves an older private sheet into the lobby the first time
@@ -15944,7 +15945,7 @@ function subscribeCampsites() {
     s.docs.forEach(d => { seen.add(d.id); if (campPending.has(d.id) || (CV.id === d.id && CV.drag)) return; const x = sanitizeCampsite(d.id, d.data()); if (!x) return; const o = CAMPSITES.get(d.id); if (o && campSame(o, x)) { o.ts = x.ts; return; } x.fresh = true; CAMPSITES.set(d.id, x); });
     for (const id of [...CAMPSITES.keys()]) if (!seen.has(id) && !campPending.has(id)) CAMPSITES.delete(id);
     if (!campsReady) setTimeout(campPicBusySweep, 3000);
-    campsReady = true; campFolkSweepSoon();
+    campsReady = true; campSnapAt.camps = Date.now(); campFolkSweepSoon();
     if (CV.id && !CAMPSITES.has(CV.id)) closeCampsite();
     else if (CV.id) campBarSync();
     campLiveApply();
@@ -16566,23 +16567,29 @@ function campFolkPut(id, spot) {
   else { const st = {}; for (const [k, v] of CAMPFOLK) st[k] = v; lsSet('tt.campFolk', st); }
 }
 function subscribeCampFolk() {
-  CAMPFOLK.clear();
+  CAMPFOLK.clear(); campFolkAt.clear(); campSnapAt.ents = campSnapAt.camps = 0;
   if (!shared()) { for (const [k, v] of Object.entries(lsGet('tt.campFolk', {}) || {})) { const x = sanitizeCampSpot(v); if (x) CAMPFOLK.set(k, x); } return; }
   lobbySubs.push(db.doc(`${lobbyPath()}/state/camprest`).onSnapshot(s => campRestDoc(s.exists ? s.data() : null), () => {}));
   lobbySubs.push(db.collection(`${lobbyPath()}/campfolk`).onSnapshot(s => {
     const seen = new Set();
-    s.docs.forEach(d => { seen.add(d.id); if (CV.adrag && CV.adrag.id === d.id) return; const x = sanitizeCampSpot(d.data()); if (x) CAMPFOLK.set(d.id, x); else CAMPFOLK.delete(d.id); });
+    s.docs.forEach(d => { seen.add(d.id); if (CV.adrag && CV.adrag.id === d.id) return; const x = sanitizeCampSpot(d.data()); if (x) { const o = CAMPFOLK.get(d.id); if (!o || o.ts !== x.ts || o.camp !== x.camp) campFolkAt.set(d.id, Date.now()); CAMPFOLK.set(d.id, x); } else CAMPFOLK.delete(d.id); });
     for (const id of [...CAMPFOLK.keys()]) if (!seen.has(id)) CAMPFOLK.delete(id);
     campActorsSoon(); campFolkSweepSoon();
   }, () => {}));
 }
 // the GM tidies up campfolk docs left behind by sheets or camps that are gone (an older version, another device, a restore)
+// Each of the three snapshots restarts the 4 s wait, and a spot goes only when the sheets (or camps) snapshot that lacks its
+// owner arrived after the spot itself: a late sheets snapshot (a big Rewind) leaves the spots alone until it is in.
 let campsReady = false, campSweepT = 0;
+const campSnapAt = { ents: 0, camps: 0 }, campFolkAt = new Map();
 function campFolkSweepSoon() {
   if (!shared()) return;
   clearTimeout(campSweepT); campSweepT = setTimeout(() => {
     if (!shared() || !isHost() || !campsReady || !entsReady || baseHold || campPending.size) return;
-    for (const [k, v] of [...CAMPFOLK]) if (!ENTS.has(k) || (v.camp && !CAMPSITES.has(v.camp))) campFolkPut(k, null);
+    for (const [k, v] of [...CAMPFOLK]) {
+      const at = campFolkAt.get(k) || 0;
+      if ((!ENTS.has(k) && campSnapAt.ents > at) || (v.camp && !CAMPSITES.has(v.camp) && campSnapAt.camps > at)) campFolkPut(k, null);
+    }
   }, 4000);
 }
 // presence changes often: the stage only hears about it when the line-up really changed
