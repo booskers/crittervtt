@@ -3,7 +3,8 @@
 //   homebase.config.json  { "server": "https://live.crittervtt.com" } (or a workers.dev address), written by homebase-cloudflare/setup-homebase.cmd;
 //                         without it the app asks where to connect
 //   HOMEBASE_SERVER=<url> use another built-in Homebase for this build (for testing, e.g. http://localhost:8787 from "wrangler dev")
-import { readFile, writeFile, mkdir, cp, rm, readdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, cp, rm, readdir, rename } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,19 +66,28 @@ if (launch.length) await cp(join(here, 'assets', 'launch'), join(out, 'launch'),
 await writeFile(join(out, 'sw.js'), (await readFile(join(here, 'sw.js'), 'utf8')).replace('__VERSION__', version + '-' + Date.now().toString(36)));
 // the desktop app works offline: the dice and camp libraries the page loads from CDNs are kept in www/lib, and main.js
 // sends those addresses there (the page itself, and so the web version, still names the CDNs). A failed download only warns.
+// Each file is pinned by its sha384 (three and cannon also match cdnjs's published SRI): a portal page, a tampered or a
+// half-written file is never kept or shipped.
 const LIBS = {
-  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js': 'three.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js': 'cannon.min.js',
-  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js': 'RectAreaLightUniformsLib.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js': ['three.min.js', 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu'],
+  'https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js': ['cannon.min.js', 'sha384-I+vlbhtggPtDgOcGQ3rwhQl9JEO7qonTByw9baD7Vlc+1bJdn2ucktJAsbo3nmGA'],
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js': ['RectAreaLightUniformsLib.js', 'sha384-f0w8ZriaESf/n239V7IQ/yRvdiq9iGIMrf/S4l/sBZRSvi2yZZ7P29qGbRAtajP7'],
 };
+const sha384 = b => 'sha384-' + createHash('sha384').update(b).digest('base64');
 const libCache = join(here, '.libcache'), libMap = {};
 await mkdir(join(out, 'lib'), { recursive: true }); await mkdir(libCache, { recursive: true });
-for (const [url, name] of Object.entries(LIBS)) {
+for (const [url, [name, hash]] of Object.entries(LIBS)) {
   const kept = join(libCache, name);
   try {
-    if (!existsSync(kept)) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); await writeFile(kept, Buffer.from(await r.arrayBuffer())); }
-    await cp(kept, join(out, 'lib', name)); libMap[url] = 'lib/' + name;
-  } catch (e) { console.warn(`! ${name} not kept for offline use (${e.message}): the desktop app loads it from the CDN`); }
+    if (existsSync(kept) && sha384(await readFile(kept)) !== hash) { await rm(kept, { force: true }); console.warn(`! ${name}: the cached copy did not match its hash and was deleted`); }
+    if (!existsSync(kept)) {
+      const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const b = Buffer.from(await r.arrayBuffer()); if (sha384(b) !== hash) throw new Error('the download does not match its hash');
+      await writeFile(kept + '.tmp', b); await rename(kept + '.tmp', kept);
+    }
+    const b = await readFile(kept); if (sha384(b) !== hash) throw new Error('the cached copy does not match its hash');
+    await writeFile(join(out, 'lib', name), b); libMap[url] = 'lib/' + name;
+  } catch (e) { await rm(kept + '.tmp', { force: true }); console.warn(`! ${name} not kept for offline use (${e.message}): the desktop app loads it from the CDN`); }
 }
 await writeFile(join(out, 'lib', 'libs.json'), JSON.stringify(libMap, null, 1));
 // the Critter icon for browser tabs and home screens
