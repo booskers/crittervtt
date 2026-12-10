@@ -63,6 +63,23 @@ await cp(join(src, 'srd'), join(out, 'srd'), { recursive: true });
 if (launch.length) await cp(join(here, 'assets', 'launch'), join(out, 'launch'), { recursive: true, filter: f => !f.endsWith('.json') });
 // the service worker that keeps Critter VTT on the device (see sw.js): its version makes each release start over
 await writeFile(join(out, 'sw.js'), (await readFile(join(here, 'sw.js'), 'utf8')).replace('__VERSION__', version + '-' + Date.now().toString(36)));
+// the desktop app works offline: the dice and camp libraries the page loads from CDNs are kept in www/lib, and main.js
+// sends those addresses there (the page itself, and so the web version, still names the CDNs). A failed download only warns.
+const LIBS = {
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js': 'three.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js': 'cannon.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js': 'RectAreaLightUniformsLib.js',
+};
+const libCache = join(here, '.libcache'), libMap = {};
+await mkdir(join(out, 'lib'), { recursive: true }); await mkdir(libCache, { recursive: true });
+for (const [url, name] of Object.entries(LIBS)) {
+  const kept = join(libCache, name);
+  try {
+    if (!existsSync(kept)) { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); await writeFile(kept, Buffer.from(await r.arrayBuffer())); }
+    await cp(kept, join(out, 'lib', name)); libMap[url] = 'lib/' + name;
+  } catch (e) { console.warn(`! ${name} not kept for offline use (${e.message}): the desktop app loads it from the CDN`); }
+}
+await writeFile(join(out, 'lib', 'libs.json'), JSON.stringify(libMap, null, 1));
 // the Critter icon for browser tabs and home screens
 for (const f of ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) await cp(join(here, 'assets', f), join(out, f));
 // installable from the browser (Chrome's "Install app", Safari's "Add to Home Screen"): its own window and home-screen icon.

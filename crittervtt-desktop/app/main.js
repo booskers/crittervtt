@@ -21,6 +21,11 @@ function serveFiles(ses) {
     if (!file.startsWith(WWW)) return new Response('Not found', { status: 404 });
     return net.fetch(pathToFileURL(file).toString());
   });
+  // the CDN libraries build.mjs kept in www/lib (www/lib/libs.json): served from there, so the dice and the camp work offline
+  const fs = require('node:fs'); let libs = {}; try { libs = JSON.parse(fs.readFileSync(path.join(WWW, 'lib', 'libs.json'), 'utf8')); } catch {}
+  for (const k of Object.keys(libs)) if (!fs.existsSync(path.join(WWW, libs[k]))) delete libs[k];
+  const urls = Object.keys(libs);
+  if (urls.length) ses.webRequest.onBeforeRequest({ urls }, (d, cb) => cb(libs[d.url] ? { redirectURL: 'app://critboard/' + libs[d.url] } : {}));
   // a file the page offers to save gets a proper save dialog
   ses.on('will-download', (e, item) => { item.setSaveDialogOptions({ title: 'Save from Critter VTT', defaultPath: item.getFilename() }); });
 }
