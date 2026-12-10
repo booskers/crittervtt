@@ -165,7 +165,7 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - The round campfire prototype in `prototypes/camp/` is superseded by the side-on stage; rebuild it as the first build step
 
 ### Camp build steps
-- [ ] Stage renderer: layers, side-on camera with small parallax, moods, tint pass, DoF texture levels, quality tiers (rebuild the prototype first, then move into the page)
+- [x] Stage renderer: layers, side-on camera with small parallax, moods, tint pass, DoF texture levels, quality tiers (rebuild the prototype first, then move into the page)
 - [ ] Sets: data model, starter pack and starter sets, Edit set drawer (pack / upload / draw), placing, sizing, depth snapping, lights (point / spot / rectangle)
 - [ ] Characters: Camp picture on the sheet, fallbacks, cut-out step (wand, brushes, optional model — check licence), fitting
 - [ ] Camp scenes: Go to camp / Back to the map, several camps, link camp to map scene, crossfade

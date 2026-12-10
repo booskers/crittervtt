@@ -15137,6 +15137,583 @@ function wallEndAt(p) {
   return null;
 }
 
+/* ---------------- CAMPSTAGE START: the camp's side-on paper stage (three.js) ---------------- */
+// Flat picture layers (backdrop, far, middle, stage, front) stand on a floor and face the viewer; a perspective camera
+// that only shifts a little gives real parallax. Moods set ambient, fog, a back rim light and a default tint; the tint
+// is one cheap colour pass at the end (the scene renders into a half-float target, the pass tone-maps, tints and
+// encodes). Depth of field is no post effect: every picture is pre-blurred into a few cached levels and each piece
+// takes the level its distance from the focus asks for. Quality: Full (1024 shadow, DPR <= 2, 4 blur levels) or Light
+// (no shadows, DPR 1, 2 blur levels, fewer flickering lights); Auto picks Full on desktop, Light on phones, and drops
+// to Light when frames stay under ~40 fps for a few seconds.
+// The block is self-contained (only window.THREE): the camp prototype loads it straight from this page.
+const CampStage = (() => {
+  const T = () => window.THREE;
+  // depth bands: z of each layer (the camera looks down -z from in front of the front layer)
+  const BANDS = [['backdrop', -16], ['far', -9], ['middle', -4.5], ['stage', 0], ['front', 3.4]];
+  const BAND_Z = Object.fromEntries(BANDS);
+  const STAGE_BAND = [-1.6, 1.6];           // where characters may stand (z)
+  const nearestBand = z => BANDS.reduce((a, b) => (Math.abs(b[1] - z) < Math.abs(a[1] - z) ? b : a))[0];
+  // moods: sky (backdrop multiplier), ambient, hemisphere sky/ground, back rim, a soft key from the front, fog, tint
+  const MOODS = {
+    night: { glow: 1, label: 'Night', sky: '#7d8fc4', amb: ['#2b3760', 0.55], hemi: ['#3a4a82', '#1a130d', 0.45], rim: ['#9fb4ff', 1.1], key: ['#8da0d8', 0.18], fog: ['#0c1226', 22, 48], tint: { c: '#5a78ff', s: 0.16, b: -0.02, sat: -0.12 }, exp: 1.05 },
+    dusk: { glow: 0.75, label: 'Dusk', sky: '#ffd2a6', amb: ['#6b4a52', 0.6], hemi: ['#ffb27a', '#2a1a20', 0.55], rim: ['#ffb070', 1.6], key: ['#ffcfa0', 0.4], fog: ['#3a2430', 24, 56], tint: { c: '#ffae5c', s: 0.14, b: 0, sat: 0.02 }, exp: 1.05 },
+    day: { glow: 0.3, label: 'Day', sky: '#ffffff', amb: ['#c8d6ff', 0.9], hemi: ['#d8ecff', '#5a5040', 0.8], rim: ['#fff2d8', 1.2], key: ['#fff6e6', 1.3], fog: ['#b9cde6', 30, 70], tint: { c: '#fff3dc', s: 0.05, b: 0.02, sat: 0.04 }, exp: 1.0 },
+    indoors: { glow: 0.85, label: 'Indoors', sky: '#a08a72', amb: ['#4a3626', 0.55], hemi: ['#8a6a48', '#20150c', 0.4], rim: ['#ffc890', 0.6], key: ['#ffd8a8', 0.25], fog: ['#1c130c', 18, 40], tint: { c: '#ffb46a', s: 0.12, b: 0, sat: -0.02 }, exp: 1.1 },
+    storm: { glow: 0.85, label: 'Storm', sky: '#6a7484', amb: ['#384252', 0.7], hemi: ['#5a6a80', '#151618', 0.5], rim: ['#b8c8e8', 0.9], key: ['#9aa8c0', 0.3], fog: ['#20262e', 16, 42], tint: { c: '#7f9ab8', s: 0.2, b: -0.04, sat: -0.3 }, exp: 1.0 }
+  };
+  const TINTS = {
+    sepia: { label: 'Sepia', c: '#c8a06a', s: 0.55, b: 0.02, sat: -0.6 },
+    bloodmoon: { label: 'Blood moon', c: '#ff3a2a', s: 0.38, b: -0.04, sat: 0.1 },
+    dream: { label: 'Dream', c: '#c89cff', s: 0.3, b: 0.06, sat: -0.15 },
+    faded: { label: 'Faded', c: '#d8d0c0', s: 0.25, b: 0.05, sat: -0.45 }
+  };
+  const LIGHT_KINDS = {
+    campfire: { color: '#ff8a3d', reach: 9, power: 3.2, flicker: 0.8, y: 0.7 },
+    torch: { color: '#ff9a4a', reach: 6, power: 1.8, flicker: 0.6, y: 1.9 },
+    lantern: { color: '#ffc070', reach: 6, power: 1.6, flicker: 0.25, y: 1.0 },
+    candle: { color: '#ffb860', reach: 3.5, power: 0.8, flicker: 0.45, y: 0.6 },
+    window: { color: '#bcd0ff', reach: 8, power: 1.4, flicker: 0, y: 1.6 }
+  };
+  const QUALITY = {
+    full: { shadow: 1024, dpr: 2, levels: 4, flick: 8, fps: 60 },
+    light: { shadow: 0, dpr: 1, levels: 2, flick: 2, fps: 30 }
+  };
+  const hexOk = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const num = (v, d, a, b) => (Number.isFinite(+v) ? clamp(+v, a, b) : d);
+  function lin(hex) { const c = new (T().Color)(hexOk(hex) ? hex : '#ffffff'); return c.convertSRGBToLinear(); }
+  function hash(x) { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); }
+  function noise1(t) { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hash(i) * (1 - u) + hash(i + 1) * u; }
+  const isPhone = () => (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820) || Math.min(innerWidth, innerHeight) < 500;
+
+  /* ---- pictures: blur levels, silhouette normal maps and hit masks, cached per picture ---- */
+  function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
+  // a blur by shrinking and growing again: smooth enough for out-of-focus paper and the same on every browser
+  function blurred(src, k) {
+    if (!k) return src;
+    let c = src, w = src.width, h = src.height;
+    for (let i = 0; i < k + 1; i++) { const n = canvasOf(Math.ceil(w / 2), Math.ceil(h / 2)), g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.height); c = n; w = n.width; h = n.height; }
+    const tw = Math.min(src.width, 384 >> Math.max(0, k - 2)), th = Math.round(tw * src.height / src.width);
+    while (c.width * 2 <= tw) { const n = canvasOf(c.width * 2, c.height * 2), g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.height); c = n; }
+    const out = canvasOf(tw, th); const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, tw, th);
+    return out;
+  }
+  // normal map from the cut-out's outline (a rounded edge) plus a faint detail from the picture itself
+  function normalMap(src) {
+    const s = Math.min(1, 256 / Math.max(src.width, src.height)), w = Math.max(8, Math.round(src.width * s)), h = Math.max(8, Math.round(src.height * s));
+    const a = canvasOf(w, h).getContext('2d'); a.drawImage(src, 0, 0, w, h);
+    const px = a.getImageData(0, 0, w, h).data;
+    const soft = canvasOf(w, h).getContext('2d'); soft.drawImage(blurred(a.canvas, 1), 0, 0, w, h);
+    const sp = soft.getImageData(0, 0, w, h).data;
+    const out = a.createImageData(w, h), o = out.data;
+    const A = (x, y) => sp[((clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)) << 2) + 3] / 255;
+    const L = (x, y) => { const i = (clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)) << 2; return (px[i] + px[i + 1] + px[i + 2]) / 765; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (A(x - 1, y) - A(x + 1, y)) * 2.2 + (L(x - 1, y) - L(x + 1, y)) * 0.35;
+      const dy = (A(x, y + 1) - A(x, y - 1)) * 2.2 + (L(x, y + 1) - L(x, y - 1)) * 0.35;
+      const n = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) << 2;
+      o[i] = (dx * n * 0.5 + 0.5) * 255; o[i + 1] = (dy * n * 0.5 + 0.5) * 255; o[i + 2] = (n * 0.5 + 0.5) * 255; o[i + 3] = 255;
+    }
+    a.putImageData(out, 0, 0); return a.canvas;
+  }
+  function hitMask(src) {
+    const c = canvasOf(48, 48), g = c.getContext('2d'); g.drawImage(src, 0, 0, 48, 48);
+    const d = g.getImageData(0, 0, 48, 48).data, m = new Uint8Array(48 * 48);
+    for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 60 ? 1 : 0;
+    return m;
+  }
+  function toCanvas(im, max) {
+    const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(iw, ih));
+    if (k === 1 && im instanceof HTMLCanvasElement) return im;
+    const c = canvasOf(Math.round(iw * k), Math.round(ih * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c;
+  }
+
+  function create(canvas, opts = {}) {
+    const THREE = T();
+    if (!THREE) throw new Error('three.js is not loaded');
+    const resolvePic = opts.resolvePic || (() => Promise.resolve(null));
+    let reduce = !!opts.reduceMotion, qualityPref = opts.quality || 'auto', tier = 'full', autoDropped = false;
+    const pickTier = () => (qualityPref === 'full' || qualityPref === 'light' ? qualityPref : autoDropped || isPhone() ? 'light' : 'full');
+    tier = pickTier();
+    let Q = QUALITY[tier];
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 120);
+    const rtType = renderer.capabilities.isWebGL2 || renderer.extensions.has('OES_texture_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: rtType, depthBuffer: true });
+    // the final pass: tone map (ACES), tint, brightness, saturation, a soft vignette, sRGB
+    const post = new THREE.ShaderMaterial({
+      uniforms: { tex: { value: rt.texture }, tc: { value: new THREE.Color(1, 1, 1) }, ts: { value: 0 }, tb: { value: 0 }, tsat: { value: 0 }, exposure: { value: 1 }, flash: { value: 0 }, fade: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `precision highp float; varying vec2 vUv; uniform sampler2D tex; uniform vec3 tc; uniform float ts, tb, tsat, exposure, flash, fade;
+        vec3 fit(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+        vec3 aces(vec3 c){ const mat3 I = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+          const mat3 O = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+          c *= exposure / 0.6; c = O * fit(I * c); return clamp(c, 0.0, 1.0); }
+        vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+        void main(){ vec3 c = texture2D(tex, vUv).rgb * (1.0 + flash);
+          c = srgb(aces(c));
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          c = mix(vec3(l), c, 1.0 + tsat);
+          c = mix(c, min(vec3(l) * tc * 1.7, vec3(1.0)), ts);
+          c += tb;
+          vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.55;
+          gl_FragColor = vec4(clamp(c, 0.0, 1.0) * fade, 1.0); }`,
+      depthTest: false, depthWrite: false
+    });
+    const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+
+    // lights every mood has
+    const amb = new THREE.AmbientLight(0xffffff, 0.5), hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 0.4);
+    const rim = new THREE.DirectionalLight(0xffffff, 1); rim.position.set(-6, 9, -14);
+    const key = new THREE.DirectionalLight(0xffffff, 0.3); key.position.set(5, 7, 16);
+    scene.add(amb, hemi, rim, rim.target, key, key.target);
+    scene.fog = new THREE.Fog(0x000000, 20, 50);
+    scene.background = new THREE.Color(0);
+    // the floor and the backdrop
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a2418, roughness: 1, metalness: 0 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 120), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.z = 30; floor.receiveShadow = true; scene.add(floor);
+    const backMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), backMat); back.position.z = BAND_Z.backdrop - 0.5; back.visible = false; scene.add(back);
+
+    const PICS = new Map();    // pic id -> { src canvas, levels: [], normal, mask, aspect } | promise
+    const PIECES = new Map();  // id -> { data, mesh, mat, glow, light }
+    const ACTORS = new Map();  // id -> { data, group, card, mat, base, anim }
+    const LIGHTS = new Map();  // id -> { data, light, glow, kind }
+    let SET = null, fadeT = null, drag = null, raf = 0, dirty = true, alive = true, lastT = 0;
+    let par = { x: 0, y: 0, tx: 0, ty: 0 }, stormNext = 0, flash = 0;
+    const tint = { cur: null, from: null, to: null, t0: 0 };
+    const view = { halfW: 8, w: 1, h: 1, dpr: 1, fit: 8 };
+    const listeners = { quality: [] };
+
+    function texFrom(c, srgb) { const t = new THREE.CanvasTexture(c); t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
+    function picEntry(id) {
+      if (!id) return Promise.resolve(null);
+      const got = PICS.get(id); if (got) return got.then ? got : Promise.resolve(got);
+      const p = Promise.resolve(resolvePic(id)).then(im => {
+        if (!im) { PICS.delete(id); return null; }
+        const back = /^pack:sky|^pack:.*-wall$|^bd:/.test(id) || im.backdrop;
+        const src = toCanvas(im, back ? 2048 : 1024);
+        const e = { src, levels: [], normal: null, mask: back ? null : hitMask(src), aspect: src.width / src.height, back };
+        PICS.set(id, e); return e;
+      }).catch(() => { PICS.delete(id); return null; });
+      PICS.set(id, p); return p;
+    }
+    function levelTex(e, k) {
+      if (!e.levels[k]) e.levels[k] = texFrom(blurred(e.src, k), true);
+      return e.levels[k];
+    }
+    function normalTex(e) { if (!e.normal) e.normal = texFrom(normalMap(e.src), false); return e.normal; }
+
+    /* ---- sizing and the camera ---- */
+    function resize() {
+      const r = canvas.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height);
+      view.w = w; view.h = h; view.dpr = Math.min(devicePixelRatio || 1, Q.dpr);
+      renderer.setPixelRatio(view.dpr); renderer.setSize(w, h, false);
+      rt.setSize(Math.round(w * view.dpr), Math.round(h * view.dpr));
+      const asp = w / h; camera.aspect = asp;
+      // landscape: a calm 30 degree lens showing the 16-unit stage; portrait: wider and further back, about 12 units
+      camera.fov = asp < 1 ? 44 : 30;
+      const fit = asp < 1 ? 5.2 : 8.6, tanH = Math.tan(camera.fov * Math.PI / 360);
+      view.dist = clamp(fit / (tanH * asp), 18, 46); view.fit = fit;
+      view.halfW = view.dist * tanH * asp;
+      camera.updateProjectionMatrix();
+      // the backdrop covers the view at its depth, with room for the parallax
+      const bd = view.dist - BAND_Z.backdrop + 0.5, bh = 2 * bd * tanH * 1.18, bw = Math.max(bh * asp, bh * (SET && SET.bdAspect || 2)) * 1.12;
+      back.scale.set(bw, bw / (SET && SET.bdAspect || 2), 1);
+      back.position.y = Math.max(back.scale.y / 2 - 3, 1.6 + bh * 0.08);
+      placeCamera(); dirty = true;
+    }
+    function placeCamera() {
+      const k = reduce ? 0 : 1;
+      camera.position.set(par.x * 1.1 * k, 3.1 + par.y * 0.35 * k, view.dist);
+      camera.lookAt(par.x * 0.25 * k, 2.35, 0);
+    }
+
+    /* ---- the set: mood, tint, depth of field, floor, backdrop, pieces, lights ---- */
+    function moodOf(s) { return MOODS[s && s.mood] || MOODS.night; }
+    function tintOf(s) { const m = moodOf(s), t = s && s.tint; return t && hexOk(t.c) ? { c: t.c, s: num(t.s, 0.2, 0, 1), b: num(t.b, 0, -0.4, 0.4), sat: num(t.sat, 0, -1, 1) } : m.tint; }
+    function applyMood() {
+      const m = moodOf(SET);
+      amb.color.copy(lin(m.amb[0])); amb.intensity = m.amb[1];
+      hemi.color.copy(lin(m.hemi[0])); hemi.groundColor.copy(lin(m.hemi[1])); hemi.intensity = m.hemi[2];
+      rim.color.copy(lin(m.rim[0])); rim.intensity = m.rim[1];
+      key.color.copy(lin(m.key[0])); key.intensity = m.key[1];
+      scene.fog.color.copy(lin(m.fog[0])); scene.fog.near = m.fog[1]; scene.fog.far = m.fog[2];
+      scene.background.copy(lin(m.fog[0]));
+      backMat.color.copy(lin(m.sky));
+      floorMat.color.copy(lin(hexOk(SET && SET.floor) ? SET.floor : '#2a2418'));
+      post.uniforms.exposure.value = m.exp;
+      const to = tintOf(SET);
+      if (!tint.cur || reduce) { tint.cur = { ...to }; tint.to = null; setTintUniforms(tint.cur); }
+      else { tint.from = { ...tint.cur }; tint.to = to; tint.t0 = performance.now(); }
+    }
+    function setTintUniforms(t) { post.uniforms.tc.value.set(t.c); post.uniforms.ts.value = t.s; post.uniforms.tb.value = t.b; post.uniforms.tsat.value = t.sat; }
+    function mixTint(a, b, p) { const ca = new THREE.Color(a.c), cb = new THREE.Color(b.c); ca.lerp(cb, p); return { c: '#' + ca.getHexString(), s: a.s + (b.s - a.s) * p, b: a.b + (b.b - a.b) * p, sat: a.sat + (b.sat - a.sat) * p }; }
+
+    function focusZ() { const f = SET && SET.dof && SET.dof.focus; return BAND_Z[f] ?? 0; }
+    function levelFor(d, own) {
+      if (own === 'sharp') return 0;
+      const n = Q.levels - 1; if (!n) return 0;
+      const amt = typeof own === 'number' ? own : num(SET && SET.dof && SET.dof.amt, 0.5, 0, 1);
+      const dist = typeof own === 'number' ? 1 : Math.min(1.4, Math.abs(d - focusZ()) / 9);
+      return clamp(Math.round(amt * dist * n * 1.2), 0, n);
+    }
+    function pieceMesh(data) {
+      const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.04, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.55, 0.55) });
+      const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, 0.5, 0);
+      const mesh = new THREE.Mesh(geo, mat); mesh.visible = false; mesh.castShadow = true; mesh.receiveShadow = false;
+      mesh.customDistanceMaterial = new THREE.MeshDistanceMaterial({ alphaTest: 0.5 });
+      mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5 });
+      return { mesh, mat };
+    }
+    async function dressMesh(o, picId, h, d, own, sharpNow) {
+      const e = await picEntry(picId); if (!e || !alive) return null;
+      const k = sharpNow ? 0 : levelFor(d, own);
+      const map = levelTex(e, k);
+      if (o.mat.map !== map) { o.mat.map = map; o.mat.normalMap = normalTex(e); o.mat.needsUpdate = true; const m = o.mesh || o.card; m.customDistanceMaterial.map = levelTex(e, 0); m.customDepthMaterial.map = levelTex(e, 0); }
+      o.e = e; o.level = k;
+      (o.mesh || o.card).visible = true; dirty = true;
+      return e;
+    }
+    function glowSprite(color, size) {
+      const c = canvasOf(64, 64), g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, 'rgba(255,255,255,0.9)'); r.addColorStop(0.3, 'rgba(255,255,255,0.35)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: lin(color), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+      s.scale.set(size, size, 1); s.renderOrder = 5; return s;
+    }
+    const moodGlow = () => moodOf(SET).glow || 1;
+    function sanitizeLight(l, base) {
+      const kind = LIGHT_KINDS[l && l.kind] || null;
+      const t = ['point', 'spot', 'rect'].includes(l && l.t) ? l.t : 'point';
+      return {
+        t, kind: l && l.kind, color: hexOk(l && l.color) ? l.color : kind ? kind.color : '#ffcf8a', reach: num(l && l.reach, kind ? kind.reach : 7, 1, 30),
+        power: num(l && l.power, kind ? kind.power : 1.5, 0, 8), flicker: num(l && l.flicker, kind ? kind.flicker : 0, 0, 1),
+        x: num(l && l.x, base ? base.x : 0, -30, 30), y: num(l && l.y, base ? base.y : 2, -2, 14), d: num(l && l.d, base ? base.d : 0, -18, 6),
+        ax: num(l && l.ax, 0, -30, 30), ay: num(l && l.ay, 0, -2, 14), ad: num(l && l.ad, 0, -18, 6), angle: num(l && l.angle, 35, 5, 80),
+        w: num(l && l.w, 2, 0.2, 12), h: num(l && l.h, 1.4, 0.2, 12)
+      };
+    }
+    function makeLight(L) {
+      let light;
+      if (L.t === 'spot') { light = new THREE.SpotLight(lin(L.color), L.power * 2, L.reach * 1.6, L.angle * Math.PI / 180, 0.55, 1.6); light.target.position.set(L.ax, L.ay, L.ad); scene.add(light.target); }
+      else if (L.t === 'rect' && THREE.RectAreaLightUniformsLib && RECT_READY) { light = new THREE.RectAreaLight(lin(L.color), L.power * 2.2, L.w, L.h); light.lookAt(L.x, L.y, L.d + 10); }
+      else light = new THREE.PointLight(lin(L.color), L.t === 'rect' ? L.power * 0.8 : L.power, L.reach * (L.t === 'rect' ? 1.4 : 1.6), 1.6);
+      light.position.set(L.x, L.y, L.d + (L.t === 'rect' ? 0.05 : 0.25));
+      light.userData = { base: light.intensity, ph: Math.random() * 100, flicker: L.flicker, bx: light.position.x, by: light.position.y };
+      return light;
+    }
+    let RECT_READY = !!(THREE.RectAreaLightUniformsLib && THREE.UniformsLib && THREE.UniformsLib.LTC_1);
+    async function needRect() {
+      if (RECT_READY || !opts.loadRectLib) return;
+      try { await opts.loadRectLib(); if (THREE.RectAreaLightUniformsLib) { THREE.RectAreaLightUniformsLib.init(); RECT_READY = true; rebuildLights(); } } catch {}
+    }
+    function lightEntries() {
+      const out = [];
+      if (!SET) return out;
+      for (const p of SET.pieces || []) if (p.light) { const k = LIGHT_KINDS[p.light.kind] || {}; out.push({ id: 'p:' + p.id, L: sanitizeLight(p.light, { x: p.x + (p.flip ? -1 : 1) * (p.light.ox || 0), y: (p.y || 0) + (p.light.oy ?? (k.y ?? 1) * (p.h / 1.8)), d: p.d }) }); }
+      for (const l of SET.lights || []) out.push({ id: 'l:' + l.id, L: sanitizeLight(l) });
+      return out;
+    }
+    function rebuildLights() {
+      for (const o of LIGHTS.values()) { scene.remove(o.light); if (o.light.target) scene.remove(o.light.target); if (o.glow) scene.remove(o.glow); if (o.light.dispose) o.light.dispose(); }
+      LIGHTS.clear();
+      const list = lightEntries();
+      if (list.some(x => x.L.t === 'rect')) needRect();
+      // one shadow-casting light: the brightest point or spot near the stage
+      let best = null, bestScore = -1;
+      for (const x of list) if (x.L.t !== 'rect') { const s = x.L.power / (1 + Math.abs(x.L.d) * 0.4); if (s > bestScore) { bestScore = s; best = x.id; } }
+      let flickers = 0;
+      for (const x of list) {
+        const light = makeLight(x.L);
+        if (light.userData.flicker > 0 && ++flickers > Q.flick) light.userData.flicker = 0;
+        if (x.id === best && Q.shadow && light.shadow) {
+          light.castShadow = true; light.shadow.mapSize.set(Q.shadow, Q.shadow); light.shadow.bias = -0.003; light.shadow.radius = 4;
+          light.shadow.camera.near = 0.3; light.shadow.camera.far = 40;
+        }
+        scene.add(light);
+        let glow = null;
+        if (x.L.t === 'point' && x.L.kind !== 'window') { glow = glowSprite(x.L.color, Math.min(3, 0.6 + x.L.power * 0.45)); glow.position.copy(light.position); glow.position.z += 0.1; glow.userData.k = moodGlow(); glow.material.opacity = Math.min(1, x.L.power / 3 + 0.25) * glow.userData.k; scene.add(glow); }
+        LIGHTS.set(x.id, { light, glow, data: x.L });
+      }
+      renderer.shadowMap.enabled = !!Q.shadow;
+      dirty = true;
+    }
+    function setSet(s, how) {
+      const prev = SET; SET = s || { mood: 'night', pieces: [], lights: [] };
+      applyMood();
+      // backdrop
+      const bd = SET.backdrop;
+      if (bd) picEntry(bd).then(e => { if (!e || SET.backdrop !== bd) return; backMat.map = levelTex(e, Math.min(Q.levels - 1, Math.round(num(SET.dof && SET.dof.amt, 0.5, 0, 1) * (Q.levels - 1) * 0.7))); backMat.needsUpdate = true; SET.bdAspect = e.aspect; back.visible = true; resize(); });
+      else { back.visible = false; }
+      // pieces: keep meshes that still exist, add new ones, drop the rest
+      const seen = new Set();
+      for (const p of SET.pieces || []) {
+        seen.add(p.id);
+        let o = PIECES.get(p.id);
+        if (!o) { o = pieceMesh(p); scene.add(o.mesh); PIECES.set(p.id, o); }
+        o.data = p; placePiece(o);
+      }
+      for (const [id, o] of PIECES) if (!seen.has(id)) { scene.remove(o.mesh); o.mat.dispose(); PIECES.delete(id); }
+      rebuildLights();
+      if (how === 'fade' && !reduce) fadeIn();
+      dirty = true; wake();
+      return prev;
+    }
+    function placePiece(o) {
+      const p = o.data, h = num(p.h, 2, 0.1, 30), d = num(p.d, 0, -18, 6);
+      o.mesh.position.set(num(p.x, 0, -40, 40), num(p.y, 0, -4, 20), d);
+      o.mesh.renderOrder = 0;
+      const sharp = drag && drag.id === p.id;
+      dressMesh(o, p.pic, h, d, p.dof, sharp).then(e => { if (!e) return; o.mesh.scale.set(h * e.aspect * (p.flip ? -1 : 1), h, 1); });
+    }
+    function fadeIn() { fadeT = performance.now(); post.uniforms.fade.value = 0; }
+
+    /* ---- characters: cut-outs (or round tokens) on a stand ---- */
+    let STAND = null;
+    function standGeo() {
+      if (STAND) return STAND;
+      const g = new THREE.CylinderGeometry(0.34, 0.4, 0.09, 28); g.translate(0, 0.045, 0); STAND = g; return g;
+    }
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.6, metalness: 0.1 });
+    function setActors(list) {
+      const seen = new Set();
+      for (const a of list || []) {
+        seen.add(a.id);
+        let o = ACTORS.get(a.id);
+        if (!o) {
+          const group = new THREE.Group(), m = pieceMesh(a), base = new THREE.Mesh(standGeo(), standMat);
+          base.castShadow = true; base.receiveShadow = true; group.add(base, m.mesh);
+          m.mesh.position.y = 0.08;
+          o = { group, card: m.mesh, mat: m.mat, base, data: null, anim: { ph: Math.random() * 6, enter: 0 } };
+          scene.add(group); ACTORS.set(a.id, o);
+          o.anim.enter = a.enter ? performance.now() : 0; o.anim.from = a.enter || null;
+        }
+        const was = o.data; o.data = a;
+        if (!was || was.pic !== a.pic || was.h !== a.h || was.flip !== a.flip) {
+          const h = num(a.h, 1.75, 0.3, 6);
+          dressMesh(o, a.pic, h, num(a.d, 0, -2, 2), 'sharp', true).then(e => { if (!e) return; o.card.scale.set(h * e.aspect * (a.flip ? -1 : 1), h, 1); o.w = h * e.aspect; dirty = true; });
+        }
+        o.group.position.set(num(a.x, 0, -40, 40), 0, num(a.d, 0, -3, 3));
+        o.base.scale.setScalar(clamp((o.w || 1) / 1.1, 0.7, 1.6));
+      }
+      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); o.mat.dispose(); ACTORS.delete(id); }
+      dirty = true; wake();
+    }
+    // poses as gentle card animations; under reduce motion a still pose (the page adds the icon)
+    function poseFrame(o, t) {
+      const p = (o.data && o.data.pose) || 'idle', c = o.card, a = o.anim;
+      let ry = 0, rz = 0, sy = 1, y = 0.08, rx = 0;
+      const still = reduce;
+      if (p === 'sit') { y = -0.1; sy = 0.9; rx = -0.12; }
+      else if (p === 'sleep') { rz = 1.38; y = 0.12; }
+      else if (p === 'cheer') { y = 0.08 + (still ? 0.12 : Math.abs(Math.sin(t * 3.2 + a.ph)) * 0.22); }
+      else if (p === 'wave') { rz = still ? 0.08 : Math.sin(t * 4 + a.ph) * 0.09; }
+      else if (!still) { sy = 1 + Math.sin(t * 1.6 + a.ph) * 0.008; }
+      if (p === 'sleep' && o.card.scale) { const flip = o.card.scale.x < 0 ? -1 : 1; rz *= flip; }
+      c.rotation.set(rx, ry, rz); c.position.y = y;
+      const h = num(o.data && o.data.h, 1.75, 0.3, 6), sx = c.scale.x;
+      c.scale.set(sx, h * sy, 1);
+      // walking on: slide in from the side (a short hop per step), or just appear under reduce motion
+      if (a.enter) {
+        const k = Math.min(1, (performance.now() - a.enter) / 1400);
+        if (still || k >= 1) { a.enter = 0; o.group.position.x = num(o.data.x, 0, -40, 40); }
+        else { const e = 1 - Math.pow(1 - k, 3), from = a.from === 'left' ? -view.halfW - 2 : view.halfW + 2; o.group.position.x = from + (num(o.data.x, 0, -40, 40) - from) * e; o.group.position.y = Math.abs(Math.sin(k * Math.PI * 6)) * 0.12 * (1 - k); }
+      }
+    }
+
+    /* ---- animation loop: only while something moves; Light runs at 30 fps ---- */
+    const moving = () => !reduce && (LIGHTS.size && [...LIGHTS.values()].some(o => o.light.userData.flicker > 0) || (SET && SET.mood === 'storm') || ACTORS.size || Math.abs(par.tx - par.x) > 0.002 || Math.abs(par.ty - par.y) > 0.002);
+    let fpsWin = { t0: 0, n: 0, slow: 0 };
+    function frame(now) {
+      raf = 0; if (!alive) return;
+      const minGap = 1000 / Q.fps - 2;
+      if (now - lastT < minGap) { raf = requestAnimationFrame(frame); return; }
+      const dt = Math.min(0.1, (now - lastT) / 1000 || 0.016); lastT = now;
+      const t = now / 1000;
+      // parallax eases toward where the pointer is
+      if (!reduce) { par.x += (par.tx - par.x) * Math.min(1, dt * 3); par.y += (par.ty - par.y) * Math.min(1, dt * 3); placeCamera(); }
+      for (const o of LIGHTS.values()) {
+        const u = o.light.userData;
+        if (u.flicker > 0 && !reduce) {
+          const n = noise1(t * 7 + u.ph) * 0.6 + noise1(t * 17 + u.ph * 3) * 0.4;
+          o.light.intensity = u.base * (1 - u.flicker * 0.35 + n * u.flicker * 0.55);
+          o.light.position.x = u.bx + (noise1(t * 3 + u.ph) - 0.5) * 0.06 * u.flicker;
+          if (o.glow) o.glow.material.opacity = Math.min(1, o.light.intensity / 3 + 0.2) * o.glow.userData.k;
+        } else o.light.intensity = u.base;
+      }
+      // storm: lightning now and then (never under reduce motion)
+      if (SET && SET.mood === 'storm' && !reduce) {
+        if (!stormNext) stormNext = now + 4000 + Math.random() * 9000;
+        if (now > stormNext) { flash = 1.6; stormNext = now + 5000 + Math.random() * 12000; }
+      }
+      flash = Math.max(0, flash - dt * 5); post.uniforms.flash.value = flash > 1 ? 1.4 : flash * 0.9;
+      for (const o of ACTORS.values()) poseFrame(o, t);
+      if (tint.to) { const p = Math.min(1, (now - tint.t0) / 1000); tint.cur = mixTint(tint.from, tint.to, p); setTintUniforms(tint.cur); if (p >= 1) tint.to = null; }
+      if (fadeT) { const p = Math.min(1, (now - fadeT) / 900); post.uniforms.fade.value = p; if (p >= 1) fadeT = null; }
+      draw();
+      // Auto quality: a few seconds under ~40 fps drops to Light
+      if (qualityPref === 'auto' && tier === 'full' && moving()) {
+        // a hidden or throttled tab (frames far apart) says nothing about the device: start the window again
+        if (!fpsWin.t0 || document.hidden || now - (fpsWin.last || now) > 250) fpsWin = { t0: now, n: 0, slow: fpsWin.slow };
+        fpsWin.last = now;
+        fpsWin.n++;
+        if (now - fpsWin.t0 >= 1000) { const fps = fpsWin.n * 1000 / (now - fpsWin.t0); fpsWin.slow = fps < 40 ? fpsWin.slow + 1 : 0; fpsWin.t0 = now; fpsWin.n = 0; if (fpsWin.slow >= 3) { autoDropped = true; setQuality('auto'); } }
+      }
+      if (moving() || tint.to || fadeT || flash > 0 || dirty) raf = requestAnimationFrame(frame);
+    }
+    function draw() {
+      dirty = false;
+      renderer.setRenderTarget(rt); renderer.render(scene, camera);
+      renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+    }
+    function wake() { if (!raf && alive && !document.hidden) raf = requestAnimationFrame(frame); }
+    const onVis = () => { if (!document.hidden) { lastT = 0; wake(); } };
+    document.addEventListener('visibilitychange', onVis);
+    canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+
+    function setQuality(pref) {
+      qualityPref = ['auto', 'full', 'light'].includes(pref) ? pref : 'auto';
+      if (qualityPref !== 'auto') autoDropped = false;
+      const was = tier; tier = pickTier(); Q = QUALITY[tier];
+      if (was !== tier) {
+        // blur levels differ per tier: rebuild every piece's texture choice
+        for (const o of PIECES.values()) placePiece(o);
+        rebuildLights(); resize();
+        listeners.quality.forEach(f => f(tier));
+      }
+      wake(); return tier;
+    }
+
+    /* ---- the page asks: where is this on screen, what is under the pointer, where on the stage is that ---- */
+    const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
+    function ndc(cx, cy) { const r = canvas.getBoundingClientRect(); v2.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); return v2; }
+    function project(x, y, z) { v3.set(x, y, z).project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, on: v3.z < 1 }; }
+    function hitOk(o, uv) { const m = o.e && o.e.mask; if (!m) return true; let u = uv.x; const v = 1 - uv.y; const i = clamp(Math.floor(v * 48), 0, 47) * 48 + clamp(Math.floor(u * 48), 0, 47); return !!m[i]; }
+    function pick(cx, cy, which) {
+      ray.setFromCamera(ndc(cx, cy), camera);
+      const objs = [];
+      if (which !== 'pieces') for (const [id, o] of ACTORS) if (o.card.visible) objs.push([o.card, 'actor', id, o]);
+      if (which !== 'actors') for (const [id, o] of PIECES) if (o.mesh.visible) objs.push([o.mesh, 'piece', id, o]);
+      const hits = ray.intersectObjects(objs.map(x => x[0]), false);
+      for (const h of hits) { const x = objs.find(y => y[0] === h.object); if (x && hitOk(x[3], h.uv)) return { kind: x[1], id: x[2], point: h.point.clone() }; }
+      return null;
+    }
+    // a point on the floor (x and depth), or on the upright plane at depth z
+    function floorAt(cx, cy) { ray.setFromCamera(ndc(cx, cy), camera); const t = -ray.ray.origin.y / ray.ray.direction.y; if (!(t > 0)) return null; const p = ray.ray.at(t, v3); return { x: p.x, d: p.z }; }
+    function planeAt(cx, cy, z) { ray.setFromCamera(ndc(cx, cy), camera); const t = (z - ray.ray.origin.z) / ray.ray.direction.z; if (!(t > 0)) return null; const p = ray.ray.at(t, v3); return { x: p.x, y: p.y }; }
+    function actorTop(id) { const o = ACTORS.get(id); if (!o) return null; const h = num(o.data.h, 1.75, 0.3, 6); return project(o.group.position.x, h + 0.25, o.group.position.z); }
+    function actorFoot(id) { const o = ACTORS.get(id); if (!o) return null; return project(o.group.position.x, 0, o.group.position.z); }
+
+    resize();
+    const ro = new ResizeObserver(() => resize()); ro.observe(canvas);
+    return {
+      setSet, setActors, setQuality, resize, pick, floorAt, planeAt, project, actorTop, actorFoot,
+      get tier() { return tier; }, get quality() { return qualityPref; }, get halfW() { return view.halfW; },
+      stageBand: () => ({ x: Math.min(7.2, view.halfW - 0.9), d: STAGE_BAND }),
+      setReduceMotion(v) { reduce = !!v; if (reduce) { par.x = par.y = par.tx = par.ty = 0; placeCamera(); flash = 0; } dirty = true; wake(); },
+      // the view leans a little toward the pointer (x, y in -1..1)
+      lean(x, y) { if (reduce) return; par.tx = clamp(x, -1, 1); par.ty = clamp(y, -1, 1); wake(); },
+      setDragging(id) { drag = id ? { id } : null; const o = PIECES.get(id) || (drag === null && null); for (const p of PIECES.values()) if (p.level && (p.data.id === id || (!id && p.level !== levelFor(p.data.d, p.data.dof)))) placePiece(p); if (o) placePiece(o); dirty = true; wake(); },
+      movePiece(id, patch) { const o = PIECES.get(id); if (!o) return; o.data = { ...o.data, ...patch }; if (SET) { const i = SET.pieces.findIndex(p => p.id === id); if (i >= 0) SET.pieces[i] = o.data; } placePiece(o); if (o.data.light) rebuildLights(); dirty = true; wake(); },
+      piecePos(id) { const o = PIECES.get(id); return o ? { x: o.mesh.position.x, y: o.mesh.position.y, d: o.mesh.position.z, w: Math.abs(o.mesh.scale.x), h: o.mesh.scale.y } : null; },
+      fade: fadeIn, invalidate() { dirty = true; wake(); },
+      onQuality(f) { listeners.quality.push(f); },
+      dispose() {
+        alive = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis);
+        for (const e of PICS.values()) if (e && e.levels) { e.levels.forEach(t => t && t.dispose()); if (e.normal) e.normal.dispose(); }
+        scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        rt.dispose(); post.dispose(); renderer.dispose();
+      }
+    };
+  }
+  return { create, BANDS, BAND_Z, STAGE_BAND, MOODS, TINTS, LIGHT_KINDS, nearestBand, isPhone };
+})();
+// the starter pack: paper pieces drawn on the fly (no downloads), and the four starter sets built from them
+const CampPack = (() => {
+  function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+  const lg = (g, x0, y0, x1, y1, st) => { const r = g.createLinearGradient(x0, y0, x1, y1); st.forEach(s => r.addColorStop(s[0], s[1])); return r; };
+  const rg = (g, x, y, r0, r1, st) => { const r = g.createRadialGradient(x, y, r0, x, y, r1); st.forEach(s => r.addColorStop(s[0], s[1])); return r; };
+  // a slightly wobbly path through points: torn-paper edges
+  function blob(g, pts, R, k = 0.04) { g.beginPath(); pts.forEach(([x, y], i) => { const j = (R() - 0.5) * k * 100; i ? g.lineTo(x + j, y + j * 0.6) : g.moveTo(x, y); }); g.closePath(); }
+  function ell(g, x, y, rx, ry, fill) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); }
+  function stars(g, w, h, R, n) { for (let i = 0; i < n; i++) { g.globalAlpha = 0.3 + R() * 0.7; g.fillStyle = '#fff'; const s = R() < 0.1 ? 2.4 : 1.2; g.fillRect(R() * w, R() * h * 0.75, s, s); } g.globalAlpha = 1; }
+  function pine(g, x, base, h, col, R) {
+    g.fillStyle = '#2a1d14'; g.fillRect(x - h * 0.025, base - h * 0.2, h * 0.05, h * 0.2);
+    g.fillStyle = col;
+    for (let i = 0; i < 5; i++) { const y0 = base - h * 0.12 - i * h * 0.17, w = h * (0.32 - i * 0.05); blob(g, [[x - w, y0], [x, y0 - h * 0.34], [x + w, y0]], R, 0.05); g.fill(); }
+  }
+  const D = {
+    'sky-night': { band: 'backdrop', draw() { const [c, g] = cv(2048, 1024), R = rng(3); g.fillStyle = lg(g, 0, 0, 0, 1024, [[0, '#060a1c'], [0.6, '#16224a'], [1, '#2a3460']]); g.fillRect(0, 0, 2048, 1024); stars(g, 2048, 1024, R, 420); ell(g, 1520, 230, 70, 70, '#f4efd8'); g.fillStyle = rg(g, 1520, 230, 60, 260, [[0, 'rgba(244,239,216,.25)'], [1, 'rgba(244,239,216,0)']]); g.fillRect(1200, 0, 640, 520); return c; } },
+    'sky-dusk': { band: 'backdrop', draw() { const [c, g] = cv(2048, 1024), R = rng(5); g.fillStyle = lg(g, 0, 0, 0, 1024, [[0, '#2a1d4a'], [0.45, '#a8486a'], [0.75, '#f08a4a'], [1, '#ffd08a']]); g.fillRect(0, 0, 2048, 1024); stars(g, 2048, 380, R, 60); ell(g, 700, 840, 120, 120, 'rgba(255,230,170,.9)'); for (let i = 0; i < 9; i++) { const y = 260 + R() * 360, x = R() * 2048, w = 180 + R() * 320; g.fillStyle = `rgba(90,36,70,${0.18 + R() * 0.16})`; ell(g, x, y, w, 14 + R() * 18, g.fillStyle); ell(g, x + w * 0.3, y - 10, w * 0.6, 12 + R() * 10, g.fillStyle); } return c; } },
+    'sky-day': { band: 'backdrop', draw() { const [c, g] = cv(2048, 1024), R = rng(9); g.fillStyle = lg(g, 0, 0, 0, 1024, [[0, '#5a8ed8'], [0.7, '#a8cdf0'], [1, '#e8f2f8']]); g.fillRect(0, 0, 2048, 1024); for (let i = 0; i < 9; i++) { const x = R() * 2048, y = 120 + R() * 420; for (let j = 0; j < 5; j++) ell(g, x + j * 46 - 90, y + (R() - 0.5) * 24, 70 + R() * 40, 34 + R() * 16, 'rgba(255,255,255,.85)'); } return c; } },
+    'tavern-wall': { band: 'backdrop', draw() { const [c, g] = cv(2048, 1024), R = rng(11); for (let x = 0; x < 2048; x += 64) { g.fillStyle = `hsl(28,${30 + R() * 10}%,${16 + R() * 6}%)`; g.fillRect(x, 0, 62, 1024); } g.fillStyle = '#1a0f08'; for (let x = 0; x < 2048; x += 64) g.fillRect(x + 62, 0, 2, 1024); g.fillStyle = '#2e1c10'; g.fillRect(0, 120, 2048, 56); g.fillRect(0, 860, 2048, 40); for (let x = 180; x < 2048; x += 520) { g.fillRect(x, 0, 50, 1024); } return c; } },
+    'dungeon-wall': { band: 'backdrop', draw() { const [c, g] = cv(2048, 1024), R = rng(13); g.fillStyle = '#141416'; g.fillRect(0, 0, 2048, 1024); for (let y = 0, r = 0; y < 1024; y += 86, r++) for (let x = -(r % 2) * 80; x < 2048; x += 160) { const l = 20 + R() * 9; g.fillStyle = `hsl(220,6%,${l}%)`; g.fillRect(x + 4, y + 4, 152, 78); g.fillStyle = `hsla(220,6%,${l + 8}%,.5)`; g.fillRect(x + 4, y + 4, 152, 8); } return c; } },
+    'hills': { band: 'far', draw() { const [c, g] = cv(2048, 512), R = rng(17); for (const [b, col] of [[300, '#28344a'], [400, '#1e2838']]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 512); for (let x = 0; x <= 2048; x += 64) g.lineTo(x, b - Math.sin(x / 300 + b) * 90 - R() * 20); g.lineTo(2048, 512); g.closePath(); g.fill(); } return c; } },
+    'treeline': { band: 'far', draw() { const [c, g] = cv(2048, 640), R = rng(19); g.fillStyle = '#121c18'; g.fillRect(0, 560, 2048, 80); for (let x = 20; x < 2048; x += 40 + R() * 50) pine(g, x, 640, 260 + R() * 300, R() < 0.5 ? '#14211b' : '#182a20', R); return c; } },
+    'pine': { band: 'middle', draw() { const [c, g] = cv(420, 900), R = rng(23); pine(g, 210, 900, 880, '#1d3326', R); g.globalCompositeOperation = 'source-atop'; g.fillStyle = lg(g, 0, 0, 420, 0, [[0, 'rgba(0,0,0,.35)'], [0.6, 'rgba(0,0,0,0)'], [1, 'rgba(255,255,255,.06)']]); g.fillRect(0, 0, 420, 900); return c; } },
+    'oak': { band: 'middle', draw() { const [c, g] = cv(700, 800), R = rng(29); g.fillStyle = '#2e2016'; blob(g, [[310, 800], [330, 430], [280, 330], [340, 380], [360, 300], [380, 420], [400, 800]], R); g.fill(); for (let i = 0; i < 14; i++) ell(g, 350 + (R() - 0.5) * 380, 250 + (R() - 0.5) * 260, 90 + R() * 70, 70 + R() * 50, `hsl(${100 + R() * 25},${28 + R() * 10}%,${15 + R() * 8}%)`); return c; } },
+    'bush': { band: 'stage', draw() { const [c, g] = cv(520, 300), R = rng(31); for (let i = 0; i < 9; i++) ell(g, 260 + (R() - 0.5) * 320, 200 - R() * 90, 70 + R() * 40, 60 + R() * 30, `hsl(${95 + R() * 30},30%,${14 + R() * 9}%)`); g.globalCompositeOperation = 'destination-in'; g.fillRect(0, 0, 520, 290); return c; } },
+    'rock': { band: 'stage', draw() { const [c, g] = cv(400, 260), R = rng(37); g.fillStyle = '#55524c'; blob(g, [[30, 260], [60, 120], [160, 40], [280, 60], [370, 150], [390, 260]], R, 0.1); g.fill(); g.fillStyle = 'rgba(255,255,255,.08)'; blob(g, [[90, 120], [160, 60], [260, 70], [200, 130]], R); g.fill(); return c; } },
+    'boulder': { band: 'middle', draw() { const [c, g] = cv(700, 480), R = rng(41); g.fillStyle = '#46443f'; blob(g, [[20, 480], [40, 260], [180, 80], [420, 40], [620, 180], [690, 480]], R, 0.15); g.fill(); g.fillStyle = 'rgba(80,110,60,.5)'; blob(g, [[120, 160], [300, 70], [420, 80], [300, 140]], R); g.fill(); return c; } },
+    'stump': { band: 'stage', draw() { const [c, g] = cv(300, 240), R = rng(43); g.fillStyle = '#4a3322'; blob(g, [[30, 240], [60, 60], [240, 60], [270, 240]], R, 0.08); g.fill(); ell(g, 150, 62, 92, 22, '#7a5a3a'); ell(g, 150, 62, 50, 11, '#5e432a'); return c; } },
+    'grass': { band: 'front', draw() { const [c, g] = cv(1400, 260), R = rng(47); for (let i = 0; i < 260; i++) { const x = R() * 1400, h = 80 + R() * 170; g.strokeStyle = `hsl(${90 + R() * 30},35%,${10 + R() * 10}%)`; g.lineWidth = 5 + R() * 6; g.beginPath(); g.moveTo(x, 260); g.quadraticCurveTo(x + (R() - 0.5) * 40, 260 - h / 2, x + (R() - 0.5) * 90, 260 - h); g.stroke(); } return c; } },
+    'tent': { band: 'middle', draw() { const [c, g] = cv(800, 560), R = rng(53); g.fillStyle = '#8a7a5a'; blob(g, [[20, 560], [400, 30], [780, 560]], R, 0.04); g.fill(); g.fillStyle = '#6a5c42'; blob(g, [[400, 30], [780, 560], [520, 560]], R, 0.03); g.fill(); g.fillStyle = '#1a140c'; blob(g, [[330, 560], [400, 260], [470, 560]], R, 0.03); g.fill(); g.strokeStyle = '#3a2a1a'; g.lineWidth = 10; g.beginPath(); g.moveTo(400, 10); g.lineTo(400, 60); g.stroke(); return c; } },
+    'logseat': { band: 'stage', draw() { const [c, g] = cv(900, 200), R = rng(59); g.fillStyle = '#4e3524'; blob(g, [[20, 180], [20, 60], [880, 50], [890, 170]], R, 0.03); g.fill(); ell(g, 870, 112, 26, 62, '#8a6644'); ell(g, 870, 112, 12, 30, '#6a4c30'); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(20, 140, 860, 40); return c; } },
+    'campfire': { band: 'stage', light: 'campfire', draw() { const [c, g] = cv(520, 520), R = rng(61); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI; ell(g, 260 + Math.cos(a) * 200, 470 + Math.sin(a) * 12, 46, 34, `hsl(30,5%,${28 + R() * 12}%)`); } g.save(); g.translate(260, 450); for (const r of [-0.5, 0.45, 0.05]) { g.save(); g.rotate(r); g.fillStyle = '#3a2416'; g.fillRect(-170, -22, 340, 44); g.restore(); } g.restore(); g.globalCompositeOperation = 'lighter'; for (const [h, w, col] of [[380, 150, 'rgba(255,90,20,.85)'], [300, 110, 'rgba(255,160,40,.9)'], [200, 70, 'rgba(255,230,140,.95)']]) { g.fillStyle = col; blob(g, [[260 - w, 450], [260 - w * 0.4, 450 - h * 0.6], [260, 450 - h], [260 + w * 0.5, 450 - h * 0.55], [260 + w, 450]], R, 0.06); g.fill(); } return c; } },
+    'torch': { band: 'stage', light: 'torch', draw() { const [c, g] = cv(160, 700), R = rng(67); g.fillStyle = '#3a2618'; g.fillRect(66, 160, 28, 540); g.fillStyle = '#5a4030'; g.fillRect(56, 150, 48, 40); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,120,30,.9)'; blob(g, [[40, 160], [80, 10], [120, 160]], R); g.fill(); g.fillStyle = 'rgba(255,220,120,.95)'; blob(g, [[60, 160], [80, 70], [100, 160]], R); g.fill(); return c; } },
+    'lantern': { band: 'stage', light: 'lantern', draw() { const [c, g] = cv(220, 340), R = rng(71); g.strokeStyle = '#1e1a16'; g.lineWidth = 10; g.beginPath(); g.arc(110, 60, 40, Math.PI, 0); g.stroke(); g.fillStyle = '#26221c'; g.fillRect(40, 80, 140, 26); g.fillRect(40, 300, 140, 30); g.fillStyle = 'rgba(255,200,110,.95)'; g.fillRect(56, 106, 108, 194); g.fillStyle = '#26221c'; g.fillRect(104, 106, 12, 194); return c; } },
+    'candle': { band: 'stage', light: 'candle', draw() { const [c, g] = cv(120, 300), R = rng(73); g.fillStyle = '#e8dcc0'; g.fillRect(36, 110, 48, 170); ell(g, 60, 280, 56, 16, '#3a3028'); g.fillStyle = 'rgba(255,200,90,.95)'; blob(g, [[48, 106], [60, 40], [72, 106]], R); g.fill(); return c; } },
+    'window': { band: 'middle', light: 'window', draw() { const [c, g] = cv(420, 560), R = rng(79); g.fillStyle = '#2a1a10'; g.fillRect(0, 0, 420, 560); g.fillStyle = lg(g, 0, 0, 0, 560, [[0, '#2a3a6a'], [1, '#5a6a9a']]); g.fillRect(30, 30, 360, 500); stars(g, 420, 400, R, 30); g.fillStyle = '#2a1a10'; g.fillRect(198, 30, 24, 500); g.fillRect(30, 260, 360, 22); return c; } },
+    'table': { band: 'stage', draw() { const [c, g] = cv(900, 420), R = rng(83); g.fillStyle = '#5a3a22'; g.fillRect(20, 60, 860, 60); g.fillStyle = '#3e2816'; g.fillRect(70, 120, 50, 300); g.fillRect(780, 120, 50, 300); g.fillStyle = '#7a5434'; g.fillRect(20, 60, 860, 14); ell(g, 300, 50, 40, 12, '#c8c0a8'); g.fillStyle = '#8a6a3a'; g.fillRect(560, 10, 50, 50); return c; } },
+    'barrel': { band: 'stage', draw() { const [c, g] = cv(300, 420), R = rng(89); g.fillStyle = '#6a4426'; blob(g, [[40, 410], [20, 210], [40, 10], [260, 10], [280, 210], [260, 410]], R, 0.02); g.fill(); g.fillStyle = '#2a2420'; for (const y of [60, 200, 340]) g.fillRect(24, y, 252, 18); return c; } },
+    'stool': { band: 'stage', draw() { const [c, g] = cv(260, 300), R = rng(97); g.fillStyle = '#6a4a2c'; g.fillRect(20, 40, 220, 34); g.fillStyle = '#4a3220'; g.fillRect(40, 74, 26, 226); g.fillRect(194, 74, 26, 226); g.fillRect(56, 200, 150, 16); return c; } },
+    'shelf': { band: 'middle', draw() { const [c, g] = cv(600, 700), R = rng(101); g.fillStyle = '#3a2616'; g.fillRect(0, 0, 600, 700); g.fillStyle = '#5a3a22'; for (let y = 0; y < 700; y += 170) g.fillRect(0, y, 600, 22); for (let y = 22; y < 680; y += 170) for (let x = 20; x < 580;) { const w = 18 + R() * 30, h = 70 + R() * 70; g.fillStyle = `hsl(${R() * 360},30%,${22 + R() * 14}%)`; g.fillRect(x, y + 148 - h, w, h); x += w + 4; } return c; } },
+    'pillar': { band: 'middle', draw() { const [c, g] = cv(260, 1000), R = rng(103); g.fillStyle = '#4a4a50'; g.fillRect(40, 60, 180, 880); g.fillStyle = '#5a5a62'; g.fillRect(10, 0, 240, 70); g.fillRect(10, 930, 240, 70); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(170, 70, 50, 860); return c; } },
+    'arch': { band: 'middle', draw() { const [c, g] = cv(1000, 900), R = rng(107); g.fillStyle = '#3e3e44'; g.fillRect(0, 0, 1000, 900); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(250, 900); g.lineTo(250, 400); g.arc(500, 400, 250, Math.PI, 0); g.lineTo(750, 900); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#1e1e22'; g.lineWidth = 6; for (let y = 0; y < 900; y += 90) { g.beginPath(); g.moveTo(0, y); g.lineTo(240, y); g.moveTo(760, y); g.lineTo(1000, y); g.stroke(); } return c; } },
+    'chains': { band: 'middle', draw() { const [c, g] = cv(120, 700); g.strokeStyle = '#6a6a70'; g.lineWidth = 10; for (let y = 0; y < 680; y += 44) { g.beginPath(); g.ellipse(60, y + 22, 16, 26, 0, 0, Math.PI * 2); g.stroke(); } return c; } },
+    'signpost': { band: 'stage', draw() { const [c, g] = cv(500, 800), R = rng(109); g.fillStyle = '#4a3220'; g.fillRect(230, 80, 40, 720); g.fillStyle = '#7a5a36'; blob(g, [[60, 120], [420, 110], [480, 170], [420, 230], [60, 230]], R, 0.02); g.fill(); blob(g, [[440, 300], [80, 290], [20, 350], [80, 410], [440, 410]], R, 0.02); g.fill(); return c; } },
+    'fence': { band: 'stage', draw() { const [c, g] = cv(1200, 360), R = rng(113); g.fillStyle = '#5a4430'; for (let x = 30; x < 1200; x += 220) g.fillRect(x, 40 + R() * 20, 34, 320); g.fillRect(0, 120, 1200, 26); g.fillRect(0, 240, 1200, 26); return c; } },
+    'cart': { band: 'middle', draw() { const [c, g] = cv(900, 560), R = rng(127); g.fillStyle = '#5e4028'; g.fillRect(80, 180, 640, 200); g.fillStyle = '#8a7a5a'; blob(g, [[90, 190], [180, 40], [640, 40], [720, 190]], R, 0.03); g.fill(); g.fillStyle = '#3a2818'; g.fillRect(700, 300, 200, 20); for (const x of [220, 580]) { g.beginPath(); g.arc(x, 420, 120, 0, Math.PI * 2); g.lineWidth = 22; g.strokeStyle = '#3a2818'; g.stroke(); g.fillStyle = '#3a2818'; g.fillRect(x - 6, 300, 12, 240); g.fillRect(x - 120, 414, 240, 12); } return c; } },
+    'crate': { band: 'stage', draw() { const [c, g] = cv(300, 300), R = rng(131); g.fillStyle = '#7a5a34'; g.fillRect(10, 10, 280, 280); g.strokeStyle = '#4a3420'; g.lineWidth = 20; g.strokeRect(20, 20, 260, 260); g.beginPath(); g.moveTo(20, 20); g.lineTo(280, 280); g.stroke(); return c; } }
+  };
+  const NAMES = {
+    'sky-night': 'Night sky', 'sky-dusk': 'Dusk sky', 'sky-day': 'Day sky', 'tavern-wall': 'Tavern wall', 'dungeon-wall': 'Dungeon wall', hills: 'Hills', treeline: 'Tree line',
+    pine: 'Pine', oak: 'Oak', bush: 'Bush', rock: 'Rock', boulder: 'Boulder', stump: 'Stump', grass: 'Grass', tent: 'Tent', logseat: 'Log seat', campfire: 'Campfire', torch: 'Torch',
+    lantern: 'Lantern', candle: 'Candle', window: 'Window', table: 'Table', barrel: 'Barrel', stool: 'Stool', shelf: 'Shelf', pillar: 'Pillar', arch: 'Arch', chains: 'Chains',
+    signpost: 'Signpost', fence: 'Fence', cart: 'Cart', crate: 'Crate'
+  };
+  // the height a piece starts at, in stage units (a person is about 1.75)
+  const HEIGHT = { hills: 7, treeline: 8, pine: 7, oak: 6.5, bush: 1.1, rock: 0.8, boulder: 3, stump: 0.6, grass: 1.1, tent: 2.6, logseat: 0.55, campfire: 1.1, torch: 2.1, lantern: 0.6, candle: 0.35, window: 2.4, table: 1.0, barrel: 1.1, stool: 0.6, shelf: 3, pillar: 6, arch: 7, chains: 3, signpost: 2.4, fence: 1.2, cart: 2.4, crate: 0.8 };
+  const cache = new Map();
+  function picture(name) { const d = D[name]; if (!d) return null; if (!cache.has(name)) cache.set(name, d.draw()); return cache.get(name); }
+  const list = () => Object.keys(D).map(k => ({ id: 'pack:' + k, name: NAMES[k] || k, band: D[k].band, light: D[k].light || null, h: HEIGHT[k] || 2, back: D[k].band === 'backdrop' }));
+  let n = 0;
+  const P = (pic, x, band, h, more) => ({ id: 'sp' + (++n), pic: 'pack:' + pic, x, d: more && more.d !== undefined ? more.d : CampStage.BAND_Z[band], y: 0, h: h ?? HEIGHT[pic] ?? 2, flip: false, dof: 'auto', ...(D[pic] && D[pic].light ? { light: { kind: D[pic].light } } : {}), ...(more || {}) });
+  function starterSets() {
+    n = 0;
+    return {
+      forest: { name: 'Forest camp', mood: 'night', floor: '#2a2618', backdrop: 'pack:sky-night', dof: { focus: 'stage', amt: 0.5 }, tint: null, lights: [],
+        pieces: [P('hills', 0, 'far', 7, { d: -12 }), P('treeline', 0, 'far', 8), P('pine', -9, 'middle', 7.5), P('pine', 8.5, 'middle', 6.8, { flip: true }), P('oak', -5, 'far', 6), P('tent', 5.6, 'middle', 2.8), P('boulder', -3.2, 'middle', 2.4),
+          P('campfire', 0, 'stage', 1.1, { d: 0.4 }), P('logseat', -3.4, 'stage', 0.55, { d: 0.9 }), P('logseat', 3.6, 'stage', 0.55, { d: 1.1, flip: true }), P('rock', 6.8, 'stage', 0.7), P('stump', -6.6, 'stage'), P('grass', -5, 'front'), P('grass', 6, 'front', 1, { flip: true })] },
+      tavern: { name: 'Tavern', mood: 'indoors', floor: '#3a2616', backdrop: 'pack:tavern-wall', dof: { focus: 'stage', amt: 0.4 }, tint: null, lights: [],
+        pieces: [P('window', -4.5, 'middle', 2.4, { d: -6 }), P('window', 4.5, 'middle', 2.4, { d: -6 }), P('shelf', 0, 'middle', 3.2, { d: -6.5 }), P('barrel', -7, 'middle', 1.2), P('barrel', -6, 'middle', 1.1, { d: -4 }),
+          P('table', -3, 'stage', 1.0, { d: -0.6 }), P('table', 3.4, 'stage', 1.0, { d: -0.8, flip: true }), P('candle', -3, 'stage', 0.35, { d: -0.55, y: 1.0 }), P('candle', 3.4, 'stage', 0.35, { d: -0.75, y: 1.0 }), P('lantern', 6.8, 'stage', 0.6, { y: 2.6, d: -3 }), P('stool', -1, 'stage', 0.6, { d: 1 }), P('stool', 1.4, 'stage', 0.6, { d: 1.2 }), P('crate', 7, 'front', 1.1)] },
+      road: { name: 'Road', mood: 'dusk', floor: '#4a3a26', backdrop: 'pack:sky-dusk', dof: { focus: 'stage', amt: 0.5 }, tint: null, lights: [],
+        pieces: [P('hills', 0, 'far', 6, { d: -12 }), P('oak', -7.5, 'middle', 6.5), P('cart', 5, 'middle', 2.6), P('signpost', -4, 'stage', 2.4, { d: -1.2 }), P('fence', 2, 'middle', 1.2, { d: -2.5 }), P('campfire', 0.5, 'stage', 0.9, { d: 0.6 }), P('rock', -6.5, 'stage', 0.6), P('bush', 7.4, 'stage', 1.2), P('grass', -6, 'front', 0.9)] },
+      dungeon: { name: 'Dungeon', mood: 'indoors', floor: '#1e1e22', backdrop: 'pack:dungeon-wall', dof: { focus: 'stage', amt: 0.55 }, tint: { c: '#7a9aff', s: 0.15, b: -0.03, sat: -0.3 }, lights: [],
+        pieces: [P('arch', 0, 'middle', 7, { d: -7 }), P('pillar', -6, 'middle', 6), P('pillar', 6, 'middle', 6, { flip: true }), P('chains', -3.5, 'middle', 2.4, { y: 3.6, d: -5 }), P('torch', -4.2, 'stage', 2.0, { d: -1.4 }), P('torch', 4.2, 'stage', 2.0, { d: -1.4, flip: true }), P('crate', 6.8, 'stage', 0.9), P('barrel', -7, 'stage', 1.1), P('rock', 2.5, 'front', 0.5)] }
+    };
+  }
+  return { picture, list, starterSets, NAMES, HEIGHT };
+})();
+/* ---------------- CAMPSTAGE END ---------------- */
+
 /* walls and lights on the board: shown while building the scene; doors to everyone */
 function drawBuilderShape(s) {
   const on = builderOn();
