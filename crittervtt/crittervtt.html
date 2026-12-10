@@ -15937,6 +15937,7 @@ function subscribeCampsites() {
     const seen = new Set();
     s.docs.forEach(d => { seen.add(d.id); if (campPending.has(d.id) || (CV.id === d.id && CV.drag)) return; const x = sanitizeCampsite(d.id, d.data()); if (!x) return; const o = CAMPSITES.get(d.id); if (o && campSame(o, x)) { o.ts = x.ts; return; } x.fresh = true; CAMPSITES.set(d.id, x); });
     for (const id of [...CAMPSITES.keys()]) if (!seen.has(id) && !campPending.has(id)) CAMPSITES.delete(id);
+    if (!campsReady) setTimeout(campPicBusySweep, 3000);
     campsReady = true; campFolkSweepSoon();
     if (CV.id && !CAMPSITES.has(CV.id)) closeCampsite();
     else if (CV.id) campBarSync();
@@ -15979,11 +15980,29 @@ async function campPicPut(src, replaces) {
   if (!shared()) { try { localStorage.setItem('tt.campsitepic.' + key, src); } catch { toast('This browser has no room left for that picture.'); return null; } }
   else {
     const chunks = []; for (let i = 0; i < src.length; i += BG_CHUNK) chunks.push(src.slice(i, i + BG_CHUNK));
-    try { for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).set({ d: chunks[i] }); await db.doc(`${lobbyPath()}/campsitepic/${key}`).set({ n: chunks.length, b: src.length }); }
-    catch (e) { writeErr(e); return null; }
+    campPicBusy(key, true);
+    let i = 0;
+    try { for (; i < chunks.length; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).set({ d: chunks[i] }); await db.doc(`${lobbyPath()}/campsitepic/${key}`).set({ n: chunks.length, b: src.length }); }
+    catch (e) { writeErr(e); for (let j = 0; j <= i && j < chunks.length; j++) db.doc(`${lobbyPath()}/campsitepicdata/${key}_${j}`).delete().catch(() => {}); campPicBusy(key, false); return null; }
+    campPicBusy(key, false);
   }
   CAMPPIC.set(id, loadImg(src)); CAMPSRC.set(id, src); CAMPBYTES.set(id, src.length);
   return id;
+}
+// a picture upload cut short (closed tab, lost connection) leaves chunks no header points at: the next visit deletes them
+function campPicBusy(key, on) {
+  const all = lsGet('tt.campPicBusy', {}) || {}, k = S.lobby || '', l = (all[k] || []).filter(x => x !== key);
+  if (on) l.push(key); if (l.length) all[k] = l.slice(-20); else delete all[k]; lsSet('tt.campPicBusy', all);
+}
+async function campPicBusySweep() {
+  const lobby = S.lobby, l = ((lsGet('tt.campPicBusy', {}) || {})[lobby] || []).slice(); if (!shared() || !l.length) return;
+  for (const key of l) {
+    try {
+      const h = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get();
+      if (!h.exists) for (let i = 0; i < 12; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).delete();
+      if (S.lobby === lobby) campPicBusy(key, false);
+    } catch {}
+  }
 }
 const campPicsOf = c => new Set([c.set.backdrop, ...c.set.pieces.map(p => p.pic)].filter(x => x && x.startsWith('up:')));
 // a deleted camp takes its own pictures along, unless another camp still uses them
