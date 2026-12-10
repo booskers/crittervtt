@@ -3655,7 +3655,7 @@ async function enterLobby(code) {
       const r = await room.join('lobby-' + code.toLowerCase());
       if (tok !== lobbyToken) { r.leave().catch(() => {}); return true; }
       lobbyRoom = r;
-      r.onPeers(ch => { S.peers = ch.peers.filter(p => !(p.presence && p.presence.dj)); gmPeersIn(); mlvPeers(ch.peers); renderSeats(); renderCursors(); requestDraw(); updateStatus(); }, () => {});
+      r.onPeers(ch => { S.peers = ch.peers.filter(p => !(p.presence && p.presence.dj)); gmPeersIn(); mlvPeers(ch.peers); renderSeats(); campActorsSoon(); renderCursors(); requestDraw(); updateStatus(); }, () => {});
       r.onConnection(c => { if (c && c.connected) GMQ.woke = Date.now(); updateStatus(); }, () => {});   // a reconnect restarts the GM writer's 1 s pause too
       r.on('roll', onRemoteRoll, () => {});
       r.on('ask', onAsk, () => {}); r.on('ask-x', onAskX, () => {}); r.on('ask-re', onAskRe, () => {});
@@ -15570,8 +15570,11 @@ const CampStage = (() => {
           m.mesh.position.y = 0.08;
           o = { group, card: m.mesh, mat: m.mat, base, data: null, anim: { ph: Math.random() * 6, enter: 0 } };
           scene.add(group); ACTORS.set(a.id, o);
-          o.anim.enter = a.enter ? performance.now() : 0; o.anim.from = a.enter || null;
         }
+        // a new walk (the camp opened or changed): walk on again from the side, one after another
+        if (a.enter && o.walk !== a.walk) { o.anim.enter = performance.now() + num(a.delay, 0, 0, 4000); o.anim.from = a.enter; o.group.position.x = a.enter === 'left' ? -view.halfW - 2 : view.halfW + 2; }
+        o.walk = a.walk;
+        if (o.leave) { o.leave = 0; o.mat.opacity = 1; o.base.material.dispose(); o.base.material = standMat; }
         const was = o.data; o.data = a;
         if (!was || was.pic !== a.pic || was.h !== a.h || was.flip !== a.flip) {
           const h = num(a.h, 1.75, 0.3, 6);
@@ -15580,9 +15583,13 @@ const CampStage = (() => {
         o.group.position.set(num(a.x, 0, -40, 40), 0, num(a.d, 0, -3, 3));
         o.base.scale.setScalar(clamp((o.w || 1) / 1.1, 0.7, 1.6));
       }
-      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); freeMesh(o.card); ACTORS.delete(id); }
+      // leavers fade out (at once under reduce motion)
+      for (const [id, o] of ACTORS) if (!seen.has(id) && !o.leave) { if (reduce) dropActor(id); else { o.leave = performance.now(); o.base.material = standMat.clone(); o.base.material.transparent = true; } }
       dirty = true; wake();
     }
+    function dropActor(id) { const o = ACTORS.get(id); if (!o) return; scene.remove(o.group); freeMesh(o.card); if (o.base.material !== standMat) o.base.material.dispose(); ACTORS.delete(id); }
+    // a character dragged by hand: placed at once, no walk
+    function moveActor(id, p) { const o = ACTORS.get(id); if (!o || o.leave) return; o.data = { ...o.data, x: p.x, d: p.d }; o.anim.enter = 0; o.group.position.set(p.x, 0, p.d); dirty = true; wake(); }
     // poses as gentle card animations; under reduce motion a still pose (the page adds the icon)
     function poseFrame(o, t) {
       const p = (o.data && o.data.pose) || 'idle', c = o.card, a = o.anim;
@@ -15599,8 +15606,8 @@ const CampStage = (() => {
       c.scale.set(sx, h * sy, 1);
       // walking on: slide in from the side (a short hop per step), or just appear under reduce motion
       if (a.enter) {
-        const k = Math.min(1, (performance.now() - a.enter) / 1400);
-        if (still || k >= 1) { a.enter = 0; o.group.position.x = num(o.data.x, 0, -40, 40); }
+        const k = Math.max(0, Math.min(1, (performance.now() - a.enter) / 1400));
+        if (still || k >= 1) { a.enter = 0; o.group.position.x = num(o.data.x, 0, -40, 40); o.group.position.y = 0; }
         else { const e = 1 - Math.pow(1 - k, 3), from = a.from === 'left' ? -view.halfW - 2 : view.halfW + 2; o.group.position.x = from + (num(o.data.x, 0, -40, 40) - from) * e; o.group.position.y = Math.abs(Math.sin(k * Math.PI * 6)) * 0.12 * (1 - k); }
       }
     }
@@ -15631,7 +15638,10 @@ const CampStage = (() => {
         if (now > stormNext) { flash = 1.6; stormNext = now + 5000 + Math.random() * 12000; }
       }
       flash = Math.max(0, flash - dt * 5); post.uniforms.flash.value = flash > 1 ? 1.4 : flash * 0.9;
-      for (const o of ACTORS.values()) poseFrame(o, t);
+      for (const [id, o] of ACTORS) {
+        if (o.leave) { const k = (now - o.leave) / 700; if (k >= 1) { dropActor(id); continue; } o.mat.opacity = o.base.material.opacity = 1 - k; }
+        poseFrame(o, t);
+      }
       if (tint.to) { const p = Math.min(1, (now - tint.t0) / 1000); tint.cur = mixTint(tint.from, tint.to, p); setTintUniforms(tint.cur); if (p >= 1) tint.to = null; }
       if (fadeT) { const p = Math.min(1, (now - fadeT) / 900); post.uniforms.fade.value = p; if (p >= 1) fadeT = null; }
       draw();
@@ -15676,7 +15686,7 @@ const CampStage = (() => {
     function pick(cx, cy, which) {
       ray.setFromCamera(ndc(cx, cy), camera);
       const objs = [];
-      if (which !== 'pieces') for (const [id, o] of ACTORS) if (o.card.visible) objs.push([o.card, 'actor', id, o]);
+      if (which !== 'pieces') for (const [id, o] of ACTORS) if (o.card.visible && !o.leave) objs.push([o.card, 'actor', id, o]);
       if (which !== 'actors') for (const [id, o] of PIECES) if (o.mesh.visible) objs.push([o.mesh, 'piece', id, o]);
       const hits = ray.intersectObjects(objs.map(x => x[0]), false);
       for (const h of hits) { const x = objs.find(y => y[0] === h.object); if (x && hitOk(x[3], h.uv)) return { kind: x[1], id: x[2], point: h.point.clone() }; }
@@ -15691,7 +15701,7 @@ const CampStage = (() => {
     resize();
     const ro = new ResizeObserver(() => resize()); ro.observe(canvas);
     return {
-      setSet, setActors, setQuality, resize, pick, floorAt, planeAt, project, actorTop, actorFoot,
+      setSet, setActors, moveActor, setQuality, resize, pick, floorAt, planeAt, project, actorTop, actorFoot,
       get tier() { return tier; }, get quality() { return qualityPref; }, get halfW() { return view.halfW; },
       stageBand: () => ({ x: Math.min(7.2, view.halfW - 0.9), d: STAGE_BAND }),
       setReduceMotion(v) { reduce = !!v; if (reduce) { par.x = par.y = par.tx = par.ty = 0; placeCamera(); flash = 0; } dirty = true; wake(); },
@@ -15699,6 +15709,7 @@ const CampStage = (() => {
       lean(x, y) { if (reduce) return; par.tx = clamp(x, -1, 1); par.ty = clamp(y, -1, 1); wake(); },
       setDragging(id) { drag = id ? { id } : null; const o = PIECES.get(id) || (drag === null && null); for (const p of PIECES.values()) if (p.level !== undefined && (p.data.id === id || (!id && p.level !== levelFor(p.data.d, p.data.dof)))) placePiece(p); if (o) placePiece(o); dirty = true; wake(); },
       movePiece(id, patch) { const o = PIECES.get(id); if (!o) return; o.data = { ...o.data, ...patch }; if (SET) { const i = SET.pieces.findIndex(p => p.id === id); if (i >= 0) SET.pieces[i] = o.data; } placePiece(o); if (o.data.light) moveLight('p:' + id, o.data); dirty = true; wake(); },
+      actorPos(id) { const o = ACTORS.get(id); return o && !o.leave ? { x: o.group.position.x, d: o.group.position.z } : null; },
       piecePos(id) { const o = PIECES.get(id); return o ? { x: o.mesh.position.x, y: o.mesh.position.y, d: o.mesh.position.z, w: Math.abs(o.mesh.scale.x), h: o.mesh.scale.y } : null; },
       fade: fadeIn, invalidate() { dirty = true; wake(); },
       onQuality(f) { listeners.quality.push(f); },
@@ -15983,7 +15994,7 @@ function campTrim(c) {
 }
 
 /* ---- the camp view: a full-screen stage over the map ---- */
-const CV = { id: null, stage: null, sel: null, lsel: null, edit: false, drag: null, tab: 'pieces', set: null };
+const CV = { id: null, stage: null, sel: null, lsel: null, edit: false, drag: null, adrag: null, tab: 'pieces', set: null, walk: '', walkAt: 0 };
 let campRectLib = null;
 const campLoadRect = () => campRectLib || (campRectLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js'; s.onload = ok; s.onerror = () => { campRectLib = null; no(); }; document.head.append(s); }));
 const campQ = () => { const q = lsGet('tt.campQ', 'auto'); return ['auto', 'full', 'light'].includes(q) ? q : 'auto'; };
@@ -16018,6 +16029,7 @@ function openCampsite(id, edit) {
     CV.stage.onQuality(() => campSelBox());
   }
   const was = CV.id; CV.id = id; CV.sel = CV.lsel = null; CV.edit = !!edit && isHost();
+  if (first || was !== id) { CV.walk = id + ':' + Date.now(); CV.walkAt = Date.now(); }   // everyone walks on again
   v.classList.remove('campout');
   CV.stage.setReduceMotion(reduceMotion.matches);
   campViewSync(was === id ? 'keep' : 'fade');
@@ -16028,7 +16040,7 @@ function closeCampsite() {
   for (const id of [...campPending.keys()]) campWriteNow(id);
   clearTimeout(campOutT); v.classList.remove('campin', 'campout');
   v.hidden = true; document.body.classList.remove('camping');
-  CV.id = null; CV.sel = CV.lsel = null; CV.edit = false; CV.drag = null;
+  CV.id = null; CV.sel = CV.lsel = null; CV.edit = false; CV.drag = CV.adrag = null;
   if (CV.stage) { CV.stage.dispose(); CV.stage = null; }
 }
 // the stage takes a copy of the camp's set (it keeps pieces it already has and only loads new pictures)
@@ -16123,7 +16135,8 @@ function campEdit(fn, how) {
 /* ---- picking, dragging and sizing on the stage ---- */
 function campPointer(cv) {
   cv.addEventListener('pointerdown', e => {
-    if (!CV.stage || !CV.edit || e.button > 0) return;
+    if (!CV.stage || e.button > 0) return;
+    if (!CV.edit) { campActorDown(cv, e); return; }
     const hit = CV.stage.pick(e.clientX, e.clientY, 'pieces');
     CV.lsel = null;
     if (!hit) { CV.sel = null; campSelBox(); campLightMarks(); campDrawerBody(); return; }
@@ -16136,7 +16149,8 @@ function campPointer(cv) {
   });
   cv.addEventListener('pointermove', e => {
     if (!CV.stage) return;
-    if (!CV.drag) { if (!CV.edit && e.pointerType === 'mouse') { const r = cv.getBoundingClientRect(); CV.stage.lean((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } return; }
+    if (CV.adrag) { campActorMove(e); return; }
+    if (!CV.drag) { if (!CV.edit && e.pointerType === 'mouse') { cv.style.cursor = campActorAt(e) ? 'grab' : ''; const r = cv.getBoundingClientRect(); CV.stage.lean((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } return; }
     const p = campPiece(CV.drag.id); if (!p) return;
     const at = CV.stage.planeAt(e.clientX, e.clientY, p.d); if (!at) return;
     let x = Math.max(-40, Math.min(40, at.x + CV.drag.dx)), y = Math.max(-4, Math.min(20, at.y + CV.drag.dy));
@@ -16146,6 +16160,7 @@ function campPointer(cv) {
     CV.stage.movePiece(p.id, { x, y }); campSelBox();
   });
   const end = () => {
+    if (CV.adrag) { const a = CV.adrag; CV.adrag = null; cv.style.cursor = ''; if (a.moved && CV.id) campSpotWrite(a.id, a.x, a.d); return; }
     if (!CV.drag) return;
     const d = CV.drag; CV.drag = null; CV.stage && CV.stage.setDragging(null);
     if (d.moved) campEdit(s => { const p = s.pieces.find(q => q.id === d.id); if (p) { p.x = +d.x.toFixed(2); p.y = +d.y.toFixed(2); } });
@@ -16158,6 +16173,26 @@ function campPointer(cv) {
     const dir = e.deltaY < 0 ? 1 : -1;
     campEdit(s => { const p = s.pieces.find(q => q.id === CV.sel); if (!p) return; if (e.shiftKey) p.d = campSnapDepth(p.d + dir * 0.4); else p.h = +(p.h * (dir > 0 ? 1.08 : 1 / 1.08)).toFixed(2); });
   }, { passive: false });
+}
+// players drag their own character, the GM anyone's; only inside the stage band (left/right and near/far)
+function campActorAt(e) {
+  const hit = CV.stage.pick(e.clientX, e.clientY, 'actors'); if (!hit) return null;
+  const ent = ENTS.get(hit.id); return ent && canEdit(ent) ? hit : null;
+}
+function campActorDown(cv, e) {
+  const hit = campActorAt(e); if (!hit) return;
+  const cur = CV.stage.actorPos(hit.id), f = cur && CV.stage.planeAt(e.clientX, e.clientY, cur.d); if (!f) return;
+  CV.adrag = { id: hit.id, dx: cur.x - f.x, y0: e.clientY, d0: cur.d, x: cur.x, d: cur.d, moved: false };
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  cv.style.cursor = 'grabbing'; e.preventDefault();
+}
+function campActorMove(e) {
+  // left/right follows the pointer on the character's own plane; up/down walks it further away or nearer
+  const a = CV.adrag, f = CV.stage.planeAt(e.clientX, e.clientY, a.d); if (!f) return;
+  const b = CV.stage.stageBand(), r = e.currentTarget.getBoundingClientRect();
+  const x = campClamp(f.x + a.dx, -b.x, b.x), d = campClamp(a.d0 + (e.clientY - a.y0) / r.height * 8, b.d[0], b.d[1]);
+  if (Math.abs(x - a.x) + Math.abs(d - a.d) > 0.02) a.moved = true;
+  a.x = x; a.d = d; CV.stage.moveActor(a.id, { x, d });
 }
 // depth snaps to a layer when it comes within 0.6 of one
 function campSnapDepth(d) { for (const [, z] of CampStage.BANDS) if (Math.abs(d - z) < 0.6) return z; return +(+d).toFixed(2); }
@@ -16415,18 +16450,55 @@ async function campTok(id) {
   g.restore();
   return c;
 }
-// who stands in camp for now: the party's characters (as the encounter builder finds them), in seat order, spread over the stage
+/* ---- who stands in camp, and where ---- */
+// the party's characters (as the encounter builder finds them) whose people are here, in seat order, spread over the
+// stage. A character someone moved keeps its spot in that camp: one lobby doc per character, campfolk/<entity id>
+// { camp, x, d, ts }, written by its owner or the GM when a drag ends (never per frame).
+const campClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CAMPFOLK = new Map();
+function sanitizeCampSpot(d) {
+  if (!d || typeof d !== 'object' || typeof d.camp !== 'string' || !/^[\w-]{1,40}$/.test(d.camp)) return null;
+  const x = +d.x, z = +d.d; if (!isFinite(x) || !isFinite(z)) return null;
+  return { camp: d.camp, x: campClamp(x, -12, 12), d: campClamp(z, -3, 3), ts: +d.ts || 0 };
+}
+function campHereIds() {
+  const ids = new Set([meId()]);
+  for (const p of S.peers || []) if (p.kind === 'viewer' && p.by) ids.add(whoOf(p.by) || 'u_' + p.by);
+  return ids;
+}
 function campActorList() {
   const seats = Object.keys(S.players || {}), at = e => { const i = seats.indexOf(e.owner); return i < 0 ? 99 : i; };
-  const chars = encPartyFromSheets().map(p => ENTS.get(p.ent)).filter(Boolean).sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
+  const here = shared() ? campHereIds() : null;
+  const chars = encPartyFromSheets().map(p => ENTS.get(p.ent)).filter(e => e && (!here || !e.owner || here.has(e.owner)))
+    .sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
   const band = CV.stage ? CV.stage.stageBand().x : 6, n = chars.length, half = Math.min(band * 0.8, n * 0.95);
+  const fresh = Date.now() - CV.walkAt < 1500;
   return chars.map((e, i) => {
-    const art = campArtOf(e);
-    return { id: e.id, name: clampStr(e.data.name || e.name || 'Character', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: n > 1 ? -half + (i + 0.5) * (2 * half / n) : 0, d: 0.6, enter: i < n / 2 ? 'left' : 'right' };
+    const art = campArtOf(e), spot = CV.adrag && CV.adrag.id === e.id ? { camp: CV.id, ...CV.adrag } : CAMPFOLK.get(e.id), mine = spot && spot.camp === CV.id;
+    const x = mine ? campClamp(spot.x, -band, band) : n > 1 ? -half + (i + 0.5) * (2 * half / n) : 0;
+    return { id: e.id, name: clampStr(e.data.name || e.name || 'Character', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x, d: mine ? spot.d : 0.6,
+      enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0 };
   });
 }
-let campActT = 0;
-function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (CV.stage) CV.stage.setActors(campActorList()); }, 120); }
+function campSpotWrite(id, x, d) {
+  const spot = { camp: CV.id, x: +x.toFixed(2), d: +d.toFixed(2), ts: Date.now() };
+  CAMPFOLK.set(id, spot);
+  if (shared()) db.doc(`${lobbyPath()}/campfolk/${id}`).set(spot).catch(writeErr);
+  else { const st = {}; for (const [k, v] of CAMPFOLK) st[k] = v; lsSet('tt.campFolk', st); }
+}
+function subscribeCampFolk() {
+  CAMPFOLK.clear();
+  if (!shared()) { for (const [k, v] of Object.entries(lsGet('tt.campFolk', {}) || {})) { const x = sanitizeCampSpot(v); if (x) CAMPFOLK.set(k, x); } return; }
+  lobbySubs.push(db.collection(`${lobbyPath()}/campfolk`).onSnapshot(s => {
+    const seen = new Set();
+    s.docs.forEach(d => { seen.add(d.id); if (CV.adrag && CV.adrag.id === d.id) return; const x = sanitizeCampSpot(d.data()); if (x) CAMPFOLK.set(d.id, x); else CAMPFOLK.delete(d.id); });
+    for (const id of [...CAMPFOLK.keys()]) if (!seen.has(id)) CAMPFOLK.delete(id);
+    campActorsSoon();
+  }, () => {}));
+}
+// presence changes often: the stage only hears about it when the line-up really changed
+let campActT = 0, campActLast = '', campActStage = null;
+function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.stage.setActors(l); }, 120); }
 
 // the sheet's Camp picture button and dialog: Upload / Draw / Use portrait → cut out → height
 function campArtBox(ent, can) {
@@ -19331,7 +19403,7 @@ function sanitizeHandout(id, d) {
   return { id, title: clampStr(d.title || 'Handout', 60), text: String(d.text || '').slice(0, 4000), img, to: d.to === 'all' ? 'all' : (Array.isArray(d.to) ? d.to.filter(x => typeof x === 'string').slice(0, 30) : []), by: String(d.by || ''), ts: fin(d.ts) ? d.ts : 0 };
 }
 function subscribeHandouts() {
-  subscribeEncounters(); subscribeCards(); subscribeCampsites();
+  subscribeEncounters(); subscribeCards(); subscribeCampsites(); subscribeCampFolk();
   HAND.clear();
   if (!shared()) return;
   let first = true;
