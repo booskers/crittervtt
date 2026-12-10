@@ -15380,7 +15380,7 @@ const CampStage = (() => {
       if (!id) return Promise.resolve(null);
       const got = PICS.get(id); if (got) return got.then ? got : Promise.resolve(got);
       const p = Promise.resolve(resolvePic(id)).then(im => {
-        if (!im) { PICS.delete(id); return null; }
+        if (!im || !alive) { PICS.delete(id); return null; }   // a picture that arrives after the camp closed is not kept
         const back = /^pack:sky|^pack:.*-wall$|^bd:/.test(id) || im.backdrop;
         const src = toCanvas(im, back ? 2048 : 1024);
         const e = { src, levels: [], normal: null, mask: back ? null : hitMask(src), aspect: src.width / src.height, back };
@@ -15735,8 +15735,8 @@ const CampStage = (() => {
       dispose() {
         alive = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis);
         for (const e of PICS.values()) if (e && e.levels) { e.levels.forEach(t => t && t.dispose()); if (e.normal) e.normal.dispose(); }
-        scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-        rt.dispose(); post.dispose(); renderer.dispose();
+        scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });   // the glow sprites' textures too
+        rt.dispose(); post.dispose(); renderer.dispose(); renderer.forceContextLoss();   // give the context back now, not at garbage collection
       }
     };
   }
@@ -16037,18 +16037,27 @@ function campViewEl() {
   v.querySelector('.campgo').onclick = () => { if (CV.id) campLiveWrite(CV.id); };
   v.querySelector('.campswitch').onchange = ev => { if (CAMPSITES.has(ev.target.value)) campLiveWrite(ev.target.value); };
   v.querySelector('.campeditbtn').onclick = () => { CV.edit = !CV.edit; campDrawer(); };
-  campPointer(v.querySelector('.campcv'));
+  campWireCv(v.querySelector('.campcv'));
   v.querySelector('.campactbtn').onclick = ev => campActMenu(null, ev.currentTarget);
-  wireDrop(v.querySelector('.campcv'), (p, ev) => campVisit(p.id, ev.clientX, ev.clientY), p => isHost() && !!CV.id && p.kind === 'npc' && !!p.id && ENTS.has(p.id));
   v.addEventListener('keydown', campKeys);
   return v;
+}
+function campWireCv(cv) {
+  campPointer(cv);
+  wireDrop(cv, (p, ev) => campVisit(p.id, ev.clientX, ev.clientY), p => isHost() && !!CV.id && p.kind === 'npc' && !!p.id && ENTS.has(p.id));
+}
+// a closed camp gave its WebGL context back, so each opening draws on a fresh canvas
+function campFreshCv(v) {
+  const old = v.querySelector('.campcv'); if (!old.dataset.used) { old.dataset.used = '1'; return old; }
+  const cv = document.createElement('canvas'); cv.className = 'campcv'; cv.setAttribute('aria-hidden', 'true'); cv.dataset.used = '1';
+  old.replaceWith(cv); campWireCv(cv); return cv;
 }
 function openCampsite(id, edit) {
   const c = CAMPSITES.get(id); if (!c || !window.THREE) { if (!window.THREE) toast('The camp needs three.js, which hasn\'t loaded. Check your connection.'); return; }
   const v = campViewEl(), first = !CV.stage;
   v.hidden = false; document.body.classList.add('camping');
   if (first) {
-    try { CV.stage = CampStage.create(v.querySelector('.campcv'), { resolvePic: campPic, quality: campQ(), reduceMotion: reduceMotion.matches, loadRectLib: campLoadRect }); }
+    try { CV.stage = CampStage.create(campFreshCv(v), { resolvePic: campPic, quality: campQ(), reduceMotion: reduceMotion.matches, loadRectLib: campLoadRect }); }
     catch { v.hidden = true; document.body.classList.remove('camping'); toast('This device can\'t draw the camp (no WebGL).'); return; }
     CV.stage.onQuality(() => campSelBox());
   }
