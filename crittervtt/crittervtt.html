@@ -15375,7 +15375,7 @@ const CampStage = (() => {
     let par = { x: 0, y: 0, tx: 0, ty: 0 }, stormNext = 0, flash = 0;
     const tint = { cur: null, from: null, to: null, t0: 0 };
     const view = { halfW: 8, w: 1, h: 1, dpr: 1, fit: 8 };
-    const listeners = { quality: [] };
+    const listeners = { quality: [], frame: [] };
 
     function texFrom(c, srgb) { const t = new THREE.CanvasTexture(c); t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; }
     function picEntry(id) {
@@ -15680,6 +15680,7 @@ const CampStage = (() => {
       dirty = false;
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
       renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+      for (const f of listeners.frame) f();
     }
     function wake() { if (!raf && alive && !document.hidden) raf = requestAnimationFrame(frame); }
     const onVis = () => { if (!document.hidden) { lastT = 0; wake(); } };
@@ -15734,6 +15735,7 @@ const CampStage = (() => {
       piecePos(id) { const o = PIECES.get(id); return o ? { x: o.mesh.position.x, y: o.mesh.position.y, d: o.mesh.position.z, w: Math.abs(o.mesh.scale.x), h: o.mesh.scale.y } : null; },
       fade: fadeIn, invalidate() { dirty = true; wake(); },
       onQuality(f) { listeners.quality.push(f); },
+      onFrame(f) { listeners.frame.push(f); },
       dispose() {
         alive = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', onVis);
         for (const e of PICS.values()) if (e && e.levels) { e.levels.forEach(t => t && t.dispose()); if (e.normal) e.normal.dispose(); }
@@ -16084,6 +16086,7 @@ function openCampsite(id, edit) {
     try { CV.stage = CampStage.create(campFreshCv(v), { resolvePic: campPic, quality: campQ(), reduceMotion: reduceMotion.matches, loadRectLib: campLoadRect }); }
     catch { v.hidden = true; document.body.classList.remove('camping'); toast('This device can\'t draw the camp (no WebGL).'); return; }
     CV.stage.onQuality(() => campSelBox());
+    CV.stage.onFrame(campFloatGo);   // a drawn frame may have moved someone: the marks follow
   }
   const was = CV.id; CV.id = id; CV.sel = CV.lsel = null; CV.edit = !!edit && isHost();
   if (first || was !== id) { CV.walk = id + ':' + Date.now(); CV.walkAt = Date.now(); }   // everyone walks on again
@@ -16664,17 +16667,21 @@ function campPoseMarks() {
   for (const [id, pose] of want) if (!CAMPMARK.has(id)) { const x = el('div', 'camppose'); x.innerHTML = icon(CAMP_POSES.find(p => p[0] === pose)[2]); layer.append(x); CAMPMARK.set(id, { el: x, pose }); }
   campFloatTick();
 }
-function campFloatGo() { if (!campFloatRaf && (CAMPBUB.size || CAMPMARK.size)) campFloatRaf = requestAnimationFrame(campFloatTick); }
+// the marks and bubbles follow the stage; with nothing moving and no bubble showing the loop stops until the next drawn frame
+let campFloatKey = '', campFloatSame = 0;
+function campFloatGo() { if (!campFloatRaf && (CAMPBUB.size || CAMPMARK.size)) { campFloatSame = 0; campFloatRaf = requestAnimationFrame(campFloatTick); } }
 function campFloatTick() {
   cancelAnimationFrame(campFloatRaf); campFloatRaf = 0; if (!CV.stage) { campFloatClear(); return; }
   const now = Date.now();
-  for (const [id, o] of CAMPMARK) { const p = CV.stage.actorTop(id); o.el.hidden = !p || !p.on; if (p) o.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }
+  let key = CAMPBUB.size + ':';
+  for (const [id, o] of CAMPMARK) { const p = CV.stage.actorTop(id); o.el.hidden = !p || !p.on; if (p) { const t = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; o.el.style.transform = t; key += t + p.on; } }
   for (const [id, b] of CAMPBUB) {
     const p = now < b.until ? CV.stage.actorTop(id) : null;
     if (!p) { b.el.remove(); CAMPBUB.delete(id); continue; }
     b.el.hidden = !p.on; b.el.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - (CAMPMARK.has(id) ? 34 : 0)).toFixed(1)}px) translate(-50%,-100%)`;
   }
-  campFloatGo();
+  campFloatSame = key === campFloatKey ? campFloatSame + 1 : 0; campFloatKey = key;
+  if (CAMPBUB.size || campFloatSame < 10) { if (!campFloatRaf && (CAMPBUB.size || CAMPMARK.size)) campFloatRaf = requestAnimationFrame(campFloatTick); }
 }
 function campFloatClear() { cancelAnimationFrame(campFloatRaf); campFloatRaf = 0; for (const m of [CAMPBUB, CAMPMARK]) { for (const o of m.values()) o.el.remove(); m.clear(); } }
 reduceMotionMQ.addEventListener('change', () => campPoseMarks());
