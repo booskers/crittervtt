@@ -15997,12 +15997,17 @@ async function campPicPut(src, replaces) {
   return id;
 }
 // a picture upload cut short (closed tab, lost connection) leaves chunks no header points at: the next visit deletes them
+// entries are [key, started]; only uploads started over 10 minutes ago count as cut short (another tab may still be busy)
+const CAMP_PIC_STALE = 10 * 60e3;
+const campBusyKey = x => Array.isArray(x) ? x[0] : x;
 function campPicBusy(key, on) {
-  const all = lsGet('tt.campPicBusy', {}) || {}, k = S.lobby || '', l = (all[k] || []).filter(x => x !== key);
-  if (on) l.push(key); if (l.length) all[k] = l.slice(-20); else delete all[k]; lsSet('tt.campPicBusy', all);
+  const all = lsGet('tt.campPicBusy', {}) || {}, k = S.lobby || '', l = (all[k] || []).filter(x => campBusyKey(x) !== key);
+  if (on) l.push([key, Date.now()]); if (l.length) all[k] = l.slice(-20); else delete all[k]; lsSet('tt.campPicBusy', all);
 }
 async function campPicBusySweep() {
-  const lobby = S.lobby, l = ((lsGet('tt.campPicBusy', {}) || {})[lobby] || []).slice(); if (!shared() || !l.length) return;
+  const lobby = S.lobby, now = Date.now();
+  const l = ((lsGet('tt.campPicBusy', {}) || {})[lobby] || []).filter(x => now - (Array.isArray(x) ? +x[1] || 0 : 0) > CAMP_PIC_STALE).map(campBusyKey);
+  if (!shared() || !l.length) return;
   for (const key of l) {
     try {
       const h = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get();
