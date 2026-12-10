@@ -15325,16 +15325,17 @@ const CampStage = (() => {
       const bd = view.dist - BAND_Z.backdrop + 0.5, bh = 2 * bd * tanH * 1.18, bw = Math.max(bh * asp, bh * (SET && SET.bdAspect || 2)) * 1.12;
       back.scale.set(bw, bw / (SET && SET.bdAspect || 2), 1);
       back.position.y = Math.max(back.scale.y / 2 - 3, 1.6 + bh * 0.08);
-      placeCamera(); dirty = true;
+      placeCamera(); dirty = true; wake();
     }
     function placeCamera() {
       const k = reduce ? 0 : 1;
       camera.position.set(par.x * 1.1 * k, 3.1 + par.y * 0.35 * k, view.dist);
       camera.lookAt(par.x * 0.25 * k, 2.35, 0);
+      camera.updateMatrixWorld();
     }
 
     /* ---- the set: mood, tint, depth of field, floor, backdrop, pieces, lights ---- */
-    function moodOf(s) { return MOODS[s && s.mood] || MOODS.night; }
+    function moodOf(s) { return s && Object.prototype.hasOwnProperty.call(MOODS, s.mood) ? MOODS[s.mood] : MOODS.night; }
     function tintOf(s) { const m = moodOf(s), t = s && s.tint; return t && hexOk(t.c) ? { c: t.c, s: num(t.s, 0.2, 0, 1), b: num(t.b, 0, -0.4, 0.4), sat: num(t.sat, 0, -1, 1) } : m.tint; }
     function applyMood() {
       const m = moodOf(SET);
@@ -15362,6 +15363,7 @@ const CampStage = (() => {
       const dist = typeof own === 'number' ? 1 : Math.min(1.4, Math.abs(d - focusZ()) / 9);
       return clamp(Math.round(amt * dist * n * 1.2), 0, n);
     }
+    function freeMesh(m) { if (!m) return; m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); m.customDepthMaterial && m.customDepthMaterial.dispose(); m.customDistanceMaterial && m.customDistanceMaterial.dispose(); }
     function pieceMesh(data) {
       const mat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.04, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.55, 0.55) });
       const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0, 0.5, 0);
@@ -15408,9 +15410,19 @@ const CampStage = (() => {
       return light;
     }
     let RECT_READY = !!(THREE.RectAreaLightUniformsLib && THREE.UniformsLib && THREE.UniformsLib.LTC_1);
+    let rectLoading = false;
+    // a lit piece that moves takes its light along without rebuilding every light
+    function moveLight(key, p) {
+      const o = LIGHTS.get(key); if (!o || !p.light) { rebuildLights(); return; }
+      const k = LIGHT_KINDS[p.light.kind] || {}, x = p.x + (p.flip ? -1 : 1) * (p.light.ox || 0), y = (p.y || 0) + (p.light.oy ?? (k.y ?? 1) * (p.h / 1.8));
+      o.light.position.set(x, y, p.d + 0.25); o.light.userData.bx = x; o.light.userData.by = y;
+      if (o.glow) { o.glow.position.copy(o.light.position); o.glow.position.z += 0.1; }
+    }
     async function needRect() {
-      if (RECT_READY || !opts.loadRectLib) return;
-      try { await opts.loadRectLib(); if (THREE.RectAreaLightUniformsLib) { THREE.RectAreaLightUniformsLib.init(); RECT_READY = true; rebuildLights(); } } catch {}
+      if (RECT_READY || !opts.loadRectLib || rectLoading) return;
+      rectLoading = true;
+      try { await opts.loadRectLib(); if (alive && THREE.RectAreaLightUniformsLib) { THREE.RectAreaLightUniformsLib.init(); RECT_READY = true; rebuildLights(); } } catch {}
+      rectLoading = false;
     }
     function lightEntries() {
       const out = [];
@@ -15420,7 +15432,7 @@ const CampStage = (() => {
       return out;
     }
     function rebuildLights() {
-      for (const o of LIGHTS.values()) { scene.remove(o.light); if (o.light.target) scene.remove(o.light.target); if (o.glow) scene.remove(o.glow); if (o.light.dispose) o.light.dispose(); }
+      for (const o of LIGHTS.values()) { scene.remove(o.light); if (o.light.target) scene.remove(o.light.target); if (o.light.shadow && o.light.shadow.map) o.light.shadow.map.dispose(); if (o.glow) { scene.remove(o.glow); o.glow.material.map.dispose(); o.glow.material.dispose(); } }
       LIGHTS.clear();
       const list = lightEntries();
       if (list.some(x => x.L.t === 'rect')) needRect();
@@ -15458,7 +15470,7 @@ const CampStage = (() => {
         if (!o) { o = pieceMesh(p); scene.add(o.mesh); PIECES.set(p.id, o); }
         o.data = p; placePiece(o);
       }
-      for (const [id, o] of PIECES) if (!seen.has(id)) { scene.remove(o.mesh); o.mat.dispose(); PIECES.delete(id); }
+      for (const [id, o] of PIECES) if (!seen.has(id)) { scene.remove(o.mesh); freeMesh(o.mesh); PIECES.delete(id); }
       rebuildLights();
       if (how === 'fade' && !reduce) fadeIn();
       dirty = true; wake();
@@ -15501,7 +15513,7 @@ const CampStage = (() => {
         o.group.position.set(num(a.x, 0, -40, 40), 0, num(a.d, 0, -3, 3));
         o.base.scale.setScalar(clamp((o.w || 1) / 1.1, 0.7, 1.6));
       }
-      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); o.mat.dispose(); ACTORS.delete(id); }
+      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); o.group.traverse(freeMesh); ACTORS.delete(id); }
       dirty = true; wake();
     }
     // poses as gentle card animations; under reduce motion a still pose (the page adds the icon)
@@ -15564,7 +15576,7 @@ const CampStage = (() => {
         fpsWin.n++;
         if (now - fpsWin.t0 >= 1000) { const fps = fpsWin.n * 1000 / (now - fpsWin.t0); fpsWin.slow = fps < 40 ? fpsWin.slow + 1 : 0; fpsWin.t0 = now; fpsWin.n = 0; if (fpsWin.slow >= 3) { autoDropped = true; setQuality('auto'); } }
       }
-      if (moving() || tint.to || fadeT || flash > 0 || dirty) raf = requestAnimationFrame(frame);
+      if (!raf && (moving() || tint.to || fadeT || flash > 0 || dirty)) raf = requestAnimationFrame(frame);
     }
     function draw() {
       dirty = false;
@@ -15618,8 +15630,8 @@ const CampStage = (() => {
       setReduceMotion(v) { reduce = !!v; if (reduce) { par.x = par.y = par.tx = par.ty = 0; placeCamera(); flash = 0; } dirty = true; wake(); },
       // the view leans a little toward the pointer (x, y in -1..1)
       lean(x, y) { if (reduce) return; par.tx = clamp(x, -1, 1); par.ty = clamp(y, -1, 1); wake(); },
-      setDragging(id) { drag = id ? { id } : null; const o = PIECES.get(id) || (drag === null && null); for (const p of PIECES.values()) if (p.level && (p.data.id === id || (!id && p.level !== levelFor(p.data.d, p.data.dof)))) placePiece(p); if (o) placePiece(o); dirty = true; wake(); },
-      movePiece(id, patch) { const o = PIECES.get(id); if (!o) return; o.data = { ...o.data, ...patch }; if (SET) { const i = SET.pieces.findIndex(p => p.id === id); if (i >= 0) SET.pieces[i] = o.data; } placePiece(o); if (o.data.light) rebuildLights(); dirty = true; wake(); },
+      setDragging(id) { drag = id ? { id } : null; const o = PIECES.get(id) || (drag === null && null); for (const p of PIECES.values()) if (p.level !== undefined && (p.data.id === id || (!id && p.level !== levelFor(p.data.d, p.data.dof)))) placePiece(p); if (o) placePiece(o); dirty = true; wake(); },
+      movePiece(id, patch) { const o = PIECES.get(id); if (!o) return; o.data = { ...o.data, ...patch }; if (SET) { const i = SET.pieces.findIndex(p => p.id === id); if (i >= 0) SET.pieces[i] = o.data; } placePiece(o); if (o.data.light) moveLight('p:' + id, o.data); dirty = true; wake(); },
       piecePos(id) { const o = PIECES.get(id); return o ? { x: o.mesh.position.x, y: o.mesh.position.y, d: o.mesh.position.z, w: Math.abs(o.mesh.scale.x), h: o.mesh.scale.y } : null; },
       fade: fadeIn, invalidate() { dirty = true; wake(); },
       onQuality(f) { listeners.quality.push(f); },
