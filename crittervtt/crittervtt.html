@@ -8070,6 +8070,7 @@ function deleteEnt(id, local) {
   const e = ENTS.get(id); if (!e || !(amGM() || e.owner === meId())) return;
   ENTS.delete(id); closeEntWin(id);
   const art = campArtOf(e); if (art && !local) campPicDrop([art.pic]);
+  if (!local && CAMPFOLK.has(id)) campFolkPut(id, null);   // its spot and pose in camp go with it
   campActorsSoon();
   // a save still waiting would write the sheet back
   clearTimeout(entSaveT.get(id)); entSaveT.delete(id); entSaveFn.delete(id);
@@ -15920,6 +15921,7 @@ function campDelete(id, keepPics) {
   CAMPSITES.delete(id);
   if (id === CAMPLIVE.id) campLiveWrite('');
   if (shared()) db.doc(`${lobbyPath()}/campsites/${id}`).delete().catch(writeErr); else campStoreSolo();
+  for (const [k, v] of [...CAMPFOLK]) if (v.camp === id) campFolkPut(k, null);   // spots, poses and visitors in that camp
   if (!keepPics) campPicSweep(c);
   if (CV.id === id) closeCampsite();
   campListsRefresh();
@@ -15928,12 +15930,13 @@ const campSame = (a, b) => a.name === b.name && a.link === b.link && JSON.string
 function campListsRefresh() { const pop = $('#dmPop'); if (pop && !pop.hidden && typeof dmTab !== 'undefined' && dmTab === 'camp' && !(pop.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderDmPop(); }
 function subscribeCampsites() {
   for (const t of campPending.values()) clearTimeout(t);
-  campPending.clear(); closeCampsite(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear();
+  campPending.clear(); closeCampsite(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear(); campsReady = false;
   if (!shared()) { const st = lsGet('tt.campsites', {}) || {}; for (const [id, d] of Object.entries(st)) { const x = sanitizeCampsite(id, d); if (x) CAMPSITES.set(id, x); } CAMPLIVE = sanitizeCampLive(lsGet('tt.campLive', null)); campShown = ''; setTimeout(() => campLiveApply(), 0); return; }
   lobbySubs.push(db.collection(`${lobbyPath()}/campsites`).onSnapshot(s => {
     const seen = new Set();
     s.docs.forEach(d => { seen.add(d.id); if (campPending.has(d.id) || (CV.id === d.id && CV.drag)) return; const x = sanitizeCampsite(d.id, d.data()); if (!x) return; const o = CAMPSITES.get(d.id); if (o && campSame(o, x)) { o.ts = x.ts; return; } x.fresh = true; CAMPSITES.set(d.id, x); });
     for (const id of [...CAMPSITES.keys()]) if (!seen.has(id) && !campPending.has(id)) CAMPSITES.delete(id);
+    campsReady = true; campFolkSweepSoon();
     if (CV.id && !CAMPSITES.has(CV.id)) closeCampsite();
     else if (CV.id) campBarSync();
     campLiveApply();
@@ -16532,8 +16535,17 @@ function subscribeCampFolk() {
     const seen = new Set();
     s.docs.forEach(d => { seen.add(d.id); if (CV.adrag && CV.adrag.id === d.id) return; const x = sanitizeCampSpot(d.data()); if (x) CAMPFOLK.set(d.id, x); else CAMPFOLK.delete(d.id); });
     for (const id of [...CAMPFOLK.keys()]) if (!seen.has(id)) CAMPFOLK.delete(id);
-    campActorsSoon();
+    campActorsSoon(); campFolkSweepSoon();
   }, () => {}));
+}
+// the GM tidies up campfolk docs left behind by sheets or camps that are gone (an older version, another device, a restore)
+let campsReady = false, campSweepT = 0;
+function campFolkSweepSoon() {
+  if (!shared()) return;
+  clearTimeout(campSweepT); campSweepT = setTimeout(() => {
+    if (!shared() || !isHost() || !campsReady || !entsReady || baseHold || campPending.size) return;
+    for (const [k, v] of [...CAMPFOLK]) if (!ENTS.has(k) || (v.camp && !CAMPSITES.has(v.camp))) campFolkPut(k, null);
+  }, 4000);
 }
 // presence changes often: the stage only hears about it when the line-up really changed
 let campActT = 0, campActLast = '', campActStage = null;
