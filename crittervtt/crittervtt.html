@@ -16906,26 +16906,27 @@ function renderCampTab(p) {
 // restoring a backup: its camps replace the table's own (older backups have none and leave the camps alone)
 async function campRestore(o) {
   if (!Array.isArray(o.campsites)) return;
-  if (CV.id) closeCampsite();
-  // the party stays at its camp when the backup has that camp too (deleting it below would end the camp for everyone)
-  const live = CAMPLIVE.id; CAMPLIVE = { ...CAMPLIVE, id: '' };
-  const old = [...CAMPSITES.values()];
-  for (const c of old) campDelete(c.id, true);
+  // camps keep their ids: the party stays at its camp, and the poses and visitors in it stay too
+  const live = CAMPLIVE.id, old = [...CAMPSITES.values()];
   const pics = o.campsitePics && typeof o.campsitePics === 'object' ? o.campsitePics : {}, map = {};
   // a picture this table still has keeps its id; only missing ones are uploaded again
   for (const [id, src] of Object.entries(pics).slice(0, 60)) if (id.startsWith('up:') && CAMP_PIC_RE.test(id) && typeof src === 'string' && !(await campPicSrc(id))) { const n = await campPicPut(await campPicClean(src)); if (n) map[id] = n; }
+  const back = new Map();
   for (const c of o.campsites.slice(0, CAMP_MAX.camps)) {
     if (!c || typeof c !== 'object') continue;
     const set = JSON.parse(JSON.stringify(c.set || {})), fix = p => map[p] || p;
     if (set.backdrop) set.backdrop = fix(set.backdrop);
     if (Array.isArray(set.pieces)) for (const p of set.pieces) if (p) p.pic = fix(p.pic);
     const id = /^[\w-]{1,40}$/.test(c.id) ? c.id : 'c' + newId(), x = sanitizeCampsite(id, { ...c, set });
-    if (x) { CAMPSITES.set(id, x); campWriteNow(id); }
+    if (x) back.set(id, x);
   }
+  if (CV.id) closeCampsite();
+  for (const c of old) if (!back.has(c.id)) campDelete(c.id, true);   // ends the camp if the party was there
+  for (const [id, x] of back) { CAMPSITES.set(id, x); campWriteNow(id); }
   for (const e of ENTS.values()) { const a = campArtOf(e); if (a && map[a.pic]) { e.data.campArt.pic = map[a.pic]; persistEnt(e); } }
   for (const c of old) campPicSweep(c);
   campShown = '';
-  if (live && CAMPSITES.has(live)) { CAMPLIVE = { ...CAMPLIVE, id: live }; campLiveApply(); } else if (live) campLiveWrite('');
+  if (live && CAMPSITES.has(live)) campLiveApply();
   campListsRefresh();
 }
 /* ---------------- CAMP END ---------------- */
