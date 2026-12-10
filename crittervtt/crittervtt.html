@@ -2183,6 +2183,22 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
 .campselhead{display:flex;align-items:center;gap:8px}
 .campdot{width:14px;height:14px;border-radius:50%;display:inline-block}
 .campdrawdlg{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.55)}
+.campfloat{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.campbub,.camppose{position:absolute;left:0;top:0;will-change:transform}
+.campbub{max-width:min(240px,60vw);padding:6px 10px;border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-size:14px;line-height:1.3;overflow-wrap:anywhere;margin-top:-10px}
+.campbub::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--panel)}
+.campbub.whisper{font-style:italic;background:var(--bg2,var(--panel));opacity:.92}
+.camppose{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.camppose .gi{width:18px;height:18px}
+.campmenu{max-height:min(70vh,520px);overflow:auto;max-width:calc(100vw - 20px)}
+.campmenuh{font-size:12px;color:var(--muted);margin-top:4px}
+.campposes{display:flex;gap:4px;flex-wrap:wrap}
+.campmenu>.btn{justify-content:flex-start}
+@media (pointer:coarse){.campmenu .btn{min-height:44px;min-width:44px}}
+.camprestdlg{position:fixed;z-index:60}
+.camprestbox{width:min(420px,calc(100vw - 24px))}
+.camprestrow{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:6px 4px}
+.camprestrow .hint{grid-column:2}
 .campdrawbox{background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 16px)}
 .camppaint{width:min(512px,calc(100vw - 40px),calc(100vh - 200px));aspect-ratio:1;touch-action:none;border-radius:8px;background:repeating-conic-gradient(#d9d4cc 0 25%,#f2efe9 0 50%) 0 0/24px 24px;cursor:crosshair}
 body.camping #tools,body.camping #turnWin,body.camping .scenedock,body.camping .revealbar,body.camping #tokList,body.camping #cursors,body.camping:not(.mob) #campTag{visibility:hidden}
@@ -3329,7 +3345,7 @@ function addLog(entry, id) {
     if (S.log.length >= LOG_MAX && S.log[0]) db.doc(lobbyPath() + '/log/' + S.log[0].id).delete().catch(() => {});
     return w;
   } else if (!db) {
-    S.log.push({ id: id || newId(), ...doc });
+    S.log.push({ id: id || newId(), ...doc }); campSay(doc, false);
     if (S.log.length > LOG_MAX) S.log.shift();
     renderLog();
   }
@@ -3620,9 +3636,11 @@ async function enterLobby(code) {
   }, () => {}));
   let first = true;
   lobbySubs.push(db.collection(base + '/log').orderBy('ts', 'desc').limit(LOG_MAX).onSnapshot(s => {
+    const boot = first;
     if (first) { s.docs.forEach(d => seenLog.add(d.id)); first = false; }
     const was = new Map(S.log.map(m => [m.id, m]));
     S.log = s.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
+    if (!boot && CV.stage) for (const m of S.log) if (!was.has(m.id)) campSay(m, false);
     // someone revealed a hidden roll: everyone sees it land, effects included
     for (const m of S.log) { const old = was.get(m.id); if (old && old.hidden && m.revealed && m.uid !== S.uid) { toast(` revealed a hidden roll: ${Math.trunc(Number(m.total)) || 0}`); if (m.crit && (m.crit.k === 'success' || m.crit.k === 'failure')) { if (m.crit.k === 'success') soundCritSuccess(); else soundCritFailure(); const A = rollArea(); addEffect(m.crit.k, [{ x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2 }]); } } }
     renderLog(); renderChatBar();
@@ -4275,7 +4293,7 @@ function subscribeThreads() {
       const th = S.threads[pair] || (S.threads[pair] = { pair, peer: pair.split('~').find(u => u !== me) || '', msgs: [], lastRead: lsGet('tt.read.' + pair, 0) });
       const before = new Set(th.msgs.map(x => x.id));
       th.msgs = msgs.slice(-200);
-      for (const m of th.msgs) if (!before.has(m.id) && m.from !== me && (m.ts || 0) > wStarted) fresh = m;
+      for (const m of th.msgs) if (!before.has(m.id) && (m.ts || 0) > wStarted) { if (m.from !== me) fresh = m; campSay(m, true); }
     }
     if (fresh) whisperArrived(fresh);
     if (S.threads[S.chat]) markRead(S.threads[S.chat]);
@@ -16001,9 +16019,10 @@ const campQ = () => { const q = lsGet('tt.campQ', 'auto'); return ['auto', 'full
 function campViewEl() {
   let v = $('#campView'); if (v) return v;
   v = el('section', 'campview'); v.id = 'campView'; v.hidden = true; v.setAttribute('aria-label', 'Camp');
-  v.innerHTML = `<canvas class="campcv" aria-hidden="true"></canvas><div class="campsel" hidden></div><div class="camplights"></div>
+  v.innerHTML = `<canvas class="campcv" aria-hidden="true"></canvas><div class="campsel" hidden></div><div class="camplights"></div><div class="campfloat" aria-hidden="true"></div>
 <div class="campbar"><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg><b class="campname"></b><select class="ssel campswitch" aria-label="Switch the party to another camp" hidden></select><span class="grow"></span>
 <label class="campq"><span>Quality</span><select class="ssel" aria-label="Camp quality"><option value="auto">Auto</option><option value="full">Full</option><option value="light">Light</option></select></label>
+<button type="button" class="btn small campactbtn" aria-haspopup="true" aria-expanded="false"><svg class="gi" aria-hidden="true"><use href="#gi-meditation"/></svg>Actions</button>
 <button type="button" class="btn small campeditbtn"><svg class="gi" aria-hidden="true"><use href="#gi-paint-brush"/></svg>Edit set</button>
 <button type="button" class="btn small primary campgo" hidden><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg>Take the party here</button>
 <button type="button" class="btn small primary campclose"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Back to the map</button></div>
@@ -16016,6 +16035,8 @@ function campViewEl() {
   v.querySelector('.campswitch').onchange = ev => { if (CAMPSITES.has(ev.target.value)) campLiveWrite(ev.target.value); };
   v.querySelector('.campeditbtn').onclick = () => { CV.edit = !CV.edit; campDrawer(); };
   campPointer(v.querySelector('.campcv'));
+  v.querySelector('.campactbtn').onclick = ev => campActMenu(null, ev.currentTarget);
+  wireDrop(v.querySelector('.campcv'), (p, ev) => campVisit(p.id, ev.clientX, ev.clientY), p => isHost() && !!CV.id && p.kind === 'npc' && !!p.id && ENTS.has(p.id));
   v.addEventListener('keydown', campKeys);
   return v;
 }
@@ -16041,6 +16062,7 @@ function closeCampsite() {
   clearTimeout(campOutT); v.classList.remove('campin', 'campout');
   v.hidden = true; document.body.classList.remove('camping');
   CV.id = null; CV.sel = CV.lsel = null; CV.edit = false; CV.drag = CV.adrag = null;
+  campFloatClear(); if (openPopEl && openPopEl.classList.contains('campmenu')) closePop();
   if (CV.stage) { CV.stage.dispose(); CV.stage = null; }
 }
 // the stage takes a copy of the camp's set (it keeps pieces it already has and only loads new pictures)
@@ -16159,8 +16181,8 @@ function campPointer(cv) {
     CV.drag.x = x; CV.drag.y = y;
     CV.stage.movePiece(p.id, { x, y }); campSelBox();
   });
-  const end = () => {
-    if (CV.adrag) { const a = CV.adrag; CV.adrag = null; cv.style.cursor = ''; if (a.moved && CV.id) campSpotWrite(a.id, a.x, a.d); return; }
+  const end = ev => {
+    if (CV.adrag) { const a = CV.adrag; CV.adrag = null; cv.style.cursor = ''; if (a.moved && CV.id) campSpotWrite(a.id, a.x, a.d); else if (ev.type === 'pointerup') campActMenu([a.id], { x: ev.clientX, y: ev.clientY }); return; }
     if (!CV.drag) return;
     const d = CV.drag; CV.drag = null; CV.stage && CV.stage.setDragging(null);
     if (d.moved) campEdit(s => { const p = s.pieces.find(q => q.id === d.id); if (p) { p.x = +d.x.toFixed(2); p.y = +d.y.toFixed(2); } });
@@ -16177,7 +16199,7 @@ function campPointer(cv) {
 // players drag their own character, the GM anyone's; only inside the stage band (left/right and near/far)
 function campActorAt(e) {
   const hit = CV.stage.pick(e.clientX, e.clientY, 'actors'); if (!hit) return null;
-  const ent = ENTS.get(hit.id); return ent && canEdit(ent) ? hit : null;
+  return campMayAct(hit.id) ? hit : null;
 }
 function campActorDown(cv, e) {
   const hit = campActorAt(e); if (!hit) return;
@@ -16456,10 +16478,15 @@ async function campTok(id) {
 // { camp, x, d, ts }, written by its owner or the GM when a drag ends (never per frame).
 const campClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const CAMPFOLK = new Map();
+// { pose } is how the character stands (any camp); { visit: true } marks an NPC the GM brought into that camp
+const CAMP_POSE_IDS = ['idle', 'sit', 'sleep', 'cheer', 'wave'];
 function sanitizeCampSpot(d) {
   if (!d || typeof d !== 'object' || typeof d.camp !== 'string' || !/^[\w-]{1,40}$/.test(d.camp)) return null;
   const x = +d.x, z = +d.d; if (!isFinite(x) || !isFinite(z)) return null;
-  return { camp: d.camp, x: campClamp(x, -12, 12), d: campClamp(z, -3, 3), ts: +d.ts || 0 };
+  const o = { camp: d.camp, x: campClamp(x, -12, 12), d: campClamp(z, -3, 3), ts: +d.ts || 0 };
+  if (CAMP_POSE_IDS.includes(d.pose) && d.pose !== 'idle') o.pose = d.pose;
+  if (d.visit === true) o.visit = true;
+  return o;
 }
 function campHereIds() {
   const ids = new Set([meId()]);
@@ -16469,26 +16496,38 @@ function campHereIds() {
 function campActorList() {
   const seats = Object.keys(S.players || {}), at = e => { const i = seats.indexOf(e.owner); return i < 0 ? 99 : i; };
   const here = shared() ? campHereIds() : null;
-  const chars = encPartyFromSheets().map(p => ENTS.get(p.ent)).filter(e => e && (!here || !e.owner || here.has(e.owner)))
+  const all = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false), pcs = all.filter(e => e.owner && e.owner !== 'gm');
+  const chars = (pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner))
     .sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
   const band = CV.stage ? CV.stage.stageBand().x : 6, n = chars.length, half = Math.min(band * 0.8, n * 0.95);
   const fresh = Date.now() - CV.walkAt < 1500;
-  return chars.map((e, i) => {
+  const out = chars.map((e, i) => {
     const art = campArtOf(e), spot = CV.adrag && CV.adrag.id === e.id ? { camp: CV.id, ...CV.adrag } : CAMPFOLK.get(e.id), mine = spot && spot.camp === CV.id;
     const x = mine ? campClamp(spot.x, -band, band) : n > 1 ? -half + (i + 0.5) * (2 * half / n) : 0;
     return { id: e.id, name: clampStr(e.data.name || e.name || 'Character', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x, d: mine ? spot.d : 0.6,
-      enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0 };
+      enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0, pose: (CAMPFOLK.get(e.id) || {}).pose || 'idle', own: e.owner || '' };
   });
+  // NPCs the GM brought into this camp stand where they were put
+  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && s.camp === CV.id && ENTS.has(id) && ENTS.get(id).kind === 'npc').sort((a, b) => a[1].ts - b[1].ts).slice(-6);
+  return [...out, ...vis.map(([id, s], i) => {
+    const e = ENTS.get(id), art = campArtOf(e), dr = CV.adrag && CV.adrag.id === id ? CV.adrag : s;
+    return { id, name: clampStr(e.data.name || e.name || 'Visitor', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: campClamp(dr.x, -band, band), d: dr.d,
+      enter: dr.x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? (n + i) * 260 : 0, pose: s.pose || 'idle', own: 'gm', vis: s.ts };
+  })];
 }
 function campSpotWrite(id, x, d) {
-  const spot = { camp: CV.id, x: +x.toFixed(2), d: +d.toFixed(2), ts: Date.now() };
-  CAMPFOLK.set(id, spot);
-  if (shared()) db.doc(`${lobbyPath()}/campfolk/${id}`).set(spot).catch(writeErr);
+  const old = CAMPFOLK.get(id) || {};
+  campFolkPut(id, { ...old, camp: CV.id, x: +x.toFixed(2), d: +d.toFixed(2), ts: Date.now() });
+}
+function campFolkPut(id, spot) {
+  if (spot) CAMPFOLK.set(id, spot); else CAMPFOLK.delete(id);
+  if (shared()) { const r = db.doc(`${lobbyPath()}/campfolk/${id}`); (spot ? r.set(spot) : r.delete()).catch(writeErr); }
   else { const st = {}; for (const [k, v] of CAMPFOLK) st[k] = v; lsSet('tt.campFolk', st); }
 }
 function subscribeCampFolk() {
   CAMPFOLK.clear();
   if (!shared()) { for (const [k, v] of Object.entries(lsGet('tt.campFolk', {}) || {})) { const x = sanitizeCampSpot(v); if (x) CAMPFOLK.set(k, x); } return; }
+  lobbySubs.push(db.doc(`${lobbyPath()}/state/camprest`).onSnapshot(s => campRestDoc(s.exists ? s.data() : null), () => {}));
   lobbySubs.push(db.collection(`${lobbyPath()}/campfolk`).onSnapshot(s => {
     const seen = new Set();
     s.docs.forEach(d => { seen.add(d.id); if (CV.adrag && CV.adrag.id === d.id) return; const x = sanitizeCampSpot(d.data()); if (x) CAMPFOLK.set(d.id, x); else CAMPFOLK.delete(d.id); });
@@ -16498,7 +16537,183 @@ function subscribeCampFolk() {
 }
 // presence changes often: the stage only hears about it when the line-up really changed
 let campActT = 0, campActLast = '', campActStage = null;
-function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.stage.setActors(l); }, 120); }
+function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.actors = l; CV.stage.setActors(l); campPoseMarks(); }, 120); }
+/* ---- what people do in camp: poses, speech bubbles, visitors, rest ---- */
+// players act for their own characters, the GM for anyone and for the visitors
+const campMayAct = id => { const e = ENTS.get(id), s = CAMPFOLK.get(id); return !!e && (s && s.visit ? isHost() : canEdit(e)); };
+const CAMP_POSES = [['idle', 'Stand', 'person'], ['sit', 'Sit', 'meditation'], ['sleep', 'Sleep', 'sleepy'], ['cheer', 'Cheer', 'laurel-crown'], ['wave', 'Wave', 'sparkles']];
+// a pose is one field on the character's campfolk doc; one that has no spot in this camp yet gets the one it stands on
+function campPoseWrite(id, pose) {
+  if (!CV.id || !campMayAct(id) || !CAMP_POSE_IDS.includes(pose)) return;
+  let o = CAMPFOLK.get(id);
+  if (!o || o.camp !== CV.id) { const p = CV.stage && CV.stage.actorPos(id); if (!p) return; o = { ...(o || {}), camp: CV.id, x: +p.x.toFixed(2), d: +p.d.toFixed(2) }; }
+  const n = { ...o, ts: Date.now() }; if (pose === 'idle') delete n.pose; else n.pose = pose;
+  campFolkPut(id, n); campActorsSoon();
+}
+// the GM brings an NPC sheet into the camp (dropped from the library, or from the Actions menu), and sends it away
+function campVisit(id, cx, cy) {
+  const e = ENTS.get(id); if (!isHost() || !CV.id || !CV.stage || !e || e.kind !== 'npc') return;
+  const b = CV.stage.stageBand(), d = campClamp(0.2, b.d[0], b.d[1]);
+  let x = (Math.random() * 2 - 1) * b.x * 0.7;
+  if (cx !== undefined) { const f = CV.stage.planeAt(cx, cy, d); if (f) x = f.x; }
+  campFolkPut(id, { camp: CV.id, x: +campClamp(x, -b.x, b.x).toFixed(2), d, ts: Date.now(), visit: true });
+  campActorsSoon(); toast(`${clampStr(e.data.name || e.name || 'The visitor', 30)} comes into camp.`);
+}
+function campSendAway(id) { if (!isHost()) return; const s = CAMPFOLK.get(id); if (s && s.visit) { campFolkPut(id, null); campActorsSoon(); } }
+// the Actions menu: from a tap on a character (just that one) or from the bar (everyone I may move, visitors, rest)
+function campActMenu(ids, at) {
+  if (!CV.stage || !CV.id) return;
+  const list = (CV.actors || []).filter(a => campMayAct(a.id) && (!ids || ids.includes(a.id)));
+  if (ids && !list.length) return;
+  let m = $('.menu.campmenu');
+  if (!m) { m = el('div', 'menu campmenu'); m.hidden = true; m.setAttribute('aria-label', 'Camp actions'); document.body.append(m); }
+  if (openPopEl === m) { closePop(); if (at instanceof Element) return; }
+  m.textContent = '';
+  const b = (t, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || 'ghost')); x.type = 'button'; x.innerHTML = icon(ic); x.append(t); x.onclick = () => { closePop(); fn(); }; return x; };
+  for (const a of list) {
+    const s = CAMPFOLK.get(a.id), cur = (s && s.pose) || 'idle', row = el('div', 'campposes');
+    for (const [k, l, ic] of CAMP_POSES) { const x = el('button', 'btn small icon ghost'); x.type = 'button'; x.innerHTML = icon(ic); x.title = l; x.setAttribute('aria-label', `${a.name}: ${l}`); x.setAttribute('aria-pressed', String(cur === k)); x.onclick = () => { closePop(); campPoseWrite(a.id, k); }; row.append(x); }
+    m.append(el('b', 'campmenuh', a.name), row);
+    if (s && s.visit && isHost()) m.append(b('Send away', 'exit-door', () => campSendAway(a.id)));
+  }
+  if (!ids && isHost()) {
+    const here = new Set(list.map(a => a.id)), npcs = [...ENTS.values()].filter(e => e.kind === 'npc' && !here.has(e.id)).sort((x, y) => (x.data.name || x.name || '').localeCompare(y.data.name || y.name || '')).slice(0, 12);
+    m.append(el('b', 'campmenuh', 'Visitors'));
+    if (npcs.length) for (const e of npcs) m.append(b(clampStr(e.data.name || e.name || 'NPC', 30), 'person', () => campVisit(e.id)));
+    m.append(el('p', 'hint', npcs.length ? 'Or drag an NPC sheet from the library onto the camp.' : 'Make an NPC sheet in the library to bring someone into camp.'));
+    m.append(el('b', 'campmenuh', 'Rest'));
+    for (const [k, l] of campRestKinds(S.rules.sys)) m.append(b(l, k === 'short' ? 'hourglass' : 'moon', () => campRestAsk(k)));
+  }
+  if (!m.childNodes.length) m.append(el('p', 'hint', 'Your characters stand here once they have a sheet in this game.'));
+  const anchor = at instanceof Element ? at : { getBoundingClientRect: () => ({ left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0, height: 0 }), setAttribute() {}, contains: () => false };
+  togglePop(m, anchor);
+  const f = m.querySelector('button'); if (f && at instanceof Element) f.focus();
+}
+/* speech bubbles: a chat line rises over the character who said it for a few seconds (whispers only on the two pages
+   that get them, in a quieter bubble). Players speak through their own character, the GM through the newest visitor. */
+const CAMPBUB = new Map(), CAMPMARK = new Map();
+let campFloatRaf = 0;
+function campSpeaker(m) {
+  const who = !shared() ? meId() : whoOf(m.uid) || 'u_' + m.uid, acts = CV.actors || [];
+  const vis = acts.filter(a => a.vis).sort((a, b) => b.vis - a.vis);
+  const own = acts.find(a => !a.vis && a.own === who);
+  return (who === 'gm' && vis[0]) ? vis[0].id : own ? own.id : null;
+}
+function campSay(m, whisper) {
+  if (!CV.stage || !CV.id || !m || m.k !== 'msg' || (m.from && typeof m.from === 'object') || typeof m.text !== 'string' || Date.now() - (+m.ts || Date.now()) > 15000) return;
+  const id = campSpeaker(m), layer = $('#campView .campfloat'); if (!id || !layer) return;
+  const text = clampStr(m.text.replace(/[*_`#>~|]/g, '').replace(/\s+/g, ' ').trim(), 140); if (!text) return;
+  let b = CAMPBUB.get(id);
+  if (!b) { b = { el: el('div', 'campbub') }; layer.append(b.el); CAMPBUB.set(id, b); }
+  b.el.classList.toggle('whisper', !!whisper); b.el.textContent = text;
+  b.until = Date.now() + Math.min(10000, 4000 + text.length * 45);
+  campFloatTick();
+}
+// under reduce motion the poses hold still, so a small icon over the character says which one it is
+function campPoseMarks() {
+  const layer = $('#campView .campfloat'); if (!layer) return;
+  const want = new Map(reduceMotion.matches ? (CV.actors || []).filter(a => a.pose && a.pose !== 'idle').map(a => [a.id, a.pose]) : []);
+  for (const [id, o] of CAMPMARK) if (want.get(id) !== o.pose) { o.el.remove(); CAMPMARK.delete(id); }
+  for (const [id, pose] of want) if (!CAMPMARK.has(id)) { const x = el('div', 'camppose'); x.innerHTML = icon(CAMP_POSES.find(p => p[0] === pose)[2]); layer.append(x); CAMPMARK.set(id, { el: x, pose }); }
+  campFloatTick();
+}
+function campFloatGo() { if (!campFloatRaf && (CAMPBUB.size || CAMPMARK.size)) campFloatRaf = requestAnimationFrame(campFloatTick); }
+function campFloatTick() {
+  cancelAnimationFrame(campFloatRaf); campFloatRaf = 0; if (!CV.stage) { campFloatClear(); return; }
+  const now = Date.now();
+  for (const [id, o] of CAMPMARK) { const p = CV.stage.actorTop(id); o.el.hidden = !p || !p.on; if (p) o.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; }
+  for (const [id, b] of CAMPBUB) {
+    const p = now < b.until ? CV.stage.actorTop(id) : null;
+    if (!p) { b.el.remove(); CAMPBUB.delete(id); continue; }
+    b.el.hidden = !p.on; b.el.style.transform = `translate(${p.x.toFixed(1)}px,${(p.y - (CAMPMARK.has(id) ? 34 : 0)).toFixed(1)}px) translate(-50%,-100%)`;
+  }
+  campFloatGo();
+}
+function campFloatClear() { cancelAnimationFrame(campFloatRaf); campFloatRaf = 0; for (const m of [CAMPBUB, CAMPMARK]) { for (const o of m.values()) o.el.remove(); m.clear(); } }
+reduceMotionMQ.addEventListener('change', () => campPoseMarks());
+/* rest: the GM calls it from the Actions menu (one shared doc, state/camprest { id, kind, ts }); every player then
+   decides for their own characters, with what it would change shown first */
+function campRestKinds(sys) {
+  if (sys === 'dnd5e') return [['short', 'Short rest', 'An hour. Spend Hit Dice from the sheet to heal.'], ['long', 'Long rest', 'Eight hours. Hit points back to full; temporary hit points and death saves cleared.']];
+  if (sys === 'pf2e') return [['short', '10-minute rest', 'Refocus and Treat Wounds, rolled from the sheet.'], ['long', 'Rest for the night', 'Eight hours. Regain Constitution modifier × level hit points (at least the level).']];
+  if (sys === 'daggerheart') return [['short', 'Short rest', 'Clear 1d4 + tier Hit Points and 1d4 + tier Stress.'], ['long', 'Long rest', 'Clear all Hit Points and all Stress.']];
+  if (sys === 'coc') return [['long', 'A day of rest', 'Regain 1 hit point.']];
+  if (sys === 'shadowrun') return [['long', 'A night\'s sleep', 'The Stun track clears.']];
+  if (sys === 'generic' || sys === 'pbta') return [['long', 'A full rest', 'Hit points back to full.']];
+  return [['long', 'Rest', 'The sheet doesn\'t change by itself: the table decides what the rest restores.']];
+}
+// change one sheet for a rest; returns what changed ('' for nothing)
+function campRestApply(e, kind) {
+  const d = e.data || (e.data = {}), sys = e.sys || S.rules.sys, h0 = hpOf(e), heal = n => { if (n > 0) sysApply(e, Math.round(n), 'heal'); };
+  if (sys === 'dnd5e' && kind === 'long') { if (h0) heal(h0.max - h0.cur); if (+d.hptemp) d.hptemp = 0; if (+d.ds_s) d.ds_s = 0; if (+d.ds_f) d.ds_f = 0; }
+  else if (sys === 'pf2e' && kind === 'long') { const lv = Math.max(1, Math.min(20, Math.trunc(n0(d.level, 1)))), c = fin(+d.con) ? (Math.abs(+d.con) <= 7 ? +d.con : mod5(d.con)) : 0; heal(Math.max(lv, c * lv)); }
+  else if (sys === 'daggerheart') {
+    const lv = Math.trunc(n0(d.level, 1)), tier = lv >= 8 ? 4 : lv >= 5 ? 3 : lv >= 2 ? 2 : 1, st0 = +d.stress || 0;
+    const a = kind === 'long' ? 99 : crRoll(1, 4)[0] + tier, s = kind === 'long' ? 99 : crRoll(1, 4)[0] + tier;
+    if (+d.hp_marked) d.hp_marked = Math.max(0, +d.hp_marked - a);
+    if (st0) d.stress = Math.max(0, st0 - s);
+    const h1 = hpOf(e), out = [];
+    if (h0 && h1 && h1.cur !== h0.cur) out.push(`HP ${h0.cur} → ${h1.cur}/${h1.max}`);
+    if (st0 !== (+d.stress || 0)) out.push(`Stress ${st0} → ${+d.stress || 0}`);
+    return out.join(', ');
+  }
+  else if (sys === 'coc' && kind === 'long') heal(1);
+  else if (sys === 'shadowrun' && kind === 'long') { if (+d.stun) { const st = +d.stun; d.stun = 0; return `Stun ${st} → 0`; } return ''; }
+  else if ((sys === 'generic' || sys === 'pbta') && kind === 'long') { if (h0) heal(h0.max - h0.cur); }
+  const h1 = hpOf(e);
+  return h0 && h1 && h1.cur !== h0.cur ? `HP ${h0.cur} → ${h1.cur}/${h1.max}` : '';
+}
+function campRestAsk(kind) {
+  if (!isHost()) return;
+  const req = { id: newId(), kind, ts: Date.now() };
+  if (shared()) db.doc(`${lobbyPath()}/state/camprest`).set(req).catch(writeErr); else campRestDoc(req);
+  const k = campRestKinds(S.rules.sys).find(x => x[0] === kind);
+  addLog({ k: 'msg', text: `**${k ? k[1] : 'Rest'}.** ${k ? k[2] : ''}`, from: { t: 'rest', n: 'Camp' } });
+}
+const campRestKey = () => 'tt.campRest.' + (S.lobby || 'solo');
+function campRestDoc(d) {
+  if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !/^[\w-]{1,40}$/.test(d.id) || (d.kind !== 'short' && d.kind !== 'long')) return;
+  if (lsGet(campRestKey(), '') === d.id) return;
+  lsSet(campRestKey(), d.id);
+  if (Date.now() - (+d.ts || 0) > 5 * 60000) return;          // an old call (a page opened later) is not asked again
+  const mine = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false && e.owner === meId());
+  if (mine.length) campRestDlg(d.kind, mine);
+}
+function campRestDlg(kind, ents) {
+  $('.camprestdlg') && $('.camprestdlg').remove();
+  const k = campRestKinds(S.rules.sys).find(x => x[0] === kind) || [kind, 'Rest', ''];
+  const dlg = el('div', 'campdrawdlg camprestdlg'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', k[1]);
+  const box = el('div', 'campdrawbox camprestbox'); dlg.append(box);
+  // each sheet's rest is worked out on a copy first (dice included), so what it says is what it does
+  const rows = ents.map(e => { const c = { ...e, data: JSON.parse(JSON.stringify(e.data || {})) }; return { e, c, said: campRestApply(c, kind) }; });
+  const hd = el('div', 'camphead'); hd.innerHTML = icon(kind === 'short' ? 'hourglass' : 'moon'); hd.append(el('b', '', k[1]));
+  box.append(hd, el('p', 'hint', 'The GM calls a rest. ' + k[2]));
+  const picks = rows.map(r => {
+    const lab = el('label', 'camprestrow'), cb = el('input'); cb.type = 'checkbox'; cb.checked = true;
+    lab.append(cb, el('b', '', clampStr(r.e.data.name || r.e.name || 'Character', 30)), el('span', 'hint', r.said || 'Nothing to change on the sheet.'));
+    box.append(lab); return cb;
+  });
+  const close = () => { dlg.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc, true);
+  const go = el('button', 'btn small primary'); go.type = 'button'; go.innerHTML = icon('heart-plus'); go.append('Recover');
+  const no = el('button', 'btn small ghost'); no.type = 'button'; no.innerHTML = icon('exit-door'); no.append('Not now'); no.onclick = close;
+  go.onclick = () => {
+    const done = [];
+    rows.forEach((r, i) => {
+      if (!picks[i].checked) return;
+      const e = ENTS.get(r.e.id); if (!e || !r.said) return;
+      // only the fields the rest changed, so edits made meanwhile stay
+      for (const key of new Set([...Object.keys(r.e.data || {}), ...Object.keys(r.c.data)])) if (JSON.stringify((r.e.data || {})[key]) !== JSON.stringify(r.c.data[key])) e.data[key] = r.c.data[key];
+      persistEnt(e); refreshEntWin(e.id, true); done.push(`${e.data.name || e.name}: ${r.said}`);
+    });
+    if (done.length) { addLog({ k: 'msg', text: `**${k[1]}** — ${done.join('; ')}`, from: { t: 'rest', n: 'Camp' } }); requestDraw(); renderLibrary(); }
+    close();
+  };
+  box.append(HB.el('div', 'sysrow', el('span', 'grow'), no, go));
+  dlg.onpointerdown = ev => { if (ev.target === dlg) close(); };
+  document.body.append(dlg); go.focus();
+}
 
 // the sheet's Camp picture button and dialog: Upload / Draw / Use portrait → cut out → height
 function campArtBox(ent, can) {

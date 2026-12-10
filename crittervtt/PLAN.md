@@ -170,4 +170,4 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - [x] Characters: Camp picture on the sheet, fallbacks, cut-out step (wand, brushes, optional model — check licence), fitting
 - [x] Camp scenes: Go to camp / Back to the map, several camps, link camp to map scene, crossfade
 - [x] Arrangement and sync: walk-on in seat order, player drag in the stage band, GM moves anything, per-person docs
-- [ ] First-version actions: speech bubbles, poses, NPC visitors, Rest menu
+- [x] First-version actions: speech bubbles, poses, NPC visitors, Rest menu
