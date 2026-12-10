@@ -3480,9 +3480,10 @@ function clearTableLeftovers() {
   renderChatBar();
 }
 // playing on this computer, a new table replaces the one that was here: every piece of it goes
-const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.campsites', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards'];
+const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.campsites', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards', 'tt.campFolk', 'tt.campLive', 'tt.campRest.solo'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('tt.campsitepic.')) localStorage.removeItem(k); } catch {}   // the old table's camp pictures
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('tt.campsitepic.')) localStorage.removeItem(k); } catch {}
   deckWipeSolo();
   leaveLobby();
