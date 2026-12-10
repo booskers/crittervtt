@@ -15925,11 +15925,12 @@ function campCreate(name, set) {
 function campDelete(id, keepPics) {
   const c = CAMPSITES.get(id); if (!c) return;
   clearTimeout(campPending.get(id)); campPending.delete(id);
+  const later = [...(campDropAfter.get(id) || [])]; campDropAfter.delete(id);   // pictures taken out of the set before the delete
   CAMPSITES.delete(id);
   if (id === CAMPLIVE.id) campLiveWrite('');
   if (shared()) db.doc(`${lobbyPath()}/campsites/${id}`).delete().catch(writeErr); else campStoreSolo();
   for (const [k, v] of [...CAMPFOLK]) if (v.camp === id) campFolkPut(k, null);   // spots, poses and visitors in that camp
-  if (!keepPics) campPicSweep(c);
+  if (!keepPics) { campPicSweep(c); if (later.length) campPicDrop(later); }
   if (CV.id === id) closeCampsite();
   campListsRefresh();
 }
