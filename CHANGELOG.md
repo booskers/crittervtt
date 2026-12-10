@@ -3,6 +3,22 @@
 Critter VTT (the page, `crittervtt/crittervtt.html`, and the desktop app in `crittervtt-desktop/app`).
 Critter Sounds keeps its own changelog in the critter-sounds repository.
 
+## 1.5.0 (2026-12-10)
+- **The Camp:** take the party off the map to a camp scene, a paper diorama with sets, lights and depth of field. Characters stand on it as cut-outs. Everyone places their own character, strikes a pose and talks in speech bubbles, the GM brings in NPC visitors, and Rest applies each system's rest rules to the sheets.
+- **Playing cards:** a full card engine with decks, hands, draw and discard piles and a card mat. Design your own decks in the deck designer and keep them in a private library. The GM can deal, decide who sees which hand and run versus games, and players can bring their own decks.
+- **Targets and damage:** pick targets and apply damage or healing to all of them at once, with each system's rules: temp HP, resistances, thresholds, dying and death, and concentration checks. You get 10 seconds to undo.
+- **Conditions with durations:** conditions count down with the turn order, repeat their effects at the start or end of a turn, and remind whoever's turn it is.
+- **Everyone at the table needs 1.5.0:** walls can now have many points, and older apps can't read them. Update the desktop and Android apps before playing together.
+
+**Also new**
+- Elevation: lift tokens, show flyers with a shadow and a height badge, and rulers count height.
+- Follow the leader: a marching order, so tokens follow the leader's path, with a chain icon. The turn order pauses it.
+- Import maps from Dungeondraft, Universal VTT and DungeonFog (.dd2vtt, .uvtt, .df2vtt), with walls, doors and lights.
+- Encounter builder for D&D 5e, Pathfinder 2e and Daggerheart: the budget for your party, then place the monsters as a group.
+- Shops, a party purse and loot split, in each system's currency.
+- The desktop app keeps the 3D dice and camp libraries with it, so they work offline.
+- The self-hosted Homebase no longer stops on a very large message; it closes just that connection.
+
 ## 1.4.0 (2026-11-11)
 **Place your picture**
 - Uploading a picture for your seat or a sheet's portrait now lets you place it in its circle first: drag it to choose what shows, and zoom with the slider, the − and + buttons, a pinch or the mouse wheel (arrow keys and + and − on a keyboard). The picture always fills the circle; Fit starts over, Cancel keeps the old picture.
