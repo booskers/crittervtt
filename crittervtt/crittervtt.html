@@ -16895,6 +16895,8 @@ function renderCampTab(p) {
 async function campRestore(o) {
   if (!Array.isArray(o.campsites)) return;
   if (CV.id) closeCampsite();
+  // the party stays at its camp when the backup has that camp too (deleting it below would end the camp for everyone)
+  const live = CAMPLIVE.id; CAMPLIVE = { ...CAMPLIVE, id: '' };
   const old = [...CAMPSITES.values()];
   for (const c of old) campDelete(c.id, true);
   const pics = o.campsitePics && typeof o.campsitePics === 'object' ? o.campsitePics : {}, map = {};
@@ -16910,6 +16912,8 @@ async function campRestore(o) {
   }
   for (const e of ENTS.values()) { const a = campArtOf(e); if (a && map[a.pic]) { e.data.campArt.pic = map[a.pic]; persistEnt(e); } }
   for (const c of old) campPicSweep(c);
+  campShown = '';
+  if (live && CAMPSITES.has(live)) { CAMPLIVE = { ...CAMPLIVE, id: live }; campLiveApply(); } else if (live) campLiveWrite('');
   campListsRefresh();
 }
 /* ---------------- CAMP END ---------------- */
