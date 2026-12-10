@@ -5,11 +5,14 @@
 const VERSION = '__VERSION__', KEEP = 'critter-' + VERSION;
 const SHELL = ['./', 'homebase.js', 'manifest.webmanifest', 'manifest-player.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // three.js and cannon.js (the dice) and the fonts come from elsewhere; they're kept too, as they never change at an address
-const ELSEWHERE = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+const ELSEWHERE = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net\/npm\/three@[\d.]+)\//;
+// the camp's window light is loaded only when a set has one: fetch it now, so it is there offline too (else the camp uses a point light)
+const EARLY = ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js'];
 const LIVE = /^\/(ws|stats|ddb|health|api)(\/|$)/;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(KEEP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  caches.open('critter-elsewhere').then(c => Promise.all(EARLY.map(u => c.match(u).then(m => m || c.add(u))))).catch(() => {});
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('critter-') && k !== KEEP && k !== 'critter-elsewhere').map(k => caches.delete(k)))).then(() => self.clients.claim()));
