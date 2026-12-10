@@ -15902,12 +15902,15 @@ function sanitizeCampsite(id, d) {
 /* ---- storing camps ---- */
 const campPending = new Map();               // camp id -> timer of a write that hasn't gone out yet
 function campStoreSolo() { const st = {}; for (const [id, c] of CAMPSITES) { const { id: _, ...d } = c; st[id] = d; } try { localStorage.setItem('tt.campsites', JSON.stringify(st)); } catch { toast('This browser has no room left for the camp. Remove a picture or two.'); } }
+const campDropAfter = new Map();
 function campWriteNow(id) {
   clearTimeout(campPending.get(id)); campPending.delete(id);
   const c = CAMPSITES.get(id); if (!c) return;
   const x = sanitizeCampsite(id, { ...c, ts: Date.now() }); if (!x) return;
   CAMPSITES.set(id, x);
-  if (shared()) { const { id: _, ...d } = x; db.doc(`${lobbyPath()}/campsites/${id}`).set(d).catch(writeErr); } else campStoreSolo();
+  const drop = [...(campDropAfter.get(id) || [])]; campDropAfter.delete(id);
+  if (shared()) { const { id: _, ...d } = x; db.doc(`${lobbyPath()}/campsites/${id}`).set(d).then(() => { if (drop.length) campPicDrop(drop); }).catch(writeErr); }
+  else { campStoreSolo(); if (drop.length) campPicDrop(drop); }
 }
 // a camp changed here: show it now, write it a moment later (one write for a burst of changes)
 function campSoon(id, ms = 900) { clearTimeout(campPending.get(id)); campPending.set(id, setTimeout(() => campWriteNow(id), ms)); campListsRefresh(); }
@@ -16183,7 +16186,9 @@ function campEdit(fn, how) {
   const before = campPicsOf(c);
   fn(c.set, c); c.set = sanitizeCampSet(c.set);
   campViewSync(how); campSoon(c.id);
-  const after = campPicsOf(c), gone = [...before].filter(p => !after.has(p)); if (gone.length) campPicDrop(gone);
+  // removed pictures go once the camp itself is written (an undo or a failed write still finds them)
+  const after = campPicsOf(c), gone = [...before].filter(p => !after.has(p));
+  if (gone.length) { const l = campDropAfter.get(c.id) || new Set(); gone.forEach(p => l.add(p)); campDropAfter.set(c.id, l); }
 }
 
 /* ---- picking, dragging and sizing on the stage ---- */
