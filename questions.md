@@ -106,3 +106,28 @@ GM cards menu → Versus game…: design, name, cards each, who plays (the GM ma
 - A: approve as built (**recommended** once you've looked at it)
 - B: send changes (felt colour, snap size, wording)
 Waiting on it: nothing; the PLAN boxes are ticked.
+
+## T9 camp: window light code comes from a CDN
+The soft "window light" (RectAreaLight) needs three.js's RectAreaLightUniformsLib, which isn't in the bundled three.js. It loads once from jsdelivr the first time a window light shows; offline it falls back to a point light.
+- A: keep the CDN load (**recommended**, ~20 KB, only when used)
+- B: inline it in crittervtt.html (+~20 KB for everyone)
+Waiting on it: nothing.
+
+## T9 camp: where sets are stored
+Each camp is one lobby doc `campsites/<id>`; uploaded or drawn pictures are `campsitepic/<key>` + chunk docs (200 KB each, at most 12) and are swept when no camp uses them. Solo: `tt.campsites` in the browser. Camps save with the table, zip export included. (Named "campsite" because "camp" already means the campaign in the code.)
+- A: keep (**recommended**)
+- B: store pictures like map backgrounds instead
+Waiting on it: nothing.
+
+## T9 camp: background-removal model for cut-outs (step 3)
+The plan wants an optional on-device model under MIT/Apache. @imgly/background-removal is AGPL and RMBG-1.4/2.0 are non-commercial, so both are out. Candidates: U²-Net / IS-Net (Apache-2.0) via onnxruntime-web, ~45–170 MB.
+- A: U²-Net-p small (~5 MB, rougher) + wand/brushes (**recommended**)
+- B: IS-Net general (~170 MB, better edges)
+- C: no model, wand and brushes only
+Waiting on it: step 3 builds the wand and brushes first; the model comes last.
+
+## T9 camp: :8787 checks ran on the plain page
+The worktree has no node_modules, so `app/build.mjs` can't build www for the local Homebase. Step checks ran solo on the page (:8765) at desktop and 375×812; lobby sync gets checked from step 5 if www can be built.
+- A: run `npm install` in `crittervtt-desktop/app` for the worktree (**recommended**)
+- B: keep solo checks until the merge
+Waiting on it: multi-person checks in step 5.

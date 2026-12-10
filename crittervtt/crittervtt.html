@@ -2152,6 +2152,46 @@ body.mob .ctray .cbody{flex-wrap:wrap}
 body.mob .ctray .chand{flex-basis:100%;order:3}
 @media (pointer:coarse){.ctray .ctop .icon-btn,.ctray .ctab{min-width:44px;min-height:44px}}
 @media (prefers-reduced-motion:reduce){.ctray .chand .hcard,.cfloat{transition:none}}
+/* the camp: a full-screen stage over the map, with the Edit set drawer on the right (a bottom sheet on phones) */
+.campview{position:fixed;inset:0;z-index:40;background:#0b0a09;display:flex;flex-direction:column}
+.campview[hidden]{display:none}
+.campcv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.campview.editing .campcv{cursor:grab}
+.campbar{position:relative;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:calc(8px + var(--sat,env(safe-area-inset-top,0px))) 8px 0;padding:6px 10px;border-radius:12px;background:var(--glass,var(--panel));box-shadow:var(--shadow);color:var(--ink)}
+.campbar .campname{font-family:var(--f-display);font-weight:var(--w-display,700);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+.campq{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.campsel{position:absolute;z-index:1;border:2px dashed var(--accent-line);border-radius:6px;pointer-events:none}
+.camplights{position:absolute;inset:0;z-index:1;pointer-events:none}
+.camplight{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--panel);color:var(--lc,#ffcf8a);box-shadow:var(--shadow),0 0 0 3px var(--lc,#ffcf8a) inset;cursor:grab;touch-action:none}
+.camplight.aim{width:26px;height:26px;opacity:.85}
+.camplight.on{outline:3px solid var(--accent-line);outline-offset:2px}
+.campdraw{position:absolute;z-index:3;right:8px;top:calc(64px + var(--sat,env(safe-area-inset-top,0px)));bottom:8px;width:min(340px,calc(100vw - 16px));display:flex;flex-direction:column;border-radius:14px;background:var(--panel);box-shadow:var(--shadow);color:var(--ink);overflow:hidden}
+.campdraw[hidden]{display:none}
+.camphead{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
+.camptabs{display:flex;gap:4px;padding:0 8px 6px;flex-wrap:wrap}
+.camptabs .ctab{display:inline-flex;align-items:center;gap:4px}
+.campbody{flex:1;overflow:auto;padding:4px 12px 14px;display:flex;flex-direction:column;gap:8px}
+.camprow{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;font-size:13px}
+.camprow input[type=range]{width:100%}
+.campgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
+.camppick,.camplistitem{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:0;border-radius:10px;background:var(--hover);color:var(--ink);font-size:12px;cursor:pointer;min-height:44px}
+.camplist{display:flex;flex-direction:column;gap:4px}
+.camplistitem{flex-direction:row;justify-content:flex-start;gap:8px;padding:4px 8px}
+.camplistitem.on{background:var(--accent-soft);color:var(--accent-text)}
+.campthumb{width:72px;height:56px;display:block}
+.camplistitem .campthumb{width:48px;height:38px}
+.campselhead{display:flex;align-items:center;gap:8px}
+.campdot{width:14px;height:14px;border-radius:50%;display:inline-block}
+.campdrawdlg{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(0,0,0,.55)}
+.campdrawbox{background:var(--panel);color:var(--ink);border-radius:14px;box-shadow:var(--shadow);padding:10px;display:flex;flex-direction:column;gap:8px;max-width:calc(100vw - 16px)}
+.camppaint{width:min(512px,calc(100vw - 40px),calc(100vh - 200px));aspect-ratio:1;touch-action:none;border-radius:8px;background:repeating-conic-gradient(#d9d4cc 0 25%,#f2efe9 0 50%) 0 0/24px 24px;cursor:crosshair}
+body.camping #tools,body.camping #panel{visibility:hidden}
+@media (max-width:640px){
+  .campbar .campq span{display:none}
+  .campdraw{left:0;right:0;bottom:0;top:auto;width:auto;height:min(52vh,420px);border-radius:16px 16px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .camprow{grid-template-columns:84px 1fr}
+  .campview.editing .campcv{height:calc(100% - min(52vh,420px))}
+}
 </style>
 <a class="skiplink" href="#quick" data-skip="#quick">Skip to the dice and chat</a><a class="skiplink" href="#tokList" data-skip="#tokList">Skip to the tokens on the board</a>
 <div id="splash" role="status" aria-label="Critter VTT is starting"><div class="splashin"><div class="splashmark"><svg class="logo-svg splashlogo" viewBox="0 0 1451 330" aria-hidden="true" style="fill-rule:evenodd;clip-rule:evenodd"><g transform="matrix(1,0,0,1,-172.125294,-523.908812)"><g transform="matrix(0.700363,0,0,0.700363,-224.411329,279.420451)"><path class="logo-mark" d="M626.242,752.16C629.555,754.073 631.818,757.388 632.393,761.169C632.969,764.951 631.793,768.789 629.199,771.6C619.422,782.22 616.903,795.12 616.008,800.929C615.233,805.952 615.131,810.019 615.117,810.083C614.877,811.2 614.813,812.369 614.396,813.432C614.21,813.907 613.104,816.728 610.267,818.28C605.804,820.72 602.153,817.581 601.624,817.126C600.79,816.409 600.064,815.541 599.513,814.589C598.466,812.778 598.546,812.729 598.174,810.672C593.987,787.487 598.333,769.213 606.12,755.315C607.753,752.376 610.499,750.216 613.739,749.319C616.98,748.422 620.445,748.864 623.358,750.545C624.312,751.045 625.272,751.6 626.242,752.16ZM923.514,752.16C924.485,751.6 925.445,751.045 926.399,750.545C929.311,748.864 932.777,748.422 936.018,749.319C939.258,750.216 942.004,752.376 943.637,755.315C951.424,769.213 955.77,787.487 951.583,810.672C951.211,812.729 951.29,812.778 950.243,814.589C949.693,815.541 948.967,816.409 948.133,817.126C947.604,817.581 943.953,820.72 939.49,818.28C936.653,816.728 935.547,813.907 935.361,813.432C934.944,812.369 934.88,811.2 934.639,810.083C934.626,810.019 934.524,805.952 933.749,800.929C932.854,795.12 930.335,782.22 920.558,771.6C917.963,768.789 916.788,764.951 917.363,761.169C917.939,757.388 920.202,754.073 923.514,752.16ZM747.464,740.806C753.498,743.376 759.965,745.124 766.724,745.91L766.724,756.766C766.724,758.172 767.283,759.521 768.277,760.515C769.271,761.509 770.62,762.068 772.026,762.068L777.782,762.068C779.188,762.068 780.537,761.509 781.531,760.515C782.525,759.521 783.084,758.172 783.084,756.766L783.084,745.91C789.843,745.124 796.31,743.376 802.344,740.806L807.473,749.69C808.176,750.908 809.334,751.796 810.692,752.16C812.05,752.524 813.497,752.333 814.715,751.63L819.701,748.752C820.918,748.049 821.807,746.891 822.171,745.533C822.535,744.175 822.344,742.728 821.641,741.51L816.545,732.683C825.376,726.158 832.625,717.613 837.608,707.732L855.489,707.732C858.786,707.732 861.759,709.715 863.026,712.758C864.293,715.802 863.605,719.308 861.283,721.648L780.672,802.844C779.139,804.388 777.054,805.256 774.878,805.256C772.703,805.256 770.618,804.388 769.085,802.844L688.474,721.648C686.152,719.308 685.464,715.802 686.731,712.758C687.998,709.715 690.971,707.732 694.268,707.732L712.2,707.732C717.183,717.613 724.432,726.158 733.263,732.683L728.167,741.51C727.464,742.728 727.273,744.175 727.637,745.533C728.001,746.891 728.89,748.049 730.107,748.752L735.093,751.63C736.311,752.333 737.758,752.524 739.116,752.16C740.474,751.796 741.632,750.908 742.335,749.69L747.464,740.806ZM706.361,691.322L681.436,691.322C678.607,691.322 675.979,689.857 674.492,687.45C673.004,685.043 672.869,682.038 674.134,679.507L767.577,492.622C768.959,489.856 771.786,488.109 774.878,488.109C777.971,488.109 780.797,489.856 782.18,492.622L875.623,679.507C876.888,682.038 876.753,685.043 875.265,687.45C873.778,689.857 871.15,691.322 868.321,691.322L843.447,691.322C844.518,686.452 845.082,681.394 845.082,676.204C845.082,637.472 813.636,606.026 774.904,606.026C736.172,606.026 704.726,637.472 704.726,676.204C704.726,681.394 705.29,686.452 706.361,691.322ZM610.538,450.829C606.849,450.814 603.628,448.328 602.68,444.763C601.732,441.197 603.293,437.439 606.488,435.595L754.427,350.182C756.953,348.724 760.065,348.724 762.591,350.182C765.117,351.64 766.673,354.335 766.673,357.252L766.673,443.238C766.673,445.408 765.809,447.49 764.271,449.022C762.733,450.554 760.648,451.41 758.478,451.401L610.538,450.829ZM783.084,357.252C783.084,354.335 784.64,351.64 787.166,350.182C789.692,348.724 792.804,348.724 795.329,350.182L944.371,436.231C947.571,438.079 949.131,441.845 948.175,445.414C947.219,448.983 943.984,451.465 940.289,451.465L791.248,451.465C786.739,451.465 783.084,447.81 783.084,443.301L783.084,357.252ZM967.749,526.062C969.121,522.354 972.953,520.163 976.845,520.86C980.737,521.557 983.569,524.942 983.569,528.896L983.569,683.158C983.569,685.323 982.709,687.399 981.178,688.93C979.647,690.461 977.571,691.322 975.406,691.322L918.318,691.322C915.647,691.322 913.145,690.015 911.619,687.822C910.092,685.63 909.735,682.83 910.662,680.324L967.749,526.062ZM939.428,707.732C943.123,707.732 946.357,710.214 947.314,713.783C948.27,717.352 946.71,721.119 943.51,722.966L854.931,774.107C851.388,776.153 846.878,775.26 844.381,772.019C841.885,768.778 842.173,764.189 845.056,761.286L895.828,710.144C897.361,708.601 899.446,707.732 901.622,707.732L939.428,707.732ZM704.701,761.286C707.584,764.189 707.872,768.778 705.376,772.019C702.879,775.26 698.369,776.153 694.826,774.107L606.247,722.966C603.047,721.119 601.487,717.352 602.443,713.783C603.399,710.214 606.634,707.732 610.329,707.732L648.135,707.732C650.311,707.732 652.396,708.601 653.929,710.144L704.701,761.286ZM574.351,691.322C572.186,691.322 570.11,690.461 568.579,688.93C567.048,687.399 566.187,685.323 566.187,683.158L566.187,528.896C566.187,524.942 569.02,521.557 572.912,520.86C576.804,520.163 580.635,522.354 582.008,526.062L639.095,680.324C640.022,682.83 639.665,685.63 638.138,687.822C636.612,690.015 634.11,691.322 631.438,691.322L574.351,691.322ZM664.498,662.083C663.043,664.993 659.999,666.761 656.751,666.584C653.502,666.406 650.669,664.317 649.54,661.265L581.777,478.155C580.848,475.644 581.209,472.838 582.743,470.644C584.276,468.45 586.788,467.148 589.465,467.158L748.475,467.774C751.299,467.785 753.917,469.254 755.397,471.659C756.876,474.064 757.008,477.063 755.746,479.588L664.498,662.083ZM960.058,467.876C962.729,467.876 965.231,469.183 966.758,471.375C968.284,473.567 968.641,476.368 967.714,478.873L900.217,661.265C899.088,664.317 896.255,666.406 893.006,666.584C889.757,666.761 886.714,664.993 885.259,662.083L794.062,479.691C792.797,477.16 792.932,474.154 794.42,471.748C795.907,469.341 798.535,467.876 801.364,467.876L960.058,467.876ZM774.904,619.686C799.201,619.686 818.927,639.412 818.927,663.709C818.927,688.006 799.201,707.732 774.904,707.732C750.607,707.732 730.881,688.006 730.881,663.709C730.881,639.412 750.607,619.686 774.904,619.686Z" style="fill:var(--logo-c,#ff5c00);"/><g transform="matrix(1,0,0,1,191.716502,-107.178037)"><path d="M1008.218,831.246C986.103,831.246 966.179,826.291 948.445,816.382C930.712,806.472 916.786,792.911 906.668,775.699C896.549,758.487 891.49,739.137 891.49,717.648C891.49,696.159 896.549,676.809 906.668,659.597C916.786,642.385 930.66,628.824 948.289,618.914C965.918,609.005 985.686,604.05 1007.592,604.05C1026.368,604.05 1043.632,607.753 1059.384,615.159C1075.135,622.565 1088.331,632.945 1098.971,646.297C1109.611,659.649 1116.704,674.983 1120.251,692.3L1071.432,692.3C1067.051,678.739 1059.279,668.099 1048.118,660.379C1036.956,652.66 1023.76,648.801 1008.53,648.801C995.596,648.801 984.017,651.669 973.794,657.406C963.571,663.144 955.643,671.228 950.01,681.66C944.377,692.091 941.561,704.087 941.561,717.648C941.561,731.209 944.429,743.205 950.167,753.636C955.904,764.068 963.884,772.152 974.107,777.89C984.33,783.627 996.013,786.495 1009.156,786.495C1025.012,786.495 1038.625,782.375 1049.995,774.134C1061.366,765.893 1069.033,754.68 1072.997,740.493L1121.503,740.493C1118.165,758.226 1111.228,773.978 1100.692,787.747C1090.156,801.517 1076.909,812.209 1060.948,819.824C1044.988,827.439 1027.411,831.246 1008.218,831.246Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1148.729,669.142L1192.541,669.142C1192.332,675.401 1191.446,681.503 1189.881,687.449C1188.316,693.395 1185.761,700.54 1182.214,708.886L1196.609,715.144C1201.825,698.663 1208.658,686.875 1217.107,679.782C1225.556,672.689 1237.083,669.142 1251.687,669.142C1256.068,669.142 1259.406,669.246 1261.701,669.455L1261.701,712.641C1255.442,712.224 1250.957,712.015 1248.245,712.015C1229.051,712.015 1215.386,716.292 1207.249,724.846C1199.113,733.399 1195.044,747.378 1195.044,766.78L1195.044,827.178L1148.729,827.178L1148.729,669.142Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1282.356,669.142L1328.671,669.142L1328.671,827.178L1282.356,827.178L1282.356,669.142ZM1278.287,595.287L1331.801,595.287L1331.801,642.229L1278.287,642.229L1278.287,595.287Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1470.434,826.552C1459.377,827.595 1450.197,828.117 1442.895,828.117C1427.457,828.117 1415.252,826.083 1406.281,822.014C1397.31,817.946 1390.842,811.583 1386.879,802.925C1382.915,794.267 1380.933,782.636 1380.933,768.032L1380.933,707.634L1353.081,707.634L1353.081,669.455C1362.886,669.455 1370.345,668.151 1375.456,665.543C1380.568,662.935 1384.114,658.45 1386.096,652.086C1388.078,645.723 1389.069,636.387 1389.069,624.078L1434.133,624.078C1433.298,635.761 1430.847,644.68 1426.779,650.835C1422.711,656.989 1415.356,663.092 1404.716,669.142L1411.601,681.347C1420.572,676.34 1429.022,673.001 1436.949,671.332C1444.877,669.663 1455.726,668.933 1469.495,669.142L1469.495,707.634L1427.248,707.634L1427.248,766.154C1427.248,774.291 1428.917,780.028 1432.255,783.366C1435.593,786.704 1441.852,788.373 1451.032,788.373C1455.204,788.373 1461.672,787.852 1470.434,786.808L1470.434,826.552Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1605.939,826.552C1594.881,827.595 1585.702,828.117 1578.4,828.117C1562.961,828.117 1550.756,826.083 1541.785,822.014C1532.814,817.946 1526.347,811.583 1522.383,802.925C1518.419,794.267 1516.437,782.636 1516.437,768.032L1516.437,707.634L1488.585,707.634L1488.585,669.455C1498.391,669.455 1505.849,668.151 1510.96,665.543C1516.072,662.935 1519.619,658.45 1521.601,652.086C1523.582,645.723 1524.573,636.387 1524.573,624.078L1569.637,624.078C1568.803,635.761 1566.351,644.68 1562.283,650.835C1558.215,656.989 1550.861,663.092 1540.221,669.142L1547.105,681.347C1556.076,676.34 1564.526,673.001 1572.454,671.332C1580.382,669.663 1591.23,668.933 1605,669.142L1605,707.634L1562.753,707.634L1562.753,766.154C1562.753,774.291 1564.422,780.028 1567.76,783.366C1571.098,786.704 1577.357,788.373 1586.536,788.373C1590.709,788.373 1597.176,787.852 1605.939,786.808L1605.939,826.552Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1713.278,831.246C1696.379,831.246 1681.201,827.647 1667.745,820.45C1654.288,813.252 1643.753,803.394 1636.138,790.877C1628.523,778.359 1624.715,764.172 1624.715,748.316C1624.715,732.461 1628.523,718.222 1636.138,705.6C1643.753,692.978 1654.34,683.12 1667.901,676.027C1681.462,668.933 1696.692,665.387 1713.591,665.387C1730.699,665.387 1746.033,668.985 1759.594,676.183C1773.155,683.381 1783.69,693.291 1791.201,705.913C1798.712,718.535 1802.467,732.774 1802.467,748.629C1802.467,753.219 1802.154,757.913 1801.528,762.712L1669.779,762.712C1671.865,772.726 1676.82,780.758 1684.644,786.808C1692.467,792.859 1702.012,795.884 1713.278,795.884C1721.623,795.884 1729.134,794.267 1735.81,791.033C1742.486,787.799 1747.91,783.157 1752.083,777.107L1798.086,777.107C1791.827,793.797 1781.135,806.993 1766.009,816.694C1750.883,826.396 1733.306,831.246 1713.278,831.246ZM1758.029,734.234C1755.734,723.803 1750.623,715.562 1742.695,709.511C1734.767,703.461 1725.066,700.436 1713.591,700.436C1702.116,700.436 1692.467,703.513 1684.644,709.668C1676.82,715.822 1671.761,724.011 1669.466,734.234L1758.029,734.234Z" style="fill:currentColor;fill-rule:nonzero;"/><path d="M1830.632,669.142L1874.444,669.142C1874.235,675.401 1873.348,681.503 1871.784,687.449C1870.219,693.395 1867.663,700.54 1864.117,708.886L1878.512,715.144C1883.728,698.663 1890.56,686.875 1899.01,679.782C1907.459,672.689 1918.986,669.142 1933.59,669.142C1937.971,669.142 1941.309,669.246 1943.604,669.455L1943.604,712.641C1937.345,712.224 1932.86,712.015 1930.148,712.015C1910.954,712.015 1897.289,716.292 1889.152,724.846C1881.016,733.399 1876.947,747.378 1876.947,766.78L1876.947,827.178L1830.632,827.178L1830.632,669.142Z" style="fill:currentColor;fill-rule:nonzero;"/></g></g><g transform="matrix(0.695626,0,0,0.791371,318.811656,-19.428206)"><path d="M1825.63,817.365C1852.55,817.365 1874.406,836.577 1874.406,860.24L1874.406,975.559C1874.406,999.222 1852.55,1018.434 1825.63,1018.434L1485.36,1018.434C1458.44,1018.434 1436.584,999.222 1436.584,975.559L1436.584,860.24C1436.584,836.577 1458.44,817.365 1485.36,817.365L1825.63,817.365Z" style="fill:var(--logo-c,#ff5c00);"/></g><g transform="matrix(0.778264,0,0,0.778264,197.923318,9.407861)"><path d="M1504.81,850.241L1527.447,850.241C1534.028,867.175 1538.788,879.766 1541.727,888.014C1544.667,896.262 1546.685,902.974 1547.781,908.151C1548.878,913.328 1549.558,918.812 1549.821,924.603L1556.007,924.603C1556.27,918.812 1556.95,913.328 1558.047,908.151C1559.144,902.974 1561.162,896.262 1564.101,888.014C1567.041,879.766 1571.801,867.175 1578.382,850.241L1600.887,850.241L1564.43,942.371L1541.267,942.371L1504.81,850.241Z" style="fill:white;fill-rule:nonzero;"/><path d="M1633.659,868.667L1604.836,868.667L1604.836,850.241L1683.014,850.241L1683.014,868.667L1654.191,868.667L1654.191,942.371L1633.659,942.371L1633.659,868.667Z" style="fill:white;fill-rule:nonzero;"/><path d="M1715.917,868.667L1687.094,868.667L1687.094,850.241L1765.272,850.241L1765.272,868.667L1736.449,868.667L1736.449,942.371L1715.917,942.371L1715.917,868.667Z" style="fill:white;fill-rule:nonzero;"/></g></g></svg><span class="alpha">Alpha</span></div><p class="splashsub">Open source Virtual Table Top System</p><div class="splashbar"><span></span></div></div></div>
@@ -3411,9 +3451,10 @@ function clearTableLeftovers() {
   renderChatBar();
 }
 // playing on this computer, a new table replaces the one that was here: every piece of it goes
-const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards'];
+const SOLO_TABLE_KEYS = ['tt.shapes', 'tt.ents', 'tt.bg', 'tt.bgimg', 'tt.camp', 'tt.campimg', 'tt.handouts', 'tt.campsites', 'tt.notes', 'tt.notesSeen', 'tt.react', 'tt.scenes', 'tt.sess', 'tt.sessions', 'tt.state', 'tt.npcpins.solo', 'tt.targets.solo', 'tt.encounters', 'tt.cards'];
 function wipeSoloTable() {
   for (const k of SOLO_TABLE_KEYS) { try { localStorage.removeItem(k); } catch {} }
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('tt.campsitepic.')) localStorage.removeItem(k); } catch {}
   deckWipeSolo();
   leaveLobby();
   syncBackground(null); syncCamp(null); SESS = null; SESSIONS = [];
@@ -7377,7 +7418,7 @@ async function tableData(opts) {
     system: S.rules.sys, rules: S.rules,
     background: S.bg ? { ...S.bg, image: bgSrc || null } : null,
     players, rollLog: S.log, board: [...S.shapes].map(([id, s]) => ({ id, ...s })),
-    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })), decks: deckExport(),
+    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], campsites: [...CAMPSITES.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })), decks: deckExport(),
     sheets: [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: e.shared, linked: e.linked !== false, data: e.data, ...(e.img ? { img: e.img, imgT: e.imgT } : {}) })),
     // the players people pick, their roles, and who had which (the same accounts get their player back after a restore)
     tablePlayers: S.plist, roles: S.roles, claims: S.claims,
@@ -7389,6 +7430,9 @@ async function tableData(opts) {
   // every scene that isn't showing keeps its own background
   data.sceneBackgrounds = {};
   for (const sc of S.scenes) if (sc.id !== (S.live || 'main')) { await stashLoad(sc.id); const e = STASH.get(sc.id); if (e && e.bg) data.sceneBackgrounds[sc.id] = { ...e.bg, image: e.src || null }; }
+  // camp pictures someone uploaded or drew
+  data.campsitePics = {};
+  for (const c of CAMPSITES.values()) for (const id of campPicsOf(c)) if (!data.campsitePics[id]) { const src = await campPicSrc(id); if (src) data.campsitePics[id] = src; }
   // everyone's notes (the lobby owner's page only follows their own and the DM's), and the sessions played
   let notes = [...NOTES.values()];
   if (shared() && !(opts && opts.light)) try { const q = await db.collection(`${lobbyPath()}/notes`).get(); notes = q.docs.map(d => sanitizeNote(d.id, d.data())).filter(Boolean); } catch {}
@@ -7409,6 +7453,7 @@ async function exportTable() {
     const putImg = (src, name) => { const x = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(src || ''); if (!x) return null; const path = `images/${name}.${x[1] === 'jpeg' ? 'jpg' : x[1]}`; zip.file(path, x[2], { base64: true }); return path; };
     if (data.campaign) data.campaign.image = putImg(data.campaign.image, 'campaign');
     for (const [id, b] of Object.entries(data.sceneBackgrounds)) b.image = putImg(b.image, 'scene-' + id);
+    for (const id of Object.keys(data.campsitePics)) data.campsitePics[id] = putImg(data.campsitePics[id], 'camp-' + id.slice(3));
     const board = await boardBlob('png').catch(() => null);
     if (board) zip.file('images/board.png', board);
     zip.file('table.json', JSON.stringify(data, null, 1) + '\n');
@@ -7469,6 +7514,7 @@ async function parseTableUpload(f) {
   };
   await unzipImg(o && o.background); await unzipImg(o && o.campaign);
   if (o && o.sceneBackgrounds && typeof o.sceneBackgrounds === 'object') for (const b of Object.values(o.sceneBackgrounds)) await unzipImg(b);
+  if (o && o.campsitePics && typeof o.campsitePics === 'object') for (const k of Object.keys(o.campsitePics)) { const x = { image: o.campsitePics[k] }; await unzipImg(x); o.campsitePics[k] = x.image; }
   if (!o || (o.critter || o.critboard) !== 'table-export') throw new Error('zip');
   return o;
 }
@@ -7542,6 +7588,8 @@ async function restoreTable() {
   const encIn = (Array.isArray(o.encounters) ? o.encounters : []).slice(0, 60), encKeep = new Set(encIn.map(x => x && x.id));
   for (const id of [...ENCS.keys()]) if (!encKeep.has(id)) encDelete(id);
   for (const x of encIn) if (x && typeof x === 'object') encWrite(/^[\w-]{1,40}$/.test(x.id) ? x.id : 'e' + newId(), x);
+  // the backup's camps replace the table's own; their pictures are stored again under new names
+  await campRestore(o);
   // trackers and the turn order, as they were when the backup was made
   if (o.trackers && typeof o.trackers === 'object') stateWrite('tracks', { fear: Math.max(0, Math.min(12, Math.trunc(Number(o.trackers.fear)) || 0)), clocks: Array.isArray(o.trackers.clocks) ? cleanSheet(o.trackers.clocks.slice(0, 16)) : [] });
   if (o.turns && typeof o.turns === 'object') {
@@ -12849,7 +12897,7 @@ function renderDmPop() {
   if (p.contains(document.activeElement) && document.activeElement.matches('input[type=text],input:not([type]),textarea')) return;
   p.textContent = '';
   const tabs = el('div', 'dmtabs');
-  for (const [k, l] of [['fx', 'Effects'], ['map', 'Map'], ['grp', 'Groups'], ['tools', 'Tools'], ['roles', 'Players']]) { const b = el('button', 'ctab', l); b.type = 'button'; b.setAttribute('aria-pressed', String(dmTab === k)); b.onclick = () => { dmTab = k; lsSet('tt.dmTab', k); renderDmPop(); }; tabs.append(b); }
+  for (const [k, l] of [['fx', 'Effects'], ['map', 'Map'], ['grp', 'Groups'], ['tools', 'Tools'], ['camp', 'Camp'], ['roles', 'Players']]) { const b = el('button', 'ctab', l); b.type = 'button'; b.setAttribute('aria-pressed', String(dmTab === k)); b.onclick = () => { dmTab = k; lsSet('tt.dmTab', k); renderDmPop(); }; tabs.append(b); }
   // the table rules (system, crits, backups) open from here, for the GM only
   const rl = el('button', 'ctab dmrules'); rl.type = 'button'; rl.innerHTML = icon('rule-book'); rl.append('Table rules'); rl.title = 'System, crits and backups';
   rl.onclick = () => openRules(); tabs.append(rl);
@@ -12930,6 +12978,7 @@ function renderDmPop() {
     p.append(el('div', 'sec-label', 'More'), HB.el('div', 'sysrow', btn('Encounter builder', () => { closePop(); openEncounter(); }), withIcon(btn('Shop', () => { closePop(); openShop(); }), 'coins'), withIcon(btn('Party purse & loot', () => { closePop(); openPurse(); }), 'open-treasure-chest'), btn('Handouts', () => { closePop(); openNotes('handouts'); }), withIcon(btn('Cards', () => { closePop(); cardDecks().length ? (CT.open = true, renderCardTray()) : cardNewDlg(); }), 'card-ace-spades')));
     return;
   }
+  if (dmTab === 'camp') { renderCampTab(p); return; }
   if (dmTab === 'roles') { renderPlayersTab(p, btn); return; }
   p.append(el('div', 'sec-label', 'Enemy groups'), el('p', 'hint pophint', 'Select tokens with the rectangle or lasso, then group them. Grouped tokens move and roll initiative together.'));
   const toks = [...S.selIds].filter(id => (S.shapes.get(id) || {}).t === 'token');
@@ -15376,7 +15425,7 @@ const CampStage = (() => {
       const e = await picEntry(picId); if (!e || !alive) return null;
       const k = sharpNow ? 0 : levelFor(d, own);
       const map = levelTex(e, k);
-      if (o.mat.map !== map) { o.mat.map = map; o.mat.normalMap = normalTex(e); o.mat.needsUpdate = true; const m = o.mesh || o.card; m.customDistanceMaterial.map = levelTex(e, 0); m.customDepthMaterial.map = levelTex(e, 0); }
+      if (o.mat.map !== map) { o.mat.map = map; o.mat.normalMap = normalTex(e); o.mat.needsUpdate = true; const m = o.mesh || o.card; if (m && m.customDistanceMaterial) { m.customDistanceMaterial.map = levelTex(e, 0); m.customDepthMaterial.map = levelTex(e, 0); } }
       o.e = e; o.level = k;
       (o.mesh || o.card).visible = true; dirty = true;
       return e;
@@ -15513,7 +15562,7 @@ const CampStage = (() => {
         o.group.position.set(num(a.x, 0, -40, 40), 0, num(a.d, 0, -3, 3));
         o.base.scale.setScalar(clamp((o.w || 1) / 1.1, 0.7, 1.6));
       }
-      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); o.group.traverse(freeMesh); ACTORS.delete(id); }
+      for (const [id, o] of ACTORS) if (!seen.has(id)) { scene.remove(o.group); freeMesh(o.card); ACTORS.delete(id); }
       dirty = true; wake();
     }
     // poses as gentle card animations; under reduce motion a still pose (the page adds the icon)
@@ -15725,6 +15774,547 @@ const CampPack = (() => {
   return { picture, list, starterSets, NAMES, HEIGHT };
 })();
 /* ---------------- CAMPSTAGE END ---------------- */
+/* ---------------- CAMP START: camps, their sets and the Edit set drawer ---------------- */
+// A camp is a set (backdrop, pieces, lights and look) with a name and, later, a linked map scene. In a lobby each camp is
+// one doc at campsites/<id>; an uploaded or drawn picture is written once, as a header at campsitepic/<key> plus chunks
+// at campsitepicdata/<key>_<i> (like scene backgrounds). Solo tables keep them in localStorage (tt.campsites,
+// tt.campsitepic.<key>). An edit writes the whole camp doc once, about a second after a drag ends or a field changes:
+// nothing is written while a piece is being dragged.
+// (CAMP, saveCamp and tt.camp already mean the campaign, so everything here is "campsite".)
+const CAMPSITES = new Map();
+const CAMPPIC = new Map();                     // picture id -> Promise of an image
+const CAMP_PIC_RE = /^(pack:[a-z-]{1,24}|up:[\w-]{1,40})$/;
+const CAMP_MAX = { camps: 24, pieces: 80, lights: 16 };
+const campOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+const campNum = (v, d, a, b) => (Number.isFinite(+v) && v !== '' && v !== null ? Math.max(a, Math.min(b, +v)) : d);
+const campHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const campSid = (v, p) => (typeof v === 'string' && /^[\w-]{1,24}$/.test(v) ? v : p + newId());
+function sanitizeCampLight(l) {
+  if (!l || typeof l !== 'object') return null;
+  const t = ['point', 'spot', 'rect'].includes(l.t) ? l.t : 'point';
+  const x = { id: campSid(l.id, 'l'), t, color: campHex(l.color) ? l.color : '#ffcf8a', power: campNum(l.power, 1.5, 0, 8), reach: campNum(l.reach, 7, 1, 30), flicker: campNum(l.flicker, 0, 0, 1),
+    x: campNum(l.x, 0, -30, 30), y: campNum(l.y, 2.5, -2, 14), d: campNum(l.d, 0, -18, 6) };
+  if (t === 'spot') Object.assign(x, { ax: campNum(l.ax, x.x, -30, 30), ay: campNum(l.ay, 0, -2, 14), ad: campNum(l.ad, x.d, -18, 6), angle: campNum(l.angle, 35, 5, 80) });
+  if (t === 'rect') Object.assign(x, { w: campNum(l.w, 2, 0.2, 12), h: campNum(l.h, 1.4, 0.2, 12) });
+  return x;
+}
+function sanitizeCampPiece(p) {
+  if (!p || typeof p !== 'object' || !CAMP_PIC_RE.test(p.pic)) return null;
+  const x = { id: campSid(p.id, 'p'), pic: p.pic, x: campNum(p.x, 0, -40, 40), y: campNum(p.y, 0, -4, 20), d: campNum(p.d, 0, -18, 6), h: campNum(p.h, 2, 0.1, 30), flip: !!p.flip, dof: p.dof === 'sharp' ? 'sharp' : 'auto' };
+  if (p.light && typeof p.light === 'object' && campOwn(CampStage.LIGHT_KINDS, p.light.kind)) {
+    const k = CampStage.LIGHT_KINDS[p.light.kind], L = { kind: p.light.kind };
+    if (campHex(p.light.color) && p.light.color !== k.color) L.color = p.light.color;
+    if (p.light.power !== undefined) L.power = campNum(p.light.power, k.power, 0, 8);
+    if (p.light.reach !== undefined) L.reach = campNum(p.light.reach, k.reach, 1, 30);
+    x.light = L;
+  }
+  return x;
+}
+function sanitizeCampSet(s) {
+  s = s && typeof s === 'object' ? s : {};
+  const ids = new Set(), uniq = x => (x && !ids.has(x.id) ? (ids.add(x.id), x) : null);
+  const tint = s.tint && typeof s.tint === 'object' && campHex(s.tint.c) ? { c: s.tint.c, s: campNum(s.tint.s, 0.2, 0, 1), b: campNum(s.tint.b, 0, -0.4, 0.4), sat: campNum(s.tint.sat, 0, -1, 1) } : null;
+  return {
+    mood: campOwn(CampStage.MOODS, s.mood) ? s.mood : 'night', floor: campHex(s.floor) ? s.floor : '#2a2418',
+    backdrop: CAMP_PIC_RE.test(s.backdrop) ? s.backdrop : null,
+    dof: { focus: campOwn(CampStage.BAND_Z, s.dof && s.dof.focus) ? s.dof.focus : 'stage', amt: campNum(s.dof && s.dof.amt, 0.5, 0, 1) },
+    tint, tintName: tint && campOwn(CampStage.TINTS, s.tintName) ? s.tintName : '',
+    pieces: (Array.isArray(s.pieces) ? s.pieces : []).slice(0, CAMP_MAX.pieces).map(sanitizeCampPiece).map(uniq).filter(Boolean),
+    lights: (Array.isArray(s.lights) ? s.lights : []).slice(0, CAMP_MAX.lights).map(sanitizeCampLight).map(uniq).filter(Boolean)
+  };
+}
+function sanitizeCampsite(id, d) {
+  if (!d || typeof d !== 'object' || !/^[\w-]{1,40}$/.test(id)) return null;
+  return { id, name: clampStr(d.name || 'Camp', 40), set: sanitizeCampSet(d.set), link: typeof d.link === 'string' && /^[\w-]{1,40}$/.test(d.link) ? d.link : '', ts: campNum(d.ts, 0, 0, 1e14) };
+}
+
+/* ---- storing camps ---- */
+const campPending = new Map();               // camp id -> timer of a write that hasn't gone out yet
+function campStoreSolo() { const st = {}; for (const [id, c] of CAMPSITES) { const { id: _, ...d } = c; st[id] = d; } try { localStorage.setItem('tt.campsites', JSON.stringify(st)); } catch { toast('This browser has no room left for the camp. Remove a picture or two.'); } }
+function campWriteNow(id) {
+  clearTimeout(campPending.get(id)); campPending.delete(id);
+  const c = CAMPSITES.get(id); if (!c) return;
+  const x = sanitizeCampsite(id, { ...c, ts: Date.now() }); if (!x) return;
+  CAMPSITES.set(id, x);
+  if (shared()) { const { id: _, ...d } = x; db.doc(`${lobbyPath()}/campsites/${id}`).set(d).catch(writeErr); } else campStoreSolo();
+}
+// a camp changed here: show it now, write it a moment later (one write for a burst of changes)
+function campSoon(id, ms = 900) { clearTimeout(campPending.get(id)); campPending.set(id, setTimeout(() => campWriteNow(id), ms)); campListsRefresh(); }
+function campCreate(name, set) {
+  if (CAMPSITES.size >= CAMP_MAX.camps) { toast(`A table keeps up to ${CAMP_MAX.camps} camps.`); return null; }
+  const id = 'c' + newId(), x = sanitizeCampsite(id, { name, set, ts: Date.now() });
+  CAMPSITES.set(id, x); campWriteNow(id); campListsRefresh(); return id;
+}
+function campDelete(id, keepPics) {
+  const c = CAMPSITES.get(id); if (!c) return;
+  clearTimeout(campPending.get(id)); campPending.delete(id);
+  CAMPSITES.delete(id);
+  if (shared()) db.doc(`${lobbyPath()}/campsites/${id}`).delete().catch(writeErr); else campStoreSolo();
+  if (!keepPics) campPicSweep(c);
+  if (CV.id === id) closeCampView();
+  campListsRefresh();
+}
+const campSame = (a, b) => a.name === b.name && a.link === b.link && JSON.stringify(a.set) === JSON.stringify(b.set);
+function campListsRefresh() { const pop = $('#dmPop'); if (pop && !pop.hidden && typeof dmTab !== 'undefined' && dmTab === 'camp' && !(pop.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderDmPop(); }
+function subscribeCampsites() {
+  for (const t of campPending.values()) clearTimeout(t);
+  campPending.clear(); closeCampView(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear();
+  if (!shared()) { const st = lsGet('tt.campsites', {}) || {}; for (const [id, d] of Object.entries(st)) { const x = sanitizeCampsite(id, d); if (x) CAMPSITES.set(id, x); } return; }
+  lobbySubs.push(db.collection(`${lobbyPath()}/campsites`).onSnapshot(s => {
+    const seen = new Set();
+    s.docs.forEach(d => { seen.add(d.id); if (campPending.has(d.id) || (CV.id === d.id && CV.drag)) return; const x = sanitizeCampsite(d.id, d.data()); if (!x) return; const o = CAMPSITES.get(d.id); if (o && campSame(o, x)) { o.ts = x.ts; return; } x.fresh = true; CAMPSITES.set(d.id, x); });
+    for (const id of [...CAMPSITES.keys()]) if (!seen.has(id) && !campPending.has(id)) CAMPSITES.delete(id);
+    if (CV.id && !CAMPSITES.has(CV.id)) closeCampView(); else if (CV.id && !CV.drag && !campPending.has(CV.id) && CAMPSITES.get(CV.id).fresh) { delete CAMPSITES.get(CV.id).fresh; campViewSync(); }
+    campListsRefresh();
+  }, () => {}));
+}
+
+/* ---- camp pictures: uploaded or drawn, stored once, loaded on demand ---- */
+function campPic(id) {
+  if (typeof id !== 'string') return null;
+  if (id.startsWith('pack:')) return CampPack.picture(id.slice(5));
+  if (!CAMP_PIC_RE.test(id)) return null;
+  if (!CAMPPIC.has(id)) CAMPPIC.set(id, campPicSrc(id).then(src => (src ? loadImg(src) : null)).then(im => { if (!im) CAMPPIC.delete(id); return im; }));
+  return CAMPPIC.get(id);
+}
+const CAMPSRC = new Map();                  // picture id -> its data URL, once read
+async function campPicSrc(id) {
+  if (CAMPSRC.has(id)) return CAMPSRC.get(id);
+  const src = await campPicRead(id); if (src) CAMPSRC.set(id, src); return src;
+}
+async function campPicRead(id) {
+  const key = id.slice(3);
+  try {
+    if (!shared()) return localStorage.getItem('tt.campsitepic.' + key) || '';
+    const h = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get(), n = h.exists ? Math.min(12, +(h.data() || {}).n || 0) : 0;
+    const parts = await Promise.all(Array.from({ length: n }, (_, i) => db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).get().then(c => (c.exists ? String((c.data() || {}).d || '') : ''))));
+    const src = parts.join('');
+    return /^data:image\/(jpeg|png|webp);base64,/.test(src) ? src : '';
+  } catch { return ''; }
+}
+async function campPicPut(src) {
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(src)) return null;
+  if (src.length > BG_CHUNK * 12) { toast('That picture is too large, even after shrinking it.'); return null; }
+  const key = newId(), id = 'up:' + key;
+  if (!shared()) { try { localStorage.setItem('tt.campsitepic.' + key, src); } catch { toast('This browser has no room left for that picture.'); return null; } }
+  else {
+    const chunks = []; for (let i = 0; i < src.length; i += BG_CHUNK) chunks.push(src.slice(i, i + BG_CHUNK));
+    try { for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).set({ d: chunks[i] }); await db.doc(`${lobbyPath()}/campsitepic/${key}`).set({ n: chunks.length }); }
+    catch (e) { writeErr(e); return null; }
+  }
+  CAMPPIC.set(id, loadImg(src)); CAMPSRC.set(id, src);
+  return id;
+}
+const campPicsOf = c => new Set([c.set.backdrop, ...c.set.pieces.map(p => p.pic)].filter(x => x && x.startsWith('up:')));
+// a deleted camp takes its own pictures along, unless another camp still uses them
+const campPicSweep = c => campPicDrop(campPicsOf(c));
+// pictures no camp uses any more are deleted
+async function campPicDrop(ids) {
+  const used = new Set(); for (const o of CAMPSITES.values()) for (const p of campPicsOf(o)) used.add(p);
+  for (const id of ids) {
+    if (!id || !id.startsWith('up:') || used.has(id)) continue;
+    const key = id.slice(3); CAMPPIC.delete(id); CAMPSRC.delete(id);
+    if (!shared()) { localStorage.removeItem('tt.campsitepic.' + key); continue; }
+    try { const h = await db.doc(`${lobbyPath()}/campsitepic/${key}`).get(), n = h.exists ? Math.min(12, +(h.data() || {}).n || 0) : 0; for (let i = 0; i < n; i++) await db.doc(`${lobbyPath()}/campsitepicdata/${key}_${i}`).delete(); await db.doc(`${lobbyPath()}/campsitepic/${key}`).delete(); } catch {}
+  }
+}
+// a picture for the stage: the longest side at most `max`, kept transparent (webp where the browser can, else png)
+function campShrink(im, max, opaque) {
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(iw, ih));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k));
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  if (opaque) return c.toDataURL('image/jpeg', 0.85);
+  const w = c.toDataURL('image/webp', 0.86); return w.startsWith('data:image/webp') ? w : c.toDataURL('image/png');
+}
+// trim a drawing to what was painted on it
+function campTrim(c) {
+  const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 5; o.height = y1 - y0 + 5; o.getContext('2d').drawImage(c, -x0 + 2, -y0 + 2); return o;
+}
+
+/* ---- the camp view: a full-screen stage over the map ---- */
+const CV = { id: null, stage: null, sel: null, lsel: null, edit: false, drag: null, tab: 'pieces', set: null };
+let campRectLib = null;
+const campLoadRect = () => campRectLib || (campRectLib = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js'; s.onload = ok; s.onerror = () => { campRectLib = null; no(); }; document.head.append(s); }));
+const campQ = () => { const q = lsGet('tt.campQ', 'auto'); return ['auto', 'full', 'light'].includes(q) ? q : 'auto'; };
+function campViewEl() {
+  let v = $('#campView'); if (v) return v;
+  v = el('section', 'campview'); v.id = 'campView'; v.hidden = true; v.setAttribute('aria-label', 'Camp');
+  v.innerHTML = `<canvas class="campcv" aria-hidden="true"></canvas><div class="campsel" hidden></div><div class="camplights"></div>
+<div class="campbar"><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg><b class="campname"></b><span class="grow"></span>
+<label class="campq"><span>Quality</span><select class="ssel" aria-label="Camp quality"><option value="auto">Auto</option><option value="full">Full</option><option value="light">Light</option></select></label>
+<button type="button" class="btn small campeditbtn"><svg class="gi" aria-hidden="true"><use href="#gi-paint-brush"/></svg>Edit set</button>
+<button type="button" class="btn small primary campclose"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Back to the map</button></div>
+<aside class="campdraw" hidden aria-label="Edit set"></aside>`;
+  document.body.append(v);
+  const qs = v.querySelector('.campq select'); qs.value = campQ();
+  qs.onchange = () => { lsSet('tt.campQ', qs.value); if (CV.stage) CV.stage.setQuality(qs.value); };
+  v.querySelector('.campclose').onclick = () => closeCampView();
+  v.querySelector('.campeditbtn').onclick = () => { CV.edit = !CV.edit; campDrawer(); };
+  campPointer(v.querySelector('.campcv'));
+  v.addEventListener('keydown', campKeys);
+  return v;
+}
+function openCampView(id, edit) {
+  const c = CAMPSITES.get(id); if (!c || !window.THREE) { if (!window.THREE) toast('The camp needs three.js, which hasn\'t loaded. Check your connection.'); return; }
+  const v = campViewEl(), first = !CV.stage;
+  v.hidden = false; document.body.classList.add('camping');
+  if (first) {
+    try { CV.stage = CampStage.create(v.querySelector('.campcv'), { resolvePic: campPic, quality: campQ(), reduceMotion: reduceMotion.matches, loadRectLib: campLoadRect }); }
+    catch { v.hidden = true; document.body.classList.remove('camping'); toast('This device can\'t draw the camp (no WebGL).'); return; }
+    CV.stage.onQuality(() => campSelBox());
+  }
+  const was = CV.id; CV.id = id; CV.sel = CV.lsel = null; CV.edit = !!edit && isHost();
+  v.querySelector('.campeditbtn').hidden = !isHost();
+  CV.stage.setReduceMotion(reduceMotion.matches);
+  campViewSync(was === id ? 'keep' : 'fade');
+  campDrawer();
+}
+function closeCampView() {
+  const v = $('#campView'); if (!v) return;
+  for (const id of [...campPending.keys()]) campWriteNow(id);
+  v.hidden = true; document.body.classList.remove('camping');
+  CV.id = null; CV.sel = CV.lsel = null; CV.edit = false; CV.drag = null;
+  if (CV.stage) { CV.stage.dispose(); CV.stage = null; }
+}
+// the stage takes a copy of the camp's set (it keeps pieces it already has and only loads new pictures)
+function campViewSync(how = 'keep') {
+  const c = CAMPSITES.get(CV.id); if (!c || !CV.stage) return;
+  CV.set = JSON.parse(JSON.stringify(c.set));
+  CV.stage.setSet(CV.set, how === 'fade' ? 'fade' : undefined);
+  const v = $('#campView'); v.querySelector('.campname').textContent = c.name;
+  if (CV.sel && !CV.set.pieces.some(p => p.id === CV.sel)) CV.sel = null;
+  if (CV.lsel && !CV.set.lights.some(l => l.id === CV.lsel)) CV.lsel = null;
+  campSelBox(); campLightMarks();
+  const a = document.activeElement, busy = a && a.closest && a.closest('.campdraw') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
+  if (CV.edit && !CV.drag && !busy) campDrawerBody();
+}
+const campCur = () => CAMPSITES.get(CV.id);
+const campPiece = id => (campCur() ? campCur().set.pieces.find(p => p.id === id) : null);
+const campLight = id => (campCur() ? campCur().set.lights.find(l => l.id === id) : null);
+// change the camp: patch the stored set, redraw the stage, write a moment later
+function campEdit(fn, how) {
+  const c = campCur(); if (!c || !isHost()) return;
+  const before = campPicsOf(c);
+  fn(c.set, c); c.set = sanitizeCampSet(c.set);
+  campViewSync(how); campSoon(c.id);
+  const after = campPicsOf(c), gone = [...before].filter(p => !after.has(p)); if (gone.length) campPicDrop(gone);
+}
+
+/* ---- picking, dragging and sizing on the stage ---- */
+function campPointer(cv) {
+  cv.addEventListener('pointerdown', e => {
+    if (!CV.stage || !CV.edit || e.button > 0) return;
+    const hit = CV.stage.pick(e.clientX, e.clientY, 'pieces');
+    CV.lsel = null;
+    if (!hit) { CV.sel = null; campSelBox(); campLightMarks(); campDrawerBody(); return; }
+    const p = campPiece(hit.id); if (!p) return;
+    CV.sel = p.id; if (CV.tab !== 'look') CV.tab = 'sel';
+    const at = CV.stage.planeAt(e.clientX, e.clientY, p.d) || { x: p.x, y: p.y };
+    CV.drag = { id: p.id, dx: p.x - at.x, dy: p.y - at.y, x: p.x, y: p.y, moved: false, pid: e.pointerId };
+    cv.setPointerCapture(e.pointerId); CV.stage.setDragging(p.id);
+    campSelBox(); campDrawerBody(); e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!CV.stage) return;
+    if (!CV.drag) { if (!CV.edit && e.pointerType === 'mouse') { const r = cv.getBoundingClientRect(); CV.stage.lean((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } return; }
+    const p = campPiece(CV.drag.id); if (!p) return;
+    const at = CV.stage.planeAt(e.clientX, e.clientY, p.d); if (!at) return;
+    let x = Math.max(-40, Math.min(40, at.x + CV.drag.dx)), y = Math.max(-4, Math.min(20, at.y + CV.drag.dy));
+    if (Math.abs(y) < 0.15) y = 0;                       // pieces snap back onto the floor
+    if (Math.abs(x - CV.drag.x) + Math.abs(y - CV.drag.y) > 0.02) CV.drag.moved = true;
+    CV.drag.x = x; CV.drag.y = y;
+    CV.stage.movePiece(p.id, { x, y }); campSelBox();
+  });
+  const end = () => {
+    if (!CV.drag) return;
+    const d = CV.drag; CV.drag = null; CV.stage && CV.stage.setDragging(null);
+    if (d.moved) campEdit(s => { const p = s.pieces.find(q => q.id === d.id); if (p) { p.x = +d.x.toFixed(2); p.y = +d.y.toFixed(2); } });
+  };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  // the wheel sizes the picked piece; with Shift it moves it nearer or further
+  cv.addEventListener('wheel', e => {
+    if (!CV.edit || !CV.sel) return;
+    e.preventDefault();
+    const dir = e.deltaY < 0 ? 1 : -1;
+    campEdit(s => { const p = s.pieces.find(q => q.id === CV.sel); if (!p) return; if (e.shiftKey) p.d = campSnapDepth(p.d + dir * 0.4); else p.h = +(p.h * (dir > 0 ? 1.08 : 1 / 1.08)).toFixed(2); });
+  }, { passive: false });
+}
+// depth snaps to a layer when it comes within 0.6 of one
+function campSnapDepth(d) { for (const [, z] of CampStage.BANDS) if (Math.abs(d - z) < 0.6) return z; return +(+d).toFixed(2); }
+function campKeys(e) {
+  if (!CV.edit || !CV.sel || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const step = e.shiftKey ? 1 : 0.2;
+  const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+  if (mv) { e.preventDefault(); campEdit(s => { const p = s.pieces.find(q => q.id === CV.sel); if (p) { p.x += mv[0]; p.y = Math.max(0, p.y + mv[1]); } }); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); campRemovePiece(CV.sel); }
+}
+// the picked piece gets a dashed frame (a page element, so the stage needs no extra drawing)
+function campSelBox() {
+  const v = $('#campView'); if (!v) return;
+  const box = v.querySelector('.campsel'), pos = CV.edit && CV.sel && CV.stage ? CV.stage.piecePos(CV.sel) : null;
+  if (!pos) { box.hidden = true; return; }
+  const a = CV.stage.project(pos.x - pos.w / 2, pos.y, pos.d), b = CV.stage.project(pos.x + pos.w / 2, pos.y + pos.h, pos.d);
+  if (!a.on || !b.on) { box.hidden = true; return; }
+  Object.assign(box.style, { left: Math.min(a.x, b.x) + 'px', top: Math.min(a.y, b.y) + 'px', width: Math.abs(b.x - a.x) + 'px', height: Math.abs(b.y - a.y) + 'px' });
+  box.hidden = false;
+}
+// free lights show as round handles while editing; drag one to move it (a spot's aim has a second handle)
+function campLightMarks() {
+  const v = $('#campView'); if (!v) return;
+  const box = v.querySelector('.camplights'); box.replaceChildren();
+  const c = campCur(); if (!c || !CV.edit || !CV.stage) return;
+  for (const l of c.set.lights) {
+    const mk = (kind, x, y, d) => {
+      const at = CV.stage.project(x, y, d); if (!at.on) return;
+      const b = el('button', 'camplight' + (kind === 'aim' ? ' aim' : '') + (CV.lsel === l.id ? ' on' : '')); b.type = 'button';
+      b.style.left = at.x + 'px'; b.style.top = at.y + 'px'; b.style.setProperty('--lc', l.color);
+      b.setAttribute('aria-label', kind === 'aim' ? 'Where the spotlight points' : `${l.t === 'spot' ? 'Spotlight' : l.t === 'rect' ? 'Window light' : 'Light'}: select or drag`);
+      b.innerHTML = icon(kind === 'aim' ? 'eye-target' : 'sun');
+      b.onpointerdown = e => {
+        e.preventDefault(); e.stopPropagation(); b.setPointerCapture(e.pointerId);
+        CV.lsel = l.id; CV.sel = null; CV.tab = 'lights'; campSelBox(); campDrawerBody();
+        let last = null; CV.drag = { light: l.id };
+        b.onpointercancel = () => { b.onpointermove = b.onpointerup = b.onpointercancel = null; CV.drag = null; campLightMarks(); };
+        b.onpointermove = m => { const p = CV.stage.planeAt(m.clientX, m.clientY, kind === 'aim' ? l.ad : l.d); if (!p) return; last = p; b.style.left = m.clientX + 'px'; b.style.top = m.clientY + 'px'; };
+        b.onpointerup = () => { b.onpointermove = b.onpointerup = b.onpointercancel = null; CV.drag = null; if (last) campEdit(s => { const q = s.lights.find(z => z.id === l.id); if (!q) return; if (kind === 'aim') { q.ax = last.x; q.ay = last.y; } else { q.x = last.x; q.y = last.y; } }); else campLightMarks(); };
+      };
+      box.append(b);
+    };
+    mk('light', l.x, l.y, l.d);
+    if (l.t === 'spot') mk('aim', l.ax, l.ay, l.ad);
+  }
+}
+addEventListener('resize', () => { if (CV.stage) requestAnimationFrame(() => { campSelBox(); campLightMarks(); }); });
+
+/* ---- the Edit set drawer: Pieces, Selected, Lights, Look ---- */
+function campDrawer() {
+  const v = $('#campView'); if (!v) return;
+  const d = v.querySelector('.campdraw'), on = CV.edit && isHost();
+  d.hidden = !on; v.classList.toggle('editing', on);
+  v.querySelector('.campeditbtn').setAttribute('aria-pressed', String(on));
+  if (!on) { CV.sel = CV.lsel = null; }
+  campSelBox(); campLightMarks();
+  requestAnimationFrame(() => requestAnimationFrame(() => { campSelBox(); campLightMarks(); }));   // on phones the stage shrinks above the drawer
+  if (on) campDrawerBody();
+}
+const campThumbs = new Map();
+function campThumb(id) {
+  if (campThumbs.has(id)) return campThumbs.get(id);
+  const c = document.createElement('canvas'); c.width = 72; c.height = 56; c.className = 'campthumb';
+  const draw = im => { if (!im) return; const g = c.getContext('2d'), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.min(72 / iw, 56 / ih); g.drawImage(im, (72 - iw * k) / 2, (56 - ih * k) / 2, iw * k, ih * k); };
+  Promise.resolve(campPic(id)).then(draw);
+  campThumbs.set(id, c); return c;
+}
+function campDrawerBody() {
+  const v = $('#campView'); if (!v || !CV.edit) return;
+  const d = v.querySelector('.campdraw'), c = campCur(); if (!c) return;
+  const keep = d.querySelector('.campbody'), top = keep ? keep.scrollTop : 0;
+  d.replaceChildren();
+  const btn = (txt, ic, fn, cls) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; if (ic) b.innerHTML = icon(ic); b.append(txt); b.onclick = fn; return b; };
+  const tabs = el('div', 'camptabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Edit set sections');
+  for (const [k, l, ic] of [['pieces', 'Pieces', 'wood-frame'], ['sel', 'Selected', 'pencil'], ['lights', 'Lights', 'sun'], ['look', 'Look', 'palette']]) {
+    const b = el('button', 'ctab'); b.type = 'button'; b.innerHTML = icon(ic); b.append(l); b.setAttribute('aria-pressed', String(CV.tab === k)); b.onclick = () => { CV.tab = k; campDrawerBody(); }; tabs.append(b);
+  }
+  const head = el('div', 'camphead'); head.append(el('b', '', 'Edit set'), el('span', 'grow'));
+  const x = el('button', 'icon-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Close Edit set'); x.title = 'Close Edit set'; x.innerHTML = X_SVG; x.onclick = () => { CV.edit = false; campDrawer(); }; head.append(x);
+  const body = el('div', 'campbody');
+  d.append(head, tabs, body);
+  const row = (label, input) => { const l = el('label', 'camprow'); l.append(el('span', '', label), input); return l; };
+  const range = (min, max, step, val, fn, label) => { const i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = val; i.setAttribute('aria-label', label); i.oninput = () => fn(+i.value, false); i.onchange = () => fn(+i.value, true); return i; };
+  const select = (opts, val, fn, label) => { const s = el('select', 'ssel'); for (const [k, t] of opts) { const o = el('option', '', t); o.value = k; s.append(o); } s.value = val; s.setAttribute('aria-label', label); s.onchange = () => fn(s.value); return s; };
+  const color = (val, fn, label) => { const i = el('input'); i.type = 'color'; i.value = val; i.setAttribute('aria-label', label); i.onchange = () => fn(i.value); return i; };
+  const bandOpts = CampStage.BANDS.filter(b => b[0] !== 'backdrop').map(([k]) => [k, { far: 'Far', middle: 'Middle', stage: 'Stage (where characters stand)', front: 'Front' }[k]]);
+
+  if (CV.tab === 'pieces') {
+    body.append(el('p', 'hint', matchMedia('(pointer: coarse)').matches ? 'Tap a piece to add it, then drag it on the stage. Size and depth are under Selected.' : 'Click a piece to add it. Drag pieces on the stage; the wheel sizes the picked one, Shift + wheel moves it nearer or further.'));
+    const grid = el('div', 'campgrid');
+    for (const it of CampPack.list()) {
+      const b = el('button', 'camppick'); b.type = 'button'; b.title = it.back ? `${it.name} (backdrop)` : it.name; b.setAttribute('aria-label', b.title);
+      b.append(campThumb(it.id), el('span', '', it.name));
+      b.onclick = () => campAddPiece(it.id, it.back ? 'backdrop' : it.band, it.h);
+      grid.append(b);
+    }
+    body.append(grid, el('div', 'sec-label', 'Your own pictures'));
+    const up = el('input'); up.type = 'file'; up.accept = 'image/png,image/webp,image/jpeg,image/gif'; up.hidden = true;
+    const asBack = el('input'); asBack.type = 'checkbox';
+    up.onchange = async () => {
+      const f = up.files && up.files[0]; up.value = ''; if (!f) return;
+      if (f.size > 25e6) { toast('That file is too large.'); return; }
+      const url = URL.createObjectURL(f), im = await loadImg(url); URL.revokeObjectURL(url);
+      if (!im) { toast('That file isn\'t a picture this browser can read.'); return; }
+      const back = asBack.checked, id = await campPicPut(campShrink(im, back ? 1600 : 900, back)); if (!id) return;
+      campAddPiece(id, back ? 'backdrop' : 'stage', back ? 0 : 1.8);
+      toast(back ? 'Backdrop set.' : 'Picture added to the stage.');
+    };
+    const bl = el('label', 'sck'); bl.append(asBack, el('span', '', 'Use the upload as the backdrop'));
+    body.append(HB.el('div', 'sysrow', btn('Upload a picture…', 'photo-camera', () => up.click()), btn('Draw a piece…', 'paint-brush', () => campDraw())), bl, up,
+      el('p', 'hint', 'Pictures with a transparent background look best. Everyone at the table sees what you add.'));
+  }
+  if (CV.tab === 'sel') {
+    const p = CV.sel && c.set.pieces.find(q => q.id === CV.sel);
+    if (!p) {
+      body.append(el('p', 'hint', 'Pick a piece on the stage, or from this list.'));
+      const list = el('div', 'camplist');
+      for (const q of c.set.pieces) { const b = el('button', 'camplistitem'); b.type = 'button'; b.append(campThumb(q.pic), el('span', '', campPicName(q.pic))); b.onclick = () => { CV.sel = q.id; campSelBox(); campDrawerBody(); }; list.append(b); }
+      if (!c.set.pieces.length) list.append(el('p', 'hint', 'The set is empty. Add pieces from Pieces.'));
+      body.append(list);
+    } else {
+      const set = (fn, now) => { if (now === false) { const q = { ...p }; fn(q); CV.stage.movePiece(p.id, q); campSelBox(); return; } campEdit(s => { const q = s.pieces.find(z => z.id === p.id); if (q) fn(q); }); };
+      const head2 = el('div', 'campselhead'); head2.append(campThumb(p.pic), el('b', '', campPicName(p.pic)));
+      body.append(head2);
+      body.append(row('Size', range(-1.6, 3.4, 0.01, Math.log(p.h), (v, now) => set(q => { q.h = +Math.exp(v).toFixed(2); }, now), 'Size')));
+      const band = CampStage.nearestBand(p.d);
+      body.append(row('Layer', select(bandOpts, band === 'backdrop' ? 'far' : band, k => set(q => { q.d = CampStage.BAND_Z[k]; }), 'Layer')));
+      body.append(row('Depth', range(-16, 5, 0.05, p.d, (v, now) => set(q => { q.d = now === false ? v : campSnapDepth(v); }, now), 'Depth, from far to near')));
+      body.append(row('Lift', range(0, 10, 0.05, p.y, (v, now) => set(q => { q.y = v; }, now), 'Height above the floor')));
+      const fl = el('label', 'sck'), fi = el('input'); fi.type = 'checkbox'; fi.checked = p.flip; fi.onchange = () => set(q => { q.flip = fi.checked; }); fl.append(fi, el('span', '', 'Mirror'));
+      const sh = el('label', 'sck'), si = el('input'); si.type = 'checkbox'; si.checked = p.dof === 'sharp'; si.onchange = () => set(q => { q.dof = si.checked ? 'sharp' : 'auto'; }); sh.append(si, el('span', '', 'Always sharp'));
+      body.append(HB.el('div', 'sysrow', fl, sh));
+      if (p.light) {
+        const k = CampStage.LIGHT_KINDS[p.light.kind];
+        body.append(el('div', 'sec-label', 'Its light'),
+          row('Colour', color(p.light.color || k.color, val => set(q => { q.light = { ...q.light, color: val }; }), 'Light colour')),
+          row('Brightness', range(0, 8, 0.1, p.light.power ?? k.power, v => set(q => { q.light = { ...q.light, power: v }; }), 'Brightness')),
+          row('Reach', range(1, 30, 0.5, p.light.reach ?? k.reach, v => set(q => { q.light = { ...q.light, reach: v }; }), 'Reach')));
+      }
+      body.append(HB.el('div', 'sysrow', btn('Duplicate', 'select', () => campEdit(s => { if (s.pieces.length >= CAMP_MAX.pieces) { toast(`A set holds up to ${CAMP_MAX.pieces} pieces.`); return; } const n = { ...JSON.parse(JSON.stringify(p)), id: 'p' + newId(), x: p.x + 1 }; s.pieces.push(n); CV.sel = n.id; })),
+        btn('Remove', 'trash-can', () => campRemovePiece(p.id), 'danger'), btn('Done', 'select', () => { CV.sel = null; campSelBox(); campDrawerBody(); }, 'ghost')));
+      body.append(el('p', 'hint', 'Arrow keys move the picked piece; Delete removes it.'));
+    }
+  }
+  if (CV.tab === 'lights') {
+    body.append(el('p', 'hint', 'Lit pieces (campfire, torch, lantern, candle, window) bring their own light. Add free lights here and drag their handles on the stage.'));
+    const add = t => campEdit(s => { if (s.lights.length >= CAMP_MAX.lights) { toast(`A set holds up to ${CAMP_MAX.lights} free lights.`); return; } const l = { id: 'l' + newId(), t, x: 0, y: t === 'rect' ? 2.4 : 3, d: t === 'rect' ? -6 : 0, color: t === 'rect' ? '#bcd0ff' : '#ffcf8a', power: t === 'spot' ? 2.4 : 1.5, reach: 9, ax: 0, ay: 0, ad: 0, angle: 30, w: 2.4, h: 1.6 }; s.lights.push(l); CV.lsel = l.id; CV.sel = null; });
+    body.append(HB.el('div', 'sysrow', btn('Point light', 'sun', () => add('point')), btn('Spotlight', 'eye-target', () => add('spot')), btn('Window light', 'wood-frame', () => add('rect'))));
+    const l = CV.lsel && c.set.lights.find(q => q.id === CV.lsel);
+    const list = el('div', 'camplist');
+    c.set.lights.forEach((q, i) => { const b = el('button', 'camplistitem' + (q === l ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(q === l)); const dot = el('i', 'campdot'); dot.style.background = q.color; b.append(dot, el('span', '', `${q.t === 'spot' ? 'Spotlight' : q.t === 'rect' ? 'Window light' : 'Point light'} ${i + 1}`)); b.onclick = () => { CV.lsel = q.id; campLightMarks(); campDrawerBody(); }; list.append(b); });
+    body.append(list);
+    if (l) {
+      const set = fn => campEdit(s => { const q = s.lights.find(z => z.id === l.id); if (q) fn(q); });
+      body.append(el('div', 'sec-label', 'Picked light'),
+        row('Colour', color(l.color, val => set(q => { q.color = val; }), 'Light colour')),
+        row('Brightness', range(0, 8, 0.1, l.power, v => set(q => { q.power = v; }), 'Brightness')),
+        row('Reach', range(1, 30, 0.5, l.reach, v => set(q => { q.reach = v; }), 'Reach')),
+        row('Flicker', range(0, 1, 0.05, l.flicker, v => set(q => { q.flicker = v; }), 'Flicker')),
+        row('Depth', range(-16, 5, 0.1, l.d, v => set(q => { q.d = v; if (q.t === 'spot') q.ad = Math.min(q.ad, 5); }), 'Depth, from far to near')));
+      if (l.t === 'spot') body.append(row('Cone', range(5, 80, 1, l.angle, v => set(q => { q.angle = v; }), 'Cone width')));
+      if (l.t === 'rect') body.append(row('Width', range(0.2, 12, 0.1, l.w, v => set(q => { q.w = v; }), 'Width')), row('Height', range(0.2, 12, 0.1, l.h, v => set(q => { q.h = v; }), 'Height')));
+      body.append(HB.el('div', 'sysrow', btn('Remove the light', 'trash-can', () => campEdit(s => { s.lights = s.lights.filter(z => z.id !== l.id); CV.lsel = null; }), 'danger')));
+    }
+  }
+  if (CV.tab === 'look') {
+    const s = c.set;
+    const nm = el('input'); nm.value = c.name; nm.maxLength = 40; nm.setAttribute('aria-label', 'Camp name');
+    nm.onchange = () => { const v2 = nm.value.trim(); if (!v2) { nm.value = c.name; return; } c.name = clampStr(v2, 40); $('#campView .campname').textContent = c.name; campSoon(c.id, 300); };
+    body.append(row('Name', nm));
+    body.append(row('Mood', select(Object.entries(CampStage.MOODS).map(([k, m]) => [k, m.label]), s.mood, k => campEdit(t => { t.mood = k; }), 'Mood')));
+    const backs = [['', 'None'], ...CampPack.list().filter(x => x.back).map(x => [x.id, x.name]), ...[...new Set(CAMPSITES.size ? [...CAMPSITES.values()].map(o => o.set.backdrop) : [])].filter(b => b && b.startsWith('up:')).map((b, i) => [b, `Your picture ${i + 1}`])];
+    body.append(row('Backdrop', select(backs, s.backdrop || '', k => campEdit(t => { t.backdrop = k || null; }), 'Backdrop')));
+    body.append(row('Floor', color(s.floor, val => campEdit(t => { t.floor = val; }), 'Floor colour')));
+    const tintSel = s.tintName ? s.tintName : s.tint ? 'custom' : '';
+    body.append(row('Tint', select([['', 'Mood default'], ...Object.entries(CampStage.TINTS).map(([k, t]) => [k, t.label]), ['custom', 'Own colour']], tintSel, k => campEdit(t => {
+      if (!k) { t.tint = null; t.tintName = ''; } else if (k === 'custom') { t.tint = { c: (t.tint && t.tint.c) || '#ffae5c', s: (t.tint && t.tint.s) || 0.25, b: 0, sat: 0 }; t.tintName = ''; } else { const p = CampStage.TINTS[k]; t.tint = { c: p.c, s: p.s, b: p.b, sat: p.sat }; t.tintName = k; }
+    }), 'Tint')));
+    if (s.tint) {
+      if (!s.tintName) body.append(row('Tint colour', color(s.tint.c, val => campEdit(t => { t.tint = { ...t.tint, c: val }; }), 'Tint colour')));
+      body.append(row('Tint strength', range(0, 1, 0.01, s.tint.s, v => campEdit(t => { t.tint = { ...t.tint, s: v }; }), 'Tint strength')));
+    }
+    body.append(row('Focus', select(bandOpts, s.dof.focus === 'backdrop' ? 'far' : s.dof.focus, k => campEdit(t => { t.dof = { ...t.dof, focus: k }; }), 'Focus on layer')));
+    body.append(row('Blur', range(0, 1, 0.05, s.dof.amt, v => campEdit(t => { t.dof = { ...t.dof, amt: v }; }), 'Blur strength outside the focus')));
+    body.append(el('p', 'hint', CV.stage && CV.stage.tier === 'light' ? 'Light quality: fewer blur steps and no shadows on this device.' : 'Full quality: soft shadows and depth blur.'));
+  }
+  body.scrollTop = top;
+}
+function campPicName(id) { if (id.startsWith('pack:')) return CampPack.NAMES[id.slice(5)] || 'Piece'; return 'Your picture'; }
+function campAddPiece(pic, band, h) {
+  campEdit(s => {
+    if (band === 'backdrop') { s.backdrop = pic; return; }
+    if (s.pieces.length >= CAMP_MAX.pieces) { toast(`A set holds up to ${CAMP_MAX.pieces} pieces.`); return; }
+    const kind = pic.startsWith('pack:') ? CampPack.list().find(x => x.id === pic) : null;
+    const p = { id: 'p' + newId(), pic, x: +((Math.random() - 0.5) * 3).toFixed(2), y: 0, d: CampStage.BAND_Z[band] ?? 0, h: h || 2, flip: false, dof: 'auto' };
+    if (kind && kind.light) p.light = { kind: kind.light };
+    s.pieces.push(p); CV.sel = p.id;
+  });
+  if (pic.startsWith('up:') && !(campCur() && campPicsOf(campCur()).has(pic))) campPicDrop([pic]);   // refused (piece limit) or the view closed meanwhile
+  CV.tab = 'sel'; campDrawerBody();
+}
+function campRemovePiece(id) { campEdit(s => { s.pieces = s.pieces.filter(p => p.id !== id); }); if (CV.sel === id) CV.sel = null; campSelBox(); campDrawerBody(); }
+
+/* ---- Draw a piece: a small paint canvas, cut to what was painted ---- */
+function campDraw() {
+  const dlg = el('div', 'campdrawdlg'); dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-label', 'Draw a piece'); dlg.setAttribute('aria-modal', 'true');
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; cv.className = 'camppaint'; cv.setAttribute('aria-label', 'Drawing area');
+  const g = cv.getContext('2d'); g.lineCap = g.lineJoin = 'round';
+  let col = '#6a4a2c', size = 18, erase = false, last = null;
+  const ci = el('input'); ci.type = 'color'; ci.value = col; ci.setAttribute('aria-label', 'Brush colour'); ci.oninput = () => { col = ci.value; erase = false; er.setAttribute('aria-pressed', 'false'); };
+  const si = el('input'); si.type = 'range'; si.min = 2; si.max = 80; si.value = size; si.setAttribute('aria-label', 'Brush size'); si.oninput = () => { size = +si.value; };
+  const er = el('button', 'btn small'); er.type = 'button'; er.innerHTML = icon('broom'); er.append('Eraser'); er.setAttribute('aria-pressed', 'false'); er.onclick = () => { erase = !erase; er.setAttribute('aria-pressed', String(erase)); };
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 512 / r.width, (e.clientY - r.top) * 512 / r.height]; };
+  const stroke = (a, b) => { g.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; g.strokeStyle = col; g.lineWidth = size; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = at(e); stroke(last, [last[0] + 0.01, last[1]]); e.preventDefault(); };
+  cv.onpointermove = e => { if (!last) return; const p = at(e); stroke(last, p); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; };
+  const close = () => { dlg.remove(); document.removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc, true);
+  const b = (t, ic, fn, cls) => { const x = el('button', 'btn small ' + (cls || '')); x.type = 'button'; if (ic) x.innerHTML = icon(ic); x.append(t); x.onclick = fn; return x; };
+  const box = el('div', 'campdrawbox');
+  box.append(HB.el('div', 'camphead', el('b', '', 'Draw a piece'), el('span', 'grow')), cv,
+    HB.el('div', 'sysrow', ci, si, er, b('Clear', 'trash-can', () => g.clearRect(0, 0, 512, 512), 'ghost')),
+    HB.el('div', 'sysrow', b('Cancel', 'exit-door', close, 'ghost'), el('span', 'grow'), b('Add to the set', 'sparkles', async () => {
+      const t = campTrim(cv); if (!t) { toast('Draw something first.'); return; }
+      const id = await campPicPut(campShrink(t, 700, false)); if (!id) return;
+      close(); campAddPiece(id, 'stage', Math.max(0.4, Math.min(4, t.height / 512 * 3)));
+    }, 'primary')));
+  dlg.append(box); $('#campView').append(dlg); si.focus();
+}
+
+/* ---- the GM's Camp tab ---- */
+function renderCampTab(p) {
+  const btn = (t, fn, cls, ic) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; b.innerHTML = icon(ic); b.append(t); b.onclick = fn; return b; };
+  p.append(el('div', 'sec-label', 'Camps'), el('p', 'hint pophint', 'A camp is a side-on stage for resting, talking and travelling. Build its set here; players see it once you take the party to camp.'));
+  const list = el('div', 'grplist');
+  for (const c of [...CAMPSITES.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const r = el('div', 'grpitem'); r.append(el('b', '', c.name), el('span', 'grow'),
+      btn('Open', () => { closePop(); openCampView(c.id, false); }, '', 'flame'), btn('Edit set', () => { closePop(); openCampView(c.id, true); }, 'ghost', 'paint-brush'),
+      btn('Delete', () => { if (confirm(`Delete the camp "${c.name}" and its own pictures?`)) campDelete(c.id); }, 'ghost', 'trash-can'));
+    list.append(r);
+  }
+  if (!CAMPSITES.size) list.append(el('p', 'hint pophint', 'No camps yet.'));
+  p.append(list);
+  const starters = CampPack.starterSets(), sel = el('select', 'ssel'); sel.setAttribute('aria-label', 'Start the new camp from');
+  for (const [k, s] of [...Object.entries(starters), ['empty', { name: 'An empty stage' }]]) { const o = el('option', '', s.name); o.value = k; sel.append(o); }
+  p.append(el('div', 'sec-label', 'New camp'), HB.el('div', 'sysrow', sel, btn('Create', () => {
+    const s = starters[sel.value], id = campCreate(s ? s.name : 'Camp', s ? { ...s, pieces: s.pieces.map(x => ({ ...x, id: 'p' + newId() })) } : { mood: 'night', pieces: [], lights: [] });
+    if (id) { closePop(); openCampView(id, true); }
+  }, 'primary', 'sparkles')));
+}
+// restoring a backup: its camps replace the table's own (older backups have none and leave the camps alone)
+async function campRestore(o) {
+  if (!Array.isArray(o.campsites)) return;
+  if (CV.id) closeCampView();
+  const old = [...CAMPSITES.values()];
+  for (const c of old) campDelete(c.id, true);
+  const pics = o.campsitePics && typeof o.campsitePics === 'object' ? o.campsitePics : {}, map = {};
+  // a picture this table still has keeps its id; only missing ones are uploaded again
+  for (const [id, src] of Object.entries(pics).slice(0, 60)) if (id.startsWith('up:') && CAMP_PIC_RE.test(id) && typeof src === 'string' && !(await campPicSrc(id))) { const n = await campPicPut(src); if (n) map[id] = n; }
+  for (const c of o.campsites.slice(0, CAMP_MAX.camps)) {
+    if (!c || typeof c !== 'object') continue;
+    const set = JSON.parse(JSON.stringify(c.set || {})), fix = p => map[p] || p;
+    if (set.backdrop) set.backdrop = fix(set.backdrop);
+    if (Array.isArray(set.pieces)) for (const p of set.pieces) if (p) p.pic = fix(p.pic);
+    const id = /^[\w-]{1,40}$/.test(c.id) ? c.id : 'c' + newId(), x = sanitizeCampsite(id, { ...c, set });
+    if (x) { CAMPSITES.set(id, x); campWriteNow(id); }
+  }
+  for (const c of old) campPicSweep(c);
+  campListsRefresh();
+}
+/* ---------------- CAMP END ---------------- */
 
 /* walls and lights on the board: shown while building the scene; doors to everyone */
 function drawBuilderShape(s) {
@@ -18430,7 +19020,7 @@ function sanitizeHandout(id, d) {
   return { id, title: clampStr(d.title || 'Handout', 60), text: String(d.text || '').slice(0, 4000), img, to: d.to === 'all' ? 'all' : (Array.isArray(d.to) ? d.to.filter(x => typeof x === 'string').slice(0, 30) : []), by: String(d.by || ''), ts: fin(d.ts) ? d.ts : 0 };
 }
 function subscribeHandouts() {
-  subscribeEncounters(); subscribeCards();
+  subscribeEncounters(); subscribeCards(); subscribeCampsites();
   HAND.clear();
   if (!shared()) return;
   let first = true;

@@ -166,7 +166,7 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 
 ### Camp build steps
 - [x] Stage renderer: layers, side-on camera with small parallax, moods, tint pass, DoF texture levels, quality tiers (rebuild the prototype first, then move into the page)
-- [ ] Sets: data model, starter pack and starter sets, Edit set drawer (pack / upload / draw), placing, sizing, depth snapping, lights (point / spot / rectangle)
+- [x] Sets: data model, starter pack and starter sets, Edit set drawer (pack / upload / draw), placing, sizing, depth snapping, lights (point / spot / rectangle)
 - [ ] Characters: Camp picture on the sheet, fallbacks, cut-out step (wand, brushes, optional model — check licence), fitting
 - [ ] Camp scenes: Go to camp / Back to the map, several camps, link camp to map scene, crossfade
 - [ ] Arrangement and sync: walk-on in seat order, player drag in the stage band, GM moves anything, per-person docs
