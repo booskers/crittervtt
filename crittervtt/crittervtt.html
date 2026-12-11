@@ -2218,7 +2218,32 @@ body.camping #dice3d{z-index:4}
 body:not(.mob) .campview{right:404px}
 .campview.campin{animation:campin 1s ease both}.campview.campout{animation:campout 1s ease both;pointer-events:none}
 @keyframes campin{from{opacity:0}}@keyframes campout{to{opacity:0}}
-.campswitch{max-width:40vw}
+.campbar .campeditinfo{font-size:13px;color:var(--muted)}
+.campview.campedit .campbar{background:var(--accent-soft);color:var(--accent-text)}
+.campview.campedit .campbar .campeditinfo{color:inherit;font-weight:600}
+.campmore,.campbar .campmore[hidden]{display:none}
+.ctab.campbtn.sent{animation:campping 1s ease 3;background:var(--accent-soft);color:var(--accent-text)}
+@keyframes campping{50%{box-shadow:0 0 0 4px var(--accent-soft)}}
+@media (prefers-reduced-motion:reduce){.ctab.campbtn.sent{animation:none}}
+.campbanner{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:8px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.campslist .campitem{cursor:default}
+.campslist .campbtns{padding:0 8px;align-items:center}
+.campslist .campbtns .icon-btn{margin-left:auto}
+.campslist .campitem.newc{align-content:start;padding:10px;gap:8px;border:2px dashed var(--line,var(--muted));background:transparent}
+.campslist .campitem.newc>svg{width:28px;height:28px;color:var(--muted)}
+.campherenow{font-size:12px;color:var(--accent-text);align-self:center}
+.campthumbbig{width:100%;height:100%;object-fit:cover;display:block}
+.campswin .fwbody{min-width:min(520px,92vw)}
+.peoplerow{display:flex;align-items:center;gap:6px;padding:4px 0}
+.peoplelist{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:min(40vh,320px);overflow:auto}
+.peoplelist .btn{justify-content:flex-start}
+.cmbadge{margin-left:6px;font-style:normal;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text)}
+.cmbadge:empty{display:none}
+body.mob .campbar .campdesk{display:none}
+body.mob .campbar .campmore:not([hidden]){display:inline-flex}
+body.mob .campbar .btn,body.mob .campswin .btn,body.mob .peoplewin .btn{min-height:44px}
+body.mob .campbar .campq{display:none}
+body.mob .campswin.fwin,body.mob .peoplewin.fwin{left:0!important;top:0!important;right:0;bottom:0;width:100vw!important;height:100%!important;max-width:none;border-radius:0}
 body.mob .campbar{margin-left:64px;min-height:46px}
 .campcutdlg{position:fixed;z-index:9000}
 .campcutbox{box-sizing:border-box;width:min(560px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
@@ -4430,7 +4455,7 @@ function renderChatBar() {
   // GM tools: only for the lobby owner and co-owners
   if (isHost()) {
     const gb = el('button', 'ctab gmbtn'); gb.type = 'button'; gb.innerHTML = icon('wizard-staff'); gb.append(el('span', 'nm', 'GM tools'));
-    gb.title = 'Screen effects, fog, scenes, groups, tables, handouts and roles'; gb.setAttribute('aria-pressed', String(!!($('#gmWin') && !$('#gmWin').hidden)));
+    gb.title = 'Screen effects, fog, scenes, groups, tables, handouts, rests, shortcuts to Camps and Party, and roles'; gb.setAttribute('aria-pressed', String(!!($('#gmWin') && !$('#gmWin').hidden)));
     gb.onclick = () => toggleGmWin(); bar.append(gb);
     const bb = el('button', 'ctab buildbtn'); bb.type = 'button'; bb.innerHTML = icon('trowel'); bb.append(el('span', 'nm', 'Build'));
     bb.title = 'Scene builder: walls, doors, windows and lights'; bb.setAttribute('aria-pressed', String(builderOn()));
@@ -4451,6 +4476,21 @@ function renderChatBar() {
     nb.title = isHost() ? 'Your notes, and your handouts for the players' : 'Your notes, and what the GM shared with you'; nb.setAttribute('aria-pressed', String(!!(winEl('notesWin') && !winEl('notesWin').hidden)));
     nb.onclick = () => openNotes(); bar.append(nb);
   }
+  // Camp and Party: always there for the GM; players see Camp while the party is at one
+  if (mode === 'solo' || S.lobby) {
+    const atCamp = !!CAMPLIVE.id && CAMPSITES.has(CAMPLIVE.id);
+    if (isHost() || atCamp) {
+      const cb = el('button', 'ctab campbtn' + (!isHost() && Date.now() < campPingUntil ? ' sent' : '')); cb.type = 'button'; cb.innerHTML = icon('flame'); cb.append(el('span', 'nm', 'Camp'));
+      if (atCamp) cb.append(el('span', 'ptabdot'));
+      const open = isHost() ? !!(winEl('campsWin') && !winEl('campsWin').hidden) : !!CV.id && !$('#campView').hidden;
+      cb.title = isHost() ? (atCamp ? `The party is at ${CAMPSITES.get(CAMPLIVE.id).name}. Open your camps` : 'Your camps: build them, preview them and send the party') : `The party is at ${CAMPSITES.get(CAMPLIVE.id).name}: go there or back to the map`;
+      cb.setAttribute('aria-pressed', String(open)); cb.onclick = () => campButton(); bar.append(cb);
+    }
+    const pb = el('button', 'ctab partybtn'); pb.type = 'button'; pb.innerHTML = icon('coins'); pb.append(el('span', 'nm', 'Party'));
+    if (!isHost() && SHOP.open) pb.append(el('span', 'upip', 'Open'));
+    pb.title = isHost() ? 'The party purse, the shops and loot' : SHOP.open ? `The ${shopTitle(SHOP.name)} is open: the party purse and the shop` : 'The party purse';
+    pb.setAttribute('aria-pressed', String(!!(winEl('partyWin') && !winEl('partyWin').hidden))); pb.onclick = () => { const w = winEl('partyWin'); if (w && !w.hidden) w.hidden = true; else openParty(); renderChatBar(); }; bar.append(pb);
+  }
   // the owner opens the turn order; players only see it once a fight is running
   if (isHost() || TRN.active) {
     const tb = el('button', 'ctab turnbtn' + (TRN.active ? '' : ' startfight')); tb.type = 'button'; tb.innerHTML = icon('crossed-swords');
@@ -4467,7 +4507,7 @@ function renderChatBar() {
     bar.append(kb);
   }
   // in the order people reach for them: your sheets, notes, the library and music, then the GM's tools after a divider
-  const RANK = { sheetbtn: 0, notesbtn: 1, libbtn: 2, musbtn: 3, gmbtn: 10, buildbtn: 11, turnbtn: 12, trackbtn: 13 };
+  const RANK = { sheetbtn: 0, notesbtn: 1, libbtn: 2, campbtn: 3, partybtn: 3.5, musbtn: 4, gmbtn: 10, buildbtn: 11, turnbtn: 12, trackbtn: 13 };
   const rank = b => { for (const c of b.classList) if (c in RANK) return RANK[c]; return 5; };
   const kids = [...bar.children].sort((a, b) => rank(a) - rank(b));
   kids.forEach(k => { if (!k.getAttribute('aria-label')) { const nm = k.querySelector('.nm'); if (nm) k.setAttribute('aria-label', nm.textContent); } });
@@ -14399,6 +14439,15 @@ function openCritterMenu() {
   const away = notAtTable();
   const item = (ic, label, hint, fn, show = true) => { if (!show) return; const b = el('button', 'cmitem'); b.type = 'button'; b.innerHTML = icon(ic); b.append(HB.el('span', '', el('b', '', label), el('small', '', hint))); b.onclick = () => { closeCritterMenu(); fn(); }; grid.append(b); };
   const svgItem = (svg, label, hint, fn, show = true) => { if (!show) return; const b = el('button', 'cmitem'); b.type = 'button'; b.insertAdjacentHTML('afterbegin', svg); b.append(HB.el('span', '', el('b', '', label), el('small', '', hint))); b.onclick = () => { closeCritterMenu(); fn(); }; grid.append(b); };
+  {
+    const atCamp = !!CAMPLIVE.id && CAMPSITES.has(CAMPLIVE.id), shopOn = !host && SHOP.open;
+    const badge = (b, t) => { if (b) b.append(HB.el('i', 'cmbadge', t)); };
+    if (lobby && (host || atCamp)) { item('flame', 'Camp', host ? 'Your camps, and sending the party' : `The party is at ${CAMPSITES.get(CAMPLIVE.id).name}`, () => { closeCritterMenu(); campButton(); }); }
+    if (lobby) { item('coins', 'Party', host ? 'Purse, shops and loot' : shopOn ? 'The shop is open' : 'The party purse', () => { closeCritterMenu(); openParty(); }); }
+    const last = [...grid.querySelectorAll('.cmitem')].slice(-2);
+    if (lobby && (host || atCamp)) badge(last[0], atCamp ? 'Here' : '');
+    if (lobby && shopOn) badge(last[last.length - 1], 'Open');
+  }
   svgItem($('#saveBtn') ? $('#saveBtn').innerHTML : '', 'Save', `To ${savesHere()} (Ctrl+S)`, saveByHand, host);
   item('open-folder', SAVES && SAVES.kind === 'folder' ? 'Open the saves folder' : 'Choose a saves folder', SAVES && SAVES.kind === 'folder' ? SAVES.label : 'Keep the table\'s saves in a folder', openSaveFolder, host && (desktopSaves() || fsaOk() || (SAVES && SAVES.kind === 'folder')));
   item('cycle', 'Rewind the table', 'Go back to an earlier save', openRewind, host);
@@ -14777,6 +14826,8 @@ const TOUR = [
   { at: '#tools', sec: 'Your character', who: 'all', t: 'Draw and measure', p: 'Draw, write and point things out; measure lines, cones and circles (they light up the tokens inside). Each tool has a key: V selects, P draws, M measures.', try: 'Press M, or pick the ruler, and drag on the board.', done: () => /^m/.test(S.tool || '') },
   { at: '.ctab.notesbtn', sec: 'Your character', who: 'all', t: 'Notes', p: 'Each session gets a tile; type straight in, and every paragraph is its own note. Drag rolls and messages from the chat into your notes, and notes back into the chat. Handouts from the GM land here too.', try: 'Open your notes.', done: () => shown('#notesWin') },
   { at: '.ctab.libbtn', sec: 'Your character', who: 'all', t: 'The Library', p: 'Items, spells, monsters and rules from your table and the SRD. Drag things onto your sheet, or onto the board.' },
+  { at: '.ctab.campbtn', sec: 'Your character', who: 'all', t: 'Camp', p: 'Where the party rests. The GM sends the party to a camp and you find it here while you are there; switch between the camp and the map any time.' },
+  { at: '.ctab.partybtn', sec: 'Your character', who: 'all', t: 'Party', p: 'The party purse, and the shop while the GM has one open. The GM also finds the loot here.' },
   // around the screen
   { at: '.ctab.musbtn', sec: 'Around the screen', who: 'all', t: 'Music', p: 'Your own volume and mute for the table\'s music, and its effects on or off just for you.' },
   { at: '#soundBtn', sec: 'Around the screen', who: 'all', t: 'Settings', p: 'The gear: dice sound, music, your seat (name, token, colour), the Look (light or dark, highlight colour, fonts) and Accessibility (less motion, stronger contrast, a font for dyslexia, keyboard help).', try: 'Open the settings.', done: () => shown('#soundPop') },
@@ -15946,7 +15997,7 @@ function campDelete(id, keepPics) {
   campListsRefresh();
 }
 const campSame = (a, b) => a.name === b.name && a.link === b.link && JSON.stringify(a.set) === JSON.stringify(b.set);
-function campListsRefresh() { const pop = $('#dmPop'); if (pop && !pop.hidden && typeof dmTab !== 'undefined' && dmTab === 'camp' && !(pop.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderDmPop(); }
+function campListsRefresh() { try { renderCamps(); campPeopleRefresh(); } catch {} const pop = $('#dmPop'); if (pop && !pop.hidden && typeof dmTab !== 'undefined' && dmTab === 'camp' && !(pop.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) renderDmPop(); }
 function subscribeCampsites() {
   for (const t of campPending.values()) clearTimeout(t);
   campPending.clear(); closeCampsite(); CAMPSITES.clear(); CAMPPIC.clear(); CAMPSRC.clear(); campsReady = false;
@@ -16066,20 +16117,29 @@ function campViewEl() {
   let v = $('#campView'); if (v) return v;
   v = el('section', 'campview'); v.id = 'campView'; v.hidden = true; v.setAttribute('aria-label', 'Camp');
   v.innerHTML = `<canvas class="campcv" aria-hidden="true"></canvas><div class="campsel" hidden></div><div class="camplights"></div><div class="campfloat" aria-hidden="true"></div>
-<div class="campbar"><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg><b class="campname"></b><select class="ssel campswitch" aria-label="Switch the party to another camp" hidden></select><span class="grow"></span>
-<label class="campq"><span>Quality</span><select class="ssel" aria-label="Camp quality"><option value="auto">Auto</option><option value="full">Full</option><option value="light">Light</option></select></label>
-<button type="button" class="btn small campactbtn" aria-haspopup="true" aria-expanded="false"><svg class="gi" aria-hidden="true"><use href="#gi-meditation"/></svg>Actions</button>
-<button type="button" class="btn small campeditbtn"><svg class="gi" aria-hidden="true"><use href="#gi-paint-brush"/></svg>Edit set</button>
-<button type="button" class="btn small primary campgo" hidden><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg>Take the party here</button>
-<button type="button" class="btn small primary campclose"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Back to the map</button></div>
-<aside class="campdraw" hidden aria-label="Edit set"></aside>`;
+<div class="campbar"><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg><b class="campname"></b><span class="campeditinfo" hidden></span><span class="grow"></span>
+<label class="campq campnorm"><span>Quality</span><select class="ssel" aria-label="Camp quality"><option value="auto">Auto</option><option value="full">Full</option><option value="light">Light</option></select></label>
+<button type="button" class="btn small campnorm campmapbtn"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Map</button>
+<button type="button" class="btn small campnorm campactbtn" aria-haspopup="true" aria-expanded="false"><svg class="gi" aria-hidden="true"><use href="#gi-meditation"/></svg>Actions</button>
+<button type="button" class="btn small campnorm camprestbtn" aria-haspopup="true"><svg class="gi" aria-hidden="true"><use href="#gi-moon"/></svg>Rest</button>
+<button type="button" class="btn small campnorm camppeoplebtn"><svg class="gi" aria-hidden="true"><use href="#gi-meeple-group"/></svg>People</button>
+<button type="button" class="btn small campnorm campdesk campeditbtn"><svg class="gi" aria-hidden="true"><use href="#gi-paint-brush"/></svg>Edit</button>
+<button type="button" class="btn small primary campnorm campgo" hidden><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg>Send the party here</button>
+<button type="button" class="btn small primary campnorm campdesk campclose"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Back to the map</button>
+<button type="button" class="btn small campnorm campmore" aria-haspopup="true" aria-label="More camp actions" title="More"><svg class="gi" aria-hidden="true"><use href="#gi-cog"/></svg>More</button>
+<button type="button" class="btn small primary campdone" hidden><svg class="gi" aria-hidden="true"><use href="#gi-quill"/></svg>Done</button></div>
+<aside class="campdraw" hidden aria-label="Edit camp"></aside>`;
   document.body.append(v);
   const qs = v.querySelector('.campq select'); qs.value = campQ();
   qs.onchange = () => { lsSet('tt.campQ', qs.value); if (CV.stage) CV.stage.setQuality(qs.value); };
   v.querySelector('.campclose').onclick = () => { if (isHost() && CV.id && CV.id === CAMPLIVE.id) campLiveWrite(''); else closeCampsite(); };
   v.querySelector('.campgo').onclick = () => { if (CV.id) campLiveWrite(CV.id); };
-  v.querySelector('.campswitch').onchange = ev => { if (CAMPSITES.has(ev.target.value)) campLiveWrite(ev.target.value); };
-  v.querySelector('.campeditbtn').onclick = () => { CV.edit = !CV.edit; campDrawer(); };
+  v.querySelector('.campmapbtn').onclick = () => closeCampsite();
+  v.querySelector('.campeditbtn').onclick = () => { CV.edit = true; campDrawer(); campBarSync(); };
+  v.querySelector('.campdone').onclick = () => { CV.edit = false; campDrawer(); campBarSync(); };
+  v.querySelector('.camprestbtn').onclick = ev => campRestPop(ev.currentTarget);
+  v.querySelector('.camppeoplebtn').onclick = () => openCampPeople();
+  v.querySelector('.campmore').onclick = ev => campMorePop(ev.currentTarget);
   campWireCv(v.querySelector('.campcv'));
   v.querySelector('.campactbtn').onclick = ev => campActMenu(null, ev.currentTarget);
   v.addEventListener('keydown', campKeys);
@@ -16110,7 +16170,7 @@ function openCampsite(id, edit) {
   v.classList.remove('campout');
   CV.stage.setReduceMotion(reduceMotion.matches);
   campViewSync(was === id ? 'keep' : 'fade');
-  campBarSync(); campDrawer(); campActorsSoon();
+  campBarSync(); campDrawer(); campActorsSoon(); renderChatBar();
 }
 function closeCampsite() {
   const v = $('#campView'); if (!v) return;
@@ -16120,6 +16180,7 @@ function closeCampsite() {
   CV.id = null; CV.sel = CV.lsel = null; CV.edit = false; CV.drag = CV.adrag = null;
   campFloatClear(); if (openPopEl && openPopEl.classList.contains('campmenu')) closePop();
   if (CV.stage) { CV.stage.dispose(); CV.stage = null; }
+  renderChatBar();
 }
 // the stage takes a copy of the camp's set (it keeps pieces it already has and only loads new pictures)
 function campViewSync(how = 'keep') {
@@ -16137,7 +16198,7 @@ function campViewSync(how = 'keep') {
 // campsite: { id, at, last } — id is the camp everyone sees ('' = the map), last the camp used most recently. The GM's
 // "Go to camp" and "Back to the map" each write it once; every page fades over on its own. Players can't open a camp
 // alone and can't leave the party's camp; the GM can preview another camp without taking the party along.
-let CAMPLIVE = { id: '', at: 0, last: '' }, campOutT = 0, campShown = '';
+let CAMPLIVE = { id: '', at: 0, last: '' }, campOutT = 0, campShown = '', campPingUntil = 0;
 function sanitizeCampLive(d) {
   d = d && typeof d === 'object' ? d : {}; const ok = v => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : '');
   return { id: ok(d.id), at: campNum(d.at, 0, 0, 1e14), last: ok(d.last) };
@@ -16151,7 +16212,7 @@ function campLiveWrite(id) {
 function onCampLive(d) {
   const x = sanitizeCampLive(d);
   if (x.id === CAMPLIVE.id && x.last === CAMPLIVE.last) { CAMPLIVE = x; return; }
-  CAMPLIVE = x; campLiveApply(); campListsRefresh();
+  CAMPLIVE = x; campLiveApply(); campListsRefresh(); renderChatBar();
 }
 // show the party's camp once each time it changes (its doc may arrive after the lobby doc: the camp list calls this
 // again); a GM who then previews another camp stays there
@@ -16160,6 +16221,7 @@ function campLiveApply() {
   if (id) {
     if (id === campShown || !CAMPSITES.has(id)) return;
     campShown = id;
+    if (!isHost()) { campPingUntil = Date.now() + 6000; renderChatBar(); setTimeout(renderChatBar, 6100); }
     if (CV.id === id) { campBarSync(); return; }
     const fresh = !CV.id; openCampsite(id, false);
     if (fresh && CV.id === id) campFade(true);
@@ -16179,18 +16241,24 @@ function campFade(on) {
 }
 function campBarSync() {
   const v = $('#campView'); if (!v || !CV.id) return;
-  const host = isHost(), live = CV.id === CAMPLIVE.id;
-  v.querySelector('.campeditbtn').hidden = !host;
-  v.querySelector('.campgo').hidden = !host || live;
-  const cl = v.querySelector('.campclose'); cl.hidden = !host && live;
-  cl.lastChild.textContent = host && live ? 'Back to the map' : 'Close';
-  const sw = v.querySelector('.campswitch'); sw.hidden = !host || !live || CAMPSITES.size < 2;
-  v.querySelector('.campname').hidden = !sw.hidden;
-  if (!sw.hidden) {
-    sw.textContent = '';
-    for (const c of [...CAMPSITES.values()].sort((a, b) => a.name.localeCompare(b.name))) { const o = el('option', '', c.name); o.value = c.id; sw.append(o); }
-    sw.value = CV.id;
+  setTimeout(campHintCheck, 1500);
+  const host = isHost(), live = CV.id === CAMPLIVE.id, edit = host && CV.edit, q = x => v.querySelector(x);
+  v.classList.toggle('campedit', edit);
+  for (const n of v.querySelectorAll('.campnorm')) n.hidden = edit;
+  const info = q('.campeditinfo'); info.hidden = !edit; q('.campdone').hidden = !edit;
+  info.textContent = live ? 'Editing: the party sees every change' : 'Editing: the party is not here, so this is a preview';
+  if (!edit) {
+    q('.campmapbtn').hidden = host;
+    q('.campactbtn').hidden = false;
+    q('.camprestbtn').hidden = !host; q('.camppeoplebtn').hidden = !host; q('.campeditbtn').hidden = !host;
+    q('.campmore').hidden = !host;
+    q('.campgo').hidden = !host || live;
+    const cl = q('.campclose'); cl.hidden = !host;
+    cl.lastChild.textContent = live ? 'Back to the map' : 'Close the preview';
+    q('.campactbtn').hidden = host;
+    q('.campname').textContent = (CAMPSITES.get(CV.id) || {}).name || '';
   }
+  v.classList.toggle('campgm', host);
 }
 // the camp "Go to camp" picks: the one the players' map scene names, else the last one used, else the newest
 function campDefault() {
@@ -16326,7 +16394,6 @@ function campDrawer() {
   const v = $('#campView'); if (!v) return;
   const d = v.querySelector('.campdraw'), on = CV.edit && isHost();
   d.hidden = !on; v.classList.toggle('editing', on);
-  v.querySelector('.campeditbtn').setAttribute('aria-pressed', String(on));
   if (!on) { CV.sel = CV.lsel = null; }
   campSelBox(); campLightMarks();
   requestAnimationFrame(() => requestAnimationFrame(() => { campSelBox(); campLightMarks(); }));   // on phones the stage shrinks above the drawer
@@ -16346,12 +16413,12 @@ function campDrawerBody() {
   const keep = d.querySelector('.campbody'), top = keep ? keep.scrollTop : 0;
   d.replaceChildren();
   const btn = (txt, ic, fn, cls) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; if (ic) b.innerHTML = icon(ic); b.append(txt); b.onclick = fn; return b; };
-  const tabs = el('div', 'camptabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Edit set sections');
+  const tabs = el('div', 'camptabs'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Edit camp sections');
   for (const [k, l, ic] of [['pieces', 'Pieces', 'wood-frame'], ['sel', 'Selected', 'pencil'], ['lights', 'Lights', 'sun'], ['look', 'Look', 'palette']]) {
     const b = el('button', 'ctab'); b.type = 'button'; b.innerHTML = icon(ic); b.append(l); b.setAttribute('aria-pressed', String(CV.tab === k)); b.onclick = () => { CV.tab = k; campDrawerBody(); }; tabs.append(b);
   }
-  const head = el('div', 'camphead'); head.append(el('b', '', 'Edit set'), el('span', 'grow'));
-  const x = el('button', 'icon-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Close Edit set'); x.title = 'Close Edit set'; x.innerHTML = X_SVG; x.onclick = () => { CV.edit = false; campDrawer(); }; head.append(x);
+  const head = el('div', 'camphead'); head.append(el('b', '', 'Edit camp'), el('span', 'grow'));
+  const x = el('button', 'icon-btn'); x.type = 'button'; x.setAttribute('aria-label', 'Done editing the camp'); x.title = 'Done editing the camp'; x.innerHTML = X_SVG; x.onclick = () => { CV.edit = false; campDrawer(); campBarSync(); }; head.append(x);
   const body = el('div', 'campbody');
   d.append(head, tabs, body);
   const row = (label, input) => { const l = el('label', 'camprow'); l.append(el('span', '', label), input); return l; };
@@ -16544,6 +16611,7 @@ function sanitizeCampSpot(d) {
   const o = { camp: d.camp, x: campClamp(x, -12, 12), d: campClamp(z, -3, 3), ts: +d.ts || 0 };
   if (CAMP_POSE_IDS.includes(d.pose) && d.pose !== 'idle') o.pose = d.pose;
   if (d.visit === true) o.visit = true;
+  if (d.gone === true) o.gone = true;
   return o;
 }
 function campHereIds() {
@@ -16555,7 +16623,7 @@ function campActorList() {
   const seats = Object.keys(S.players || {}), at = e => { const i = seats.indexOf(e.owner); return i < 0 ? 99 : i; };
   const here = shared() ? campHereIds() : null;
   const all = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false), pcs = all.filter(e => e.owner && e.owner !== 'gm');
-  const chars = (pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner))
+  const chars = (pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner)).filter(e => { const g = CAMPFOLK.get(e.id); return !(g && g.gone && g.camp === CV.id); })
     .sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
   const band = CV.stage ? CV.stage.stageBand().x : 6, n = chars.length, half = Math.min(band * 0.8, n * 0.95);
   const fresh = Date.now() - CV.walkAt < 1500;
@@ -16566,7 +16634,7 @@ function campActorList() {
       enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0, pose: (CAMPFOLK.get(e.id) || {}).pose || 'idle', own: e.owner || '' };
   });
   // NPCs the GM brought into this camp stand where they were put
-  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && s.camp === CV.id && ENTS.has(id) && ENTS.get(id).kind === 'npc').sort((a, b) => a[1].ts - b[1].ts).slice(-6);
+  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && s.camp === CV.id && ENTS.has(id) && ['npc', 'char'].includes(ENTS.get(id).kind)).sort((a, b) => a[1].ts - b[1].ts).slice(-6);
   return [...out, ...vis.map(([id, s], i) => {
     const e = ENTS.get(id), art = campArtOf(e), dr = CV.adrag && CV.adrag.id === id ? CV.adrag : s;
     return { id, name: clampStr(e.data.name || e.name || 'Visitor', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: campClamp(dr.x, -band, band), d: dr.d,
@@ -16610,7 +16678,7 @@ function campFolkSweepSoon() {
 }
 // presence changes often: the stage only hears about it when the line-up really changed
 let campActT = 0, campActLast = '', campActStage = null;
-function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.actors = l; CV.stage.setActors(l); campPoseMarks(); }, 120); }
+function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.actors = l; CV.stage.setActors(l); campPoseMarks(); campPeopleRefresh(); }, 120); }
 /* ---- what people do in camp: poses, speech bubbles, visitors, rest ---- */
 // players act for their own characters, the GM for anyone and for the visitors
 const campMayAct = id => { const e = ENTS.get(id), s = CAMPFOLK.get(id); return !!e && (s && s.visit ? isHost() : canEdit(e)); };
@@ -16623,16 +16691,30 @@ function campPoseWrite(id, pose) {
   const n = { ...o, ts: Date.now() }; if (pose === 'idle') delete n.pose; else n.pose = pose;
   campFolkPut(id, n); campActorsSoon();
 }
-// the GM brings an NPC sheet into the camp (dropped from the library, or from the Actions menu), and sends it away
+// the GM brings a sheet into the camp (from the People panel, dropped from the library, or the Actions menu), and takes it out again.
+// A party member who was taken out stays out of this camp (gone: true on their spot) until the GM adds them back.
 function campVisit(id, cx, cy) {
-  const e = ENTS.get(id); if (!isHost() || !CV.id || !CV.stage || !e || e.kind !== 'npc') return;
-  const b = CV.stage.stageBand(), d = campClamp(0.2, b.d[0], b.d[1]);
+  const e = ENTS.get(id); if (!isHost() || !CV.id || !CV.stage || !e || !['npc', 'char'].includes(e.kind)) return;
+  const b = CV.stage.stageBand(), d = campClamp(0.2, b.d[0], b.d[1]), old = CAMPFOLK.get(id);
   let x = (Math.random() * 2 - 1) * b.x * 0.7;
   if (cx !== undefined) { const f = CV.stage.planeAt(cx, cy, d); if (f) x = f.x; }
-  campFolkPut(id, { camp: CV.id, x: +campClamp(x, -b.x, b.x).toFixed(2), d, ts: Date.now(), visit: true });
-  campActorsSoon(); toast(`${clampStr(e.data.name || e.name || 'The visitor', 30)} comes into camp.`);
+  const party = !!old && old.gone && !old.visit;
+  campFolkPut(id, { camp: CV.id, x: +campClamp(x, -b.x, b.x).toFixed(2), d, ts: Date.now(), ...(party || (e.kind === 'char' && campPartyIds().has(id)) ? {} : { visit: true }) });
+  campActorsSoon(); campPeopleRefresh(); toast(`${clampStr(e.data.name || e.name || 'Someone', 30)} comes into camp.`);
 }
-function campSendAway(id) { if (!isHost()) return; const s = CAMPFOLK.get(id); if (s && s.visit) { campFolkPut(id, null); campActorsSoon(); } }
+function campSendAway(id) {
+  if (!isHost() || !CV.id) return;
+  const s = CAMPFOLK.get(id);
+  if (s && s.visit) campFolkPut(id, null);
+  else campFolkPut(id, { ...(s && s.camp === CV.id ? s : { x: 0, d: 0.6 }), camp: CV.id, ts: Date.now(), gone: true });
+  campActorsSoon(); campPeopleRefresh();
+}
+// the sheets that arrive with the party
+function campPartyIds() {
+  const here = shared() ? campHereIds() : null;
+  const all = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false), pcs = all.filter(e => e.owner && e.owner !== 'gm');
+  return new Set((pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner)).map(e => e.id));
+}
 // the Actions menu: from a tap on a character (just that one) or from the bar (everyone I may move, visitors, rest)
 function campActMenu(ids, at) {
   if (!CV.stage || !CV.id) return;
@@ -16648,14 +16730,6 @@ function campActMenu(ids, at) {
     for (const [k, l, ic] of CAMP_POSES) { const x = el('button', 'btn small icon ghost'); x.type = 'button'; x.innerHTML = icon(ic); x.title = l; x.setAttribute('aria-label', `${a.name}: ${l}`); x.setAttribute('aria-pressed', String(cur === k)); x.onclick = () => { closePop(); campPoseWrite(a.id, k); }; row.append(x); }
     m.append(el('b', 'campmenuh', a.name), row);
     if (s && s.visit && isHost()) m.append(b('Send away', 'exit-door', () => campSendAway(a.id)));
-  }
-  if (!ids && isHost()) {
-    const here = new Set(list.map(a => a.id)), npcs = [...ENTS.values()].filter(e => e.kind === 'npc' && !here.has(e.id)).sort((x, y) => (x.data.name || x.name || '').localeCompare(y.data.name || y.name || '')).slice(0, 12);
-    m.append(el('b', 'campmenuh', 'Visitors'));
-    if (npcs.length) for (const e of npcs) m.append(b(clampStr(e.data.name || e.name || 'NPC', 30), 'person', () => campVisit(e.id)));
-    m.append(el('p', 'hint', npcs.length ? 'Or drag an NPC sheet from the library onto the camp.' : 'Make an NPC sheet in the library to bring someone into camp.'));
-    m.append(el('b', 'campmenuh', 'Rest'));
-    for (const [k, l] of campRestKinds(S.rules.sys)) m.append(b(l, k === 'short' ? 'hourglass' : 'moon', () => campRestAsk(k)));
   }
   if (!m.childNodes.length) m.append(el('p', 'hint', 'Your characters stand here once they have a sheet in this game.'));
   const anchor = at instanceof Element ? at : { getBoundingClientRect: () => ({ left: at.x, right: at.x, top: at.y, bottom: at.y, width: 0, height: 0 }), setAttribute() {}, contains: () => false };
@@ -16935,38 +17009,134 @@ function campTrimAlpha(cv, mask, src) {
   return campTrim(c);
 }
 
-/* ---- the GM's Camp tab ---- */
+/* ---- the Camps panel (GM) and its shortcuts ---- */
 function renderCampTab(p) {
-  const btn = (t, fn, cls, ic) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; b.innerHTML = icon(ic); b.append(t); b.onclick = fn; return b; };
-  p.append(el('div', 'sec-label', 'Camps'), el('p', 'hint pophint', 'A camp is a side-on stage for resting, talking and travelling. Build its set here; players see it once you take the party to camp.'));
+  p.append(el('p', 'hint pophint', 'Camps live in the Camp button on the main bar. These are shortcuts.'));
+  const row = el('div', 'sysrow');
+  row.append(sbtn('Camps', 'flame', () => { closePop(); openCamps(); }, 'primary'), sbtn('Back to the map', 'treasure-map', () => campLiveWrite(''), 'ghost'));
+  p.append(row, el('div', 'sec-label', 'Rest'), el('p', 'hint pophint', 'A rest works anywhere; it does not need a camp.'));
+  const rr = el('div', 'sysrow');
+  for (const [k, l, d] of campRestKinds(S.rules.sys)) rr.append(sbtn(l, k === 'short' ? 'hourglass' : 'moon', () => { closePop(); campRestAsk(k); }, 'ghost', d));
+  p.append(rr);
+}
+function campButton() {
+  if (isHost()) { const w = winEl('campsWin'); if (w && !w.hidden) { w.hidden = true; renderChatBar(); } else openCamps(); return; }
+  const v = $('#campView');
+  if (CV.id && v && !v.hidden) closeCampsite();
+  else if (CAMPLIVE.id && CAMPSITES.has(CAMPLIVE.id)) { campShown = CAMPLIVE.id; openCampsite(CAMPLIVE.id, false); }
+  renderChatBar();
+}
+function openCamps() {
+  const w = shopWinOpen('campsWin', 'Camps', 'flame', 'shopwin campswin', renderCamps);
+  w.querySelector('[data-x]').onclick = () => { w.hidden = true; renderChatBar(); };
+  renderChatBar(); return w;
+}
+function campsClose() { const w = $('#campsWin'); if (w) { w.hidden = true; renderChatBar(); } }
+// a picture for a camp's tile: its backdrop, cover-fitted; the mood's colour while it loads or when it has none
+function campTile(c) {
+  const t = el('div', 'cthumb'); t.style.background = ({ night: '#10141f', dusk: '#2a1b22', day: '#35506b', indoors: '#2a2118' })[c.set.mood] || '#1a1814';
+  t.innerHTML = icon('flame');
+  if (c.set.backdrop) Promise.resolve(campPic(c.set.backdrop)).then(im => {
+    if (!im || !t.isConnected && !t.parentNode) return;
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 200; cv.className = 'campthumbbig'; cv.setAttribute('aria-hidden', 'true');
+    const g = cv.getContext('2d'), iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(320 / iw, 200 / ih);
+    g.drawImage(im, (320 - iw * k) / 2, (200 - ih * k) / 2, iw * k, ih * k); t.textContent = ''; t.append(cv);
+  });
+  return t;
+}
+function renderCamps() {
+  const w = $('#campsWin'); if (!w || w.hidden) return;
+  const body = w.querySelector('.fwbody'); body.textContent = '';
   const at = CAMPSITES.get(CAMPLIVE.id);
-  if (at) p.append(HB.el('div', 'sysrow', el('span', 'grow', `The party is at ${at.name}.`), btn('Open', () => { closePop(); openCampsite(at.id, false); }, '', 'flame'), btn('Back to the map', () => { closePop(); campLiveWrite(''); }, 'primary', 'treasure-map')));
-  else if (CAMPSITES.size) {
-    const go = el('select', 'ssel'); go.setAttribute('aria-label', 'Camp to take the party to');
-    for (const c of [...CAMPSITES.values()].sort((a, b) => a.name.localeCompare(b.name))) { const o = el('option', '', c.name); o.value = c.id; go.append(o); }
-    go.value = campDefault();
-    p.append(HB.el('div', 'sysrow', go, btn('Go to camp', () => { closePop(); campLiveWrite(go.value); }, 'primary', 'flame')));
-  }
-  const list = el('div', 'grplist');
-  for (const c of [...CAMPSITES.values()].sort((a, b) => a.name.localeCompare(b.name))) {
-    const r = el('div', 'grpitem'); r.append(el('b', '', c.name), el('span', 'grow'),
-      btn('Open', () => { closePop(); openCampsite(c.id, false); }, '', 'flame'), btn('Edit set', () => { closePop(); openCampsite(c.id, true); }, 'ghost', 'paint-brush'),
-      btn('Delete', () => { if (confirm(`Delete the camp "${c.name}" and its own pictures?`)) campDelete(c.id); }, 'ghost', 'trash-can'));
-    // a map scene can name its camp: Go to camp from that scene picks it
-    const ln = el('select', 'ssel'); ln.setAttribute('aria-label', `Map scene that goes to ${c.name}`);
-    for (const [v, t] of [['', 'From any scene'], ...S.scenes.map(x => [x.id, 'From ' + x.name])]) { const o = el('option', '', t); o.value = v; ln.append(o); }
-    ln.value = S.scenes.some(x => x.id === c.link) ? c.link : '';
-    ln.onchange = () => { const x = CAMPSITES.get(c.id); if (!x) return; x.link = ln.value; campWriteNow(c.id); campListsRefresh(); };
-    list.append(r, HB.el('div', 'sysrow camplink', ln));
-  }
-  if (!CAMPSITES.size) list.append(el('p', 'hint pophint', 'No camps yet.'));
-  p.append(list);
+  if (at) { const ban = el('div', 'campbanner'); ban.append(el('span', 'grow', `The party is at ${at.name}`), sbtn('Back to the map', 'treasure-map', () => { campLiveWrite(''); }, 'primary')); body.append(ban); }
+  const list = el('div', 'camplist campslist'), cs = [...CAMPSITES.values()].sort((a, b) => (b.id === CAMPLIVE.last) - (a.id === CAMPLIVE.last) || b.ts - a.ts);
+  cs.forEach((c, i) => {
+    const t = el('div', 'campitem'); t.setAttribute('role', 'listitem');
+    const live = c.id === CAMPLIVE.id;
+    t.append(campTile(c), el('b', '', c.name));
+    if (i === 0 && CAMPLIVE.last === c.id) t.append(el('small', '', 'Last used'));
+    const row = el('div', 'campbtns');
+    row.append(live ? el('span', 'campherenow', 'The party is here') : sbtn('Send the party here', 'flame', () => { campsClose(); campLiveWrite(c.id); }, 'primary'),
+      sbtn('Edit', 'paint-brush', () => { campsClose(); openCampsite(c.id, true); }, 'ghost'));
+    const del = el('button', 'icon-btn'); del.type = 'button'; del.innerHTML = icon('trash-can'); del.title = `Delete ${c.name}`; del.setAttribute('aria-label', `Delete the camp ${c.name}`);
+    del.onclick = () => { if (confirm(`Delete the camp "${c.name}" and its own pictures?`)) campDelete(c.id); };
+    row.append(del); t.append(row); list.append(t);
+  });
   const starters = CampPack.starterSets(), sel = el('select', 'ssel'); sel.setAttribute('aria-label', 'Start the new camp from');
-  for (const [k, s] of [...Object.entries(starters), ['empty', { name: 'An empty stage' }]]) { const o = el('option', '', s.name); o.value = k; sel.append(o); }
-  p.append(el('div', 'sec-label', 'New camp'), HB.el('div', 'sysrow', sel, btn('Create', () => {
-    const s = starters[sel.value], id = campCreate(s ? s.name : 'Camp', s ? { ...s, pieces: s.pieces.map(x => ({ ...x, id: 'p' + newId() })) } : { mood: 'night', pieces: [], lights: [] });
-    if (id) { closePop(); openCampsite(id, true); }
-  }, 'primary', 'sparkles')));
+  for (const [k, x] of [...Object.entries(starters), ['empty', { name: 'An empty stage' }]]) { const o = el('option', '', x.name); o.value = k; sel.append(o); }
+  const nt = el('div', 'campitem newc'); nt.setAttribute('role', 'listitem'); nt.innerHTML = icon('sparkles'); nt.append(el('b', '', 'New camp'), sel, sbtn('Create', 'sparkles', () => {
+    const x = starters[sel.value], id = campCreate(x ? x.name : 'Camp', x ? { ...x, pieces: x.pieces.map(q => ({ ...q, id: 'p' + newId() })) } : { mood: 'night', pieces: [], lights: [] });
+    if (id) { campsClose(); openCampsite(id, true); }
+  }, 'primary'));
+  list.append(nt); body.append(list);
+}
+// the Rest choices, from the camp bar or the GM tools (a rest needs no camp)
+function campRestPop(anchor) {
+  if (!isHost()) return;
+  let m = $('.menu.camprestmenu');
+  if (!m) { m = el('div', 'menu camprestmenu'); m.hidden = true; m.setAttribute('aria-label', 'Rest'); document.body.append(m); }
+  if (openPopEl === m) { closePop(); return; }
+  m.textContent = '';
+  for (const [k, l, d] of campRestKinds(S.rules.sys)) { const b = sbtn(l, k === 'short' ? 'hourglass' : 'moon', () => { closePop(); campRestAsk(k); }, 'ghost', d); m.append(b); }
+  togglePop(m, anchor);
+  const f = m.querySelector('button'); if (f) f.focus();
+}
+// phones: the rest of the GM's camp bar
+function campMorePop(anchor) {
+  let m = $('.menu.campmoremenu');
+  if (!m) { m = el('div', 'menu campmoremenu'); m.hidden = true; m.setAttribute('aria-label', 'More camp actions'); document.body.append(m); }
+  if (openPopEl === m) { closePop(); return; }
+  m.textContent = '';
+  const live = CV.id === CAMPLIVE.id;
+  m.append(sbtn('Edit', 'paint-brush', () => { closePop(); CV.edit = true; campDrawer(); campBarSync(); }, 'ghost'),
+    sbtn(live ? 'Back to the map' : 'Close the preview', 'treasure-map', () => { closePop(); if (live) campLiveWrite(''); else closeCampsite(); }, 'ghost'));
+  togglePop(m, anchor);
+  const f = m.querySelector('button'); if (f) f.focus();
+}
+/* ---- People: who is on the stage, and who can join ---- */
+let campPeopleQ = '';
+function openCampPeople() {
+  if (!isHost() || !CV.id) return;
+  const w = shopWinOpen('campPeopleWin', 'People', 'meeple-group', 'shopwin peoplewin', renderCampPeople);
+  w.style.zIndex = ++fwTop; return w;
+}
+function campPeopleRefresh() { const w = $('#campPeopleWin'); if (w && !w.hidden) renderCampPeople(); }
+function renderCampPeople() {
+  const w = $('#campPeopleWin'); if (!w || w.hidden) return;
+  if (!CV.id) { w.hidden = true; return; }
+  const body = w.querySelector('.fwbody'); body.textContent = '';
+  const acts = CV.actors || [];
+  body.append(el('div', 'sec-label', 'On stage'));
+  if (!acts.length) body.append(el('p', 'hint', 'Nobody is on the stage.'));
+  for (const a of acts) {
+    const r = el('div', 'peoplerow'); r.append(el('span', 'grow', a.name));
+    const x = el('button', 'icon-btn'); x.type = 'button'; x.innerHTML = icon('exit-door'); x.title = `Take ${a.name} out of the camp`; x.setAttribute('aria-label', `Take ${a.name} out of the camp`);
+    x.onclick = () => campSendAway(a.id); r.append(x); body.append(r);
+  }
+  body.append(el('div', 'sec-label', 'Add a character or NPC'));
+  const q = el('input'); q.type = 'search'; q.placeholder = 'Search by name'; q.value = campPeopleQ; q.setAttribute('aria-label', 'Search characters and NPCs');
+  const list = el('div', 'peoplelist');
+  const fill = () => {
+    list.textContent = ''; const here = new Set(acts.map(a => a.id)), f = campPeopleQ.trim().toLowerCase();
+    const ents = [...ENTS.values()].filter(e => ['char', 'npc'].includes(e.kind) && e.sys === S.rules.sys && !here.has(e.id) && canSee(e) && (!f || (e.data.name || e.name || '').toLowerCase().includes(f)))
+      .sort((x, y) => (x.data.name || x.name || '').localeCompare(y.data.name || y.name || '')).slice(0, 40);
+    for (const e of ents) { const nm = clampStr(e.data.name || e.name || (e.kind === 'npc' ? 'NPC' : 'Character'), 30); list.append(sbtn(nm, e.kind === 'npc' ? 'hooded-figure' : 'id-card', () => campVisit(e.id), 'ghost')); }
+    if (!ents.length) list.append(el('p', 'hint', f ? 'Nobody by that name.' : 'Everyone is already here. Make a sheet in the Library to bring in someone new.'));
+  };
+  q.oninput = () => { campPeopleQ = q.value; fill(); };
+  body.append(q, list, el('p', 'hint', 'You can also drag a sheet from the Library onto the camp.'));
+  fill();
+}
+// players whose character is a plain token get a nudge once to give it a camp picture
+const CAMPHINT_KEY = () => 'tt.campHint.' + (S.lobby || 'solo');
+function campHintCheck() {
+  if (isHost() || !CV.id || CV.id !== CAMPLIVE.id) return;
+  const mine = [...ENTS.values()].find(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false && e.owner === meId() && canEdit(e));
+  if (!mine || campArtOf(mine)) return;
+  const done = lsGet(CAMPHINT_KEY(), []) || []; if (done.includes(mine.id)) return;
+  lsSet(CAMPHINT_KEY(), [...done, mine.id].slice(-20));
+  const nm = clampStr(mine.data.name || mine.name || 'your character', 30);
+  toast(`Give ${nm} a camp picture: open the sheet and choose Add a camp picture.`);
 }
 // restoring a backup: its camps replace the table's own (older backups have none and leave the camps alone)
 async function campRestore(o) {
@@ -21292,7 +21462,7 @@ function shopWinOpen(id, title, ic, cls, render) {
   if (!w) {
     w = el('section', 'fwin ' + cls); w.id = id; w.setAttribute('aria-label', title);
     w.innerHTML = `<header class="fwhead"><svg class="gi" aria-hidden="true"><use href="#gi-${ic}"/></svg><h3></h3><span class="grow"></span><button type="button" class="icon-btn xbtn" data-x aria-label="Close" title="Close">${X_SVG}</button></header><div class="fwbody"></div>`;
-    document.body.append(w); makeFloating(w, id === 'deckWin' ? 'decks' : 'party', 300, 280); w.fwRestore();
+    document.body.append(w); makeFloating(w, { deckWin: 'decks', campsWin: 'camps', campPeopleWin: 'campfolk' }[id] || 'party', 300, 280); w.fwRestore();
     w.querySelector('[data-x]').onclick = () => { w.hidden = true; };
   }
   w.querySelector('h3').textContent = title;
