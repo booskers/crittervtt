@@ -3,6 +3,9 @@
 Critter VTT (the page, `crittervtt/crittervtt.html`, and the desktop app in `crittervtt-desktop/app`).
 Critter Sounds keeps its own changelog in the critter-sounds repository.
 
+## 1.5.1 (2026-12-11)
+- Campaigns on the start screen are small tiles again; 1.5.0 showed them full width.
+
 ## 1.5.0 (2026-12-10)
 - **The Camp:** take the party off the map to a camp scene, a paper diorama with sets, lights and depth of field. Characters stand on it as cut-outs. Everyone places their own character, strikes a pose and talks in speech bubbles, the GM brings in NPC visitors, and Rest applies each system's rest rules to the sheets.
 - **Playing cards:** a full card engine with decks, hands, draw and discard piles and a card mat. Design your own decks in the deck designer and keep them in a private library. The GM can deal, decide who sees which hand and run versus games, and players can bring their own decks.
