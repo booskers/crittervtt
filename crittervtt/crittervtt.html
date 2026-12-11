@@ -2176,7 +2176,7 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
 .camprow input[type=range]{width:100%}
 .campgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}
 .camppick,.camplistitem{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:0;border-radius:10px;background:var(--hover);color:var(--ink);font-size:12px;cursor:pointer;min-height:44px}
-.camplist{display:flex;flex-direction:column;gap:4px}
+.campsetlist{display:flex;flex-direction:column;gap:4px}
 .camplistitem{flex-direction:row;justify-content:flex-start;gap:8px;padding:4px 8px}
 .camplistitem.on{background:var(--accent-soft);color:var(--accent-text)}
 .campthumb{width:72px;height:56px;display:block}
@@ -16378,7 +16378,7 @@ function campDrawerBody() {
     const p = CV.sel && c.set.pieces.find(q => q.id === CV.sel);
     if (!p) {
       body.append(el('p', 'hint', 'Pick a piece on the stage, or from this list.'));
-      const list = el('div', 'camplist');
+      const list = el('div', 'campsetlist');
       for (const q of c.set.pieces) { const b = el('button', 'camplistitem'); b.type = 'button'; b.append(campThumb(q.pic), el('span', '', campPicName(q.pic))); b.onclick = () => { CV.sel = q.id; campSelBox(); campDrawerBody(); }; list.append(b); }
       if (!c.set.pieces.length) list.append(el('p', 'hint', 'The set is empty. Add pieces from Pieces.'));
       body.append(list);
@@ -16411,7 +16411,7 @@ function campDrawerBody() {
     const add = t => campEdit(s => { if (s.lights.length >= CAMP_MAX.lights) { toast(`A set holds up to ${CAMP_MAX.lights} free lights.`); return; } const l = { id: 'l' + newId(), t, x: 0, y: t === 'rect' ? 2.4 : 3, d: t === 'rect' ? -6 : 0, color: t === 'rect' ? '#bcd0ff' : '#ffcf8a', power: t === 'spot' ? 2.4 : 1.5, reach: 9, ax: 0, ay: 0, ad: 0, angle: 30, w: 2.4, h: 1.6 }; s.lights.push(l); CV.lsel = l.id; CV.sel = null; });
     body.append(HB.el('div', 'sysrow', btn('Point light', 'sun', () => add('point')), btn('Spotlight', 'eye-target', () => add('spot')), btn('Window light', 'wood-frame', () => add('rect'))));
     const l = CV.lsel && c.set.lights.find(q => q.id === CV.lsel);
-    const list = el('div', 'camplist');
+    const list = el('div', 'campsetlist');
     c.set.lights.forEach((q, i) => { const b = el('button', 'camplistitem' + (q === l ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(q === l)); const dot = el('i', 'campdot'); dot.style.background = q.color; b.append(dot, el('span', '', `${q.t === 'spot' ? 'Spotlight' : q.t === 'rect' ? 'Window light' : 'Point light'} ${i + 1}`)); b.onclick = () => { CV.lsel = q.id; campLightMarks(); campDrawerBody(); }; list.append(b); });
     body.append(list);
     if (l) {
