@@ -257,6 +257,17 @@ body.mob .elevrow .elevbtn{min-width:48px;min-height:48px}
 .shopwin{left:max(16px,calc(50% - 200px));top:calc(80px + var(--sat,env(safe-area-inset-top,0px)));width:min(400px,calc(100vw - 32px));height:min(600px,calc(100vh - 120px))}
 .pursewin{left:max(16px,calc(50% - 170px));top:calc(110px + var(--sat,env(safe-area-inset-top,0px)))}
 .shopwin .fwbody{display:flex;flex-direction:column;gap:10px;overflow:auto}
+.ptabs{display:flex;gap:4px;padding:6px 10px 0;flex:none}
+.ptab{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:5px 12px;border:0;border-radius:8px 8px 0 0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ptab .gi{width:18px;height:18px}
+.ptab:hover{color:var(--ink);background:var(--hover)}
+.ptab[aria-selected="true"]{color:var(--ink);background:var(--panel-2);box-shadow:inset 0 -2px 0 var(--accent-line,var(--accent))}
+.ptabdot{width:8px;height:8px;border-radius:50%;background:var(--accent-text)}
+.psub{display:flex;gap:6px}.shoplivebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.shoptitle{margin:0;font-size:15px}
+.moneyline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}.moneyline b{color:var(--ink)}
+.moneyname{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+body.mob .ptab{min-height:44px}body.mob .psub .btn,body.mob .shoplivebar .btn{min-height:44px}
 .deckwin{width:min(560px,calc(100vw - 32px));height:min(720px,calc(100vh - 120px));left:max(16px,calc(50% - 280px))}
 .deckwin .fwbody.drop{outline:2px dashed var(--accent-line,var(--accent));outline-offset:-6px}
 .deckbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -4040,8 +4051,8 @@ function renderEntryCore(m, fresh) {
       else if (amGM()) { const u = el('button', 'btn small ghost'); u.type = 'button'; u.innerHTML = icon('anticlockwise-rotation'); u.append('Undo'); u.title = m.shop.t === 'buy' ? 'Money back, the item off the sheet, the stock back' : 'The item back on the sheet, the money back to the shop'; u.onclick = () => shopUndo(m, u); body.append(u); }
     }
     { const cc = chatCards(m); if (cc) body.append(cc); }
-    if (m.loot) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('open-treasure-chest'); b.append('Open the party purse'); b.onclick = openPurse; body.append(b); }
-    if (m.shopOpen && SHOP.open) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('coins'); b.append('Go to the shop'); b.onclick = openShop; body.append(b); }
+    if (m.loot) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('open-treasure-chest'); b.append('Purse'); b.title = 'Open the Party window'; b.onclick = () => openParty('purse'); body.append(b); }
+    if (m.shopOpen && SHOP.open) { const b = el('button', 'btn small ghost'); b.type = 'button'; b.innerHTML = icon('coins'); b.append('Shop'); b.title = 'Open the shop'; b.onclick = () => openParty('shop'); body.append(b); }
     row.append(el('span')); chatEntryDraggable(row, m, (face || prof).name); return row;
   }
   const line = el('div', 'rline');
@@ -12764,10 +12775,10 @@ function subscribeTable() {
   subscribeReactions();
   TRK = { fear: 0, clocks: [] }; TRN = { active: false, round: 1, cur: '', deck: [] }; TENT = {}; FX = {};
   for (const k of [...WINS.keys()]) closeEntWin(k); ENTS.clear(); entsReady = false;
-  FOG = { scenes: {} }; TABLES = { list: [] }; SHOP = sanitizeShop({}); PURSE = sanitizePurse({}); STOCK = {}; LOOT = { coins: '', items: [], pick: {} };
+  FOG = { scenes: {} }; TABLES = { list: [] }; SHOPS = sanitizeShops({}); SHOP = shopLive(); PURSE = sanitizePurse({}); STOCK = {}; LOOT = { coins: '', items: [], pick: {} };
   PEND.purse = { n: 0, ts: 0, held: null }; PEND.stock = { n: 0, ts: 0, held: null }; STOCK_TS = 0; GMQ.done.clear(); GMQ.undone.clear(); GMQ.skip.clear(); GMQ.seen.clear(); GMQ.views.clear(); GMQ.xq.clear();
   if (!shared()) {
-    SHOP = sanitizeShop(lsGet('tt.shop', {})); PURSE = sanitizePurse(lsGet('tt.purse', {})); STOCK = sanitizeStock(lsGet('tt.shopstock', {}));
+    SHOPS = sanitizeShops(lsGet('tt.shop', {})); SHOP = shopLive(); PURSE = sanitizePurse(lsGet('tt.purse', {})); STOCK = sanitizeStock(lsGet('tt.shopstock', {}));
     const s = soloState(); if (s.TRK) TRK = s.TRK; if (s.TRN) TRN = s.TRN; if (s.TENT) TENT = s.TENT;
     FX = sanitizeFx(s.FX); FOG = sanitizeFog(s.FOG); TABLES = sanitizeTables(s.TABLES);
     const sc = lsGet('tt.scenes', null) || {}; applyScenes(sc.scene, sc.scenes);
@@ -13002,7 +13013,7 @@ function renderDmPop() {
     const lootSel = el('select', 'ssel'); lootSel.setAttribute('aria-label', 'Loot range');
     (sys === 'dnd5e' ? [['', 'any rarity'], ['Common', 'common'], ['Uncommon', 'uncommon'], ['Rare', 'rare'], ['Very Rare', 'very rare'], ['Legendary', 'legendary']] : sys === 'pf2e' ? Array.from({ length: 12 }, (_, i) => [String(i + 1), `up to level ${i + 1}`]) : [['', 'any']]).forEach(([v, t]) => { const o = el('option', '', t); o.value = v; lootSel.append(o); });
     const show = async (k, o) => { rtResult = await rollTable(k, o); renderDmPop(); };
-    rr.append(btn('Encounter', () => show('encounter', optSel.value)), optSel, btn('Loot', () => show('loot', lootSel.value)), lootSel, btn('Name', () => show('name')), btn('Weather', () => show('weather')));
+    rr.append(btn('Encounter', () => show('encounter', optSel.value)), optSel, btn('Roll loot', () => show('loot', lootSel.value)), lootSel, btn('Name', () => show('name')), btn('Weather', () => show('weather')));
     TABLES.list.forEach((t, i) => rr.append(btn(t.name, () => show('t' + i), 'ghost')));
     p.append(rr);
     if (rtResult) { const res = el('div', 'rtres'); res.append(el('p', '', rtResult), btn('Post to the table', () => { if (S.me) addLog({ k: 'msg', text: clampStr(rtResult, 500) }); toast('Posted.'); }, 'primary')); p.append(res); }
@@ -13013,7 +13024,7 @@ function renderDmPop() {
     const tl = el('textarea'); tl.rows = 4; tl.placeholder = 'One entry per line. [[1d6]] rolls dice inside an entry.'; tl.setAttribute('aria-label', 'Table entries');
     det.append(tn, tl, btn('Save the table', () => { if (!tn.value.trim()) return; const list = TABLES.list.slice(); const t = { name: tn.value.trim(), lines: tl.value }; if (editing >= 0) list[editing] = t; else list.push(t); tablesWrite(list); }));
     p.append(det);
-    p.append(el('div', 'sec-label', 'More'), HB.el('div', 'sysrow', btn('Encounter builder', () => { closePop(); openEncounter(); }), withIcon(btn('Shop', () => { closePop(); openShop(); }), 'coins'), withIcon(btn('Party purse & loot', () => { closePop(); openPurse(); }), 'open-treasure-chest'), btn('Handouts', () => { closePop(); openNotes('handouts'); }), withIcon(btn('Cards', () => { closePop(); cardDecks().length ? (CT.open = true, renderCardTray()) : cardNewDlg(); }), 'card-ace-spades')));
+    p.append(el('div', 'sec-label', 'More'), HB.el('div', 'sysrow', btn('Encounter builder', () => { closePop(); openEncounter(); }), withIcon(btn('Party', () => { closePop(); openParty(); }), 'coins'), btn('Handouts', () => { closePop(); openNotes('handouts'); }), withIcon(btn('Cards', () => { closePop(); cardDecks().length ? (CT.open = true, renderCardTray()) : cardNewDlg(); }), 'card-ace-spades')));
     return;
   }
   if (dmTab === 'camp') { renderCampTab(p); return; }
@@ -19842,12 +19853,14 @@ const MONEY = {
   pbta: { one: 'cash', named: true }, savage: { one: 'cash', named: true }, fate: { one: 'cash', named: true }
 };
 // STOCK: what's left of each limited item, its own small doc (state/shopstock) so a sale doesn't resend the whole shop
-let SHOP = sanitizeShop({}), PURSE = sanitizePurse({}), STOCK = {};
+// SHOPS is the doc: { cur (the money's name), openId, shops: [{ id, name, adj, sell, items }] }; an older table kept one shop on the doc
+// itself (open, name, adj, sell, cur, items), which is read as the first shop. SHOP is the open shop as everyone sees it (or none).
+let SHOPS = sanitizeShops({}), SHOP = shopLive(), PURSE = sanitizePurse({}), STOCK = {}, shopSel = '';
 // PbtA, Savage Worlds and Fate: the GM names the money, or the table has no shops (anyway: undoing still works without the name)
-function moneyDef(sys = S.rules.sys, anyway) { const m = MONEY[sys]; if (!m) return null; if (m.named) return SHOP.cur ? { ...m, label: SHOP.cur } : anyway ? { ...m, label: 'Money' } : null; return m; }
+function moneyDef(sys = S.rules.sys, anyway) { const m = MONEY[sys]; if (!m) return null; if (m.named) return SHOPS.cur ? { ...m, label: SHOPS.cur } : anyway ? { ...m, label: 'Money' } : null; return m; }
 const mInt = v => Math.max(0, Math.min(99999999, Math.trunc(Number(v)) || 0));
 const mCap = v => Math.min(9999999, v);   // the most a sheet's money field holds
-const sanitizeStock = o => { const s = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 80)) if (/^[\w-]{1,24}$/.test(k)) s[k] = mInt(v); return s; };
+const sanitizeStock = o => { const s = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o).slice(0, 240)) if (/^[\w-]{1,24}$/.test(k)) s[k] = mInt(v); return s; };
 const stockOf = it => (it && Object.prototype.hasOwnProperty.call(STOCK, it.id) ? STOCK[it.id] : null);
 function walletOf(e, m) { const d = (e && e.data) || {}, w = {}; if (m.coins) for (const [k] of m.coins) w[k] = mInt(d[k]); else { w[m.one] = mInt(d[m.one]); if (m.stash) w[m.stash] = mInt(d[m.stash]); } return w; }
 const walletTotal = (m, w) => m.coins ? m.coins.reduce((a, [k, , , v]) => a + mInt(w[k]) * v, 0) : mInt(w[m.one]) + (m.stash ? mInt(w[m.stash]) : 0);
@@ -19905,12 +19918,25 @@ function sanitizeShop(o) {
   o = o && typeof o === 'object' ? o : {};
   const sell = o.sell === -1 ? -1 : o.sell === undefined ? 50 : Math.max(0, Math.min(100, Math.trunc(Number(o.sell)) || 0));
   return {
-    open: !!o.open, name: clampStr(o.name || '', 40), adj: Math.max(-90, Math.min(500, Math.trunc(Number(o.adj)) || 0)), sell, cur: clampStr(o.cur || '', 20),
+    id: typeof o.id === 'string' && /^[\w-]{1,24}$/.test(o.id) ? o.id : '', name: clampStr(o.name || '', 40), adj: Math.max(-90, Math.min(500, Math.trunc(Number(o.adj)) || 0)), sell,
     items: (Array.isArray(o.items) ? o.items : []).slice(0, 80).filter(x => x && typeof x === 'object' && x.id).map(x => ({
       id: clampStr(x.id, 24), name: clampStr(x.name || 'Item', 60), price: mInt(x.price), item: cleanSheet(x.item && typeof x.item === 'object' ? x.item : {}) || {}
     }))
   };
 }
+function sanitizeShops(o) {
+  o = o && typeof o === 'object' ? o : {};
+  let list = Array.isArray(o.shops) ? o.shops : null, openId = typeof o.openId === 'string' ? o.openId : '';
+  if (!list) { const old = !!(o.name || o.open || (Array.isArray(o.items) && o.items.length)); list = old ? [{ ...o, id: 's1' }] : []; openId = old && o.open ? 's1' : ''; }
+  const seen = new Set(), shops = [];
+  for (const x of list.slice(0, 12)) { const sh = sanitizeShop(x); if (!sh.id || seen.has(sh.id)) continue; seen.add(sh.id); shops.push(sh); }
+  return { cur: clampStr(o.cur || '', 20), openId: seen.has(openId) ? openId : '', shops };
+}
+// the one open shop, with the money's name on it (none open: an empty closed one)
+function shopLive() { const sh = SHOPS.shops.find(x => x.id === SHOPS.openId); return sh ? { ...sh, open: true, cur: SHOPS.cur } : { id: '', open: false, name: '', adj: 0, sell: 50, cur: SHOPS.cur, items: [] }; }
+const shopItems = () => SHOPS.shops.flatMap(x => x.items);
+// "The Gilded Scale is open": a name that already starts with an article or a possessive stands as it is
+const shopTitle = n => (n ? (/^(the |an? |\S+'s )/i.test(n) ? n : 'The ' + n) : 'The shop');
 function sanitizePurse(o) {
   o = o && typeof o === 'object' ? o : {};
   const w = {}; if (o.w && typeof o.w === 'object') for (const [k, v] of Object.entries(o.w)) if (/^[a-z]{1,12}$/.test(k)) w[k] = mInt(v);
@@ -19919,10 +19945,28 @@ function sanitizePurse(o) {
 // the party purse: no Coin limit, no stash (Blades)
 const purseMoney = m => ({ ...m, max: 0, stash: '' });
 // the GM's own edits (name, prices, open or closed); players never write the shop
-function shopWrite(patch) {
-  SHOP = sanitizeShop({ ...SHOP, ...patch });
-  if (shared()) db.doc(`${lobbyPath()}/state/shop`).set(SHOP).catch(writeErr); else lsSet('tt.shop', SHOP);
-  shopRefresh();
+const shopSelId = () => (SHOPS.shops.some(x => x.id === shopSel) ? shopSel : SHOPS.openId || (SHOPS.shops[0] || {}).id || '');
+const shopEdit = () => SHOPS.shops.find(x => x.id === shopSelId()) || null;
+function shopCommit(next) {
+  const cur = SHOPS.cur; SHOPS = sanitizeShops(next); SHOP = shopLive();
+  if (shared()) db.doc(`${lobbyPath()}/state/shop`).set(SHOPS).catch(writeErr); else lsSet('tt.shop', SHOPS);
+  if (SHOPS.cur !== cur) moneyNameChanged();
+  renderChatBar(); shopRefresh();
+}
+// patch the shop being set up (or the one named); shopTop patches the doc itself (cur, openId)
+const shopWrite = (patch, id = shopSelId()) => shopCommit({ ...SHOPS, shops: SHOPS.shops.map(x => (x.id === id ? { ...x, ...patch } : x)) });
+const shopTop = patch => shopCommit({ ...SHOPS, ...patch });
+// a named money (PbtA, Savage Worlds, Fate) adds or takes away the money row on open sheets
+function moneyNameChanged() { if (MONEY[S.rules.sys] && MONEY[S.rules.sys].named) for (const id of ENTS.keys()) if (WINS.has(id)) refreshEntWin(id); }
+function shopNew() {
+  if (SHOPS.shops.length >= 12) { toast('That is plenty of shops: delete one first.'); return; }
+  const id = newId(); shopSel = id; shopCommit({ ...SHOPS, shops: [...SHOPS.shops, { id, name: '', adj: 0, sell: 50, items: [] }] });
+}
+// opening one shop closes the other; everyone gets "The <shop> is open" in the chat with a Shop button
+function shopToggle(id) {
+  if (SHOPS.openId === id) { const sh = SHOP; shopTop({ openId: '' }); addLog({ k: 'msg', text: `${shopTitle(sh.name)} is closed.` }); return; }
+  const sh = SHOPS.shops.find(x => x.id === id); if (!sh) return;
+  shopTop({ openId: id }); addLog({ k: 'msg', text: `${shopTitle(sh.name)} is open.`, shopOpen: 1 });
 }
 // the purse and the stock are written only by the client that answers requests (askGM below). Each write carries a ts
 // higher than the copy it changed; a snapshot that arrives while our own write is on the way is kept and taken once
@@ -19952,7 +19996,7 @@ function purseWrite(next) {
   shopRefresh(); return w;
 }
 function stockWrite(next) {
-  const ids = new Set(SHOP.items.map(x => x.id)), s = {};
+  const ids = new Set(shopItems().map(x => x.id)), s = {};
   for (const [k, v] of Object.entries(sanitizeStock(next))) if (ids.has(k)) s[k] = v;
   STOCK = s; STOCK_TS = docTs(STOCK_TS);
   let w = null; if (shared()) w = pendWrite('stock', 'shopstock', { ...STOCK, ts: STOCK_TS }); else lsSet('tt.shopstock', STOCK);
@@ -19961,11 +20005,11 @@ function stockWrite(next) {
 function onPurseDoc(d) { onPendDoc('purse', d, takePurse); }
 function onStockDoc(d) { onPendDoc('stock', d, takeStock); }
 function onShopDoc(d) {
-  const was = SHOP.open, cur = SHOP.cur; SHOP = sanitizeShop(d);
-  if (!amGM()) { const w = $('#shopWin'); if (SHOP.open && !was) { toast(`${SHOP.name || 'A shop'} is open: buy and sell in the shop window.`); openShop(); } else if (!SHOP.open && w) w.hidden = true; }
-  // a named money (PbtA, Savage Worlds, Fate) adds or takes away the money row on open sheets
-  if (SHOP.cur !== cur && MONEY[S.rules.sys] && MONEY[S.rules.sys].named) for (const id of ENTS.keys()) if (WINS.has(id)) refreshEntWin(id);
-  shopRefresh();
+  const was = SHOPS.openId, cur = SHOPS.cur; SHOPS = sanitizeShops(d); SHOP = shopLive();
+  // players: an opened shop opens the Party window on its Shop tab; a closed one takes the tab away
+  if (!amGM() && SHOPS.openId && SHOPS.openId !== was) { toast(`${shopTitle(SHOP.name)} is open: buy and sell in the Party window.`); openParty('shop'); }
+  if (SHOPS.cur !== cur) moneyNameChanged();
+  renderChatBar(); shopRefresh();
 }
 let shopT = 0;
 const shopSoon = () => { clearTimeout(shopT); shopT = setTimeout(shopRefresh, 250); };
@@ -19974,10 +20018,10 @@ const shopSoon = () => { clearTimeout(shopT); shopT = setTimeout(shopRefresh, 25
 function shopRefresh() {
   const a = document.activeElement, typing = /^(INPUT|TEXTAREA|SELECT)$/.test((a || {}).tagName || '');
   const tag = x => x.getAttribute('aria-label') || ((x.title || '') + '|' + x.textContent);
-  for (const id of ['shopWin', 'purseWin']) {
+  for (const id of ['partyWin']) {
     const w = $('#' + id); if (!w || w.hidden || (typing && w.contains(a))) continue;
     const had = a && a !== document.body && w.contains(a) ? tag(a) : null;
-    (id === 'shopWin' ? renderShop : renderPurse)();
+    renderParty();
     if (had) { const b = [...w.querySelectorAll('button')].find(x => tag(x) === had); if (b) b.focus(); }
   }
 }
@@ -20308,7 +20352,7 @@ gmHandles('shop-undo', ({ id }, from) => {
   const writes = [];
   if (u.t === 'buy') {
     const [gone] = inv.splice(at, 1); if (gone.eq && ent.kind === 'char' && gearMatters(ent.sys, gone)) applyGear(ent);
-    const s = SHOP.items.find(x => x.id === u.sid), left = stockOf(s); if (left !== null) writes.push(stockWrite({ ...STOCK, [s.id]: left + 1 }));
+    const s = shopItems().find(x => x.id === u.sid), left = stockOf(s); if (s && left !== null) writes.push(stockWrite({ ...STOCK, [s.id]: left + 1 }));
   } else if (u.item && typeof u.item === 'object') putItemOn(ent, cleanSheet(u.item) || {});
   writes.push(saveSheets([ent]));
   GMQ.undone.add(id); msg.undone = true;
@@ -20358,7 +20402,7 @@ function handOutLoot() {
   const items = LOOT.items.map(({ _from, ...it }) => (_from ? { ref: lootRef(_from) } : { it }));
   const data = { total, ids: lootPicked().map(e => e.id), items };
   if (JSON.stringify(data).length > 50000) { toast('That\'s too much loot at once: hand out part of it first.'); return; }
-  askGM('loot', data).then(r => { if (r.ok) { LOOT = { coins: '', items: [], pick: {} }; renderPurse(); } askToast(r); });
+  askGM('loot', data).then(r => { if (r.ok) { LOOT = { coins: '', items: [], pick: {} }; renderParty(); } askToast(r); });
 }
 gmHandles('loot', ({ total, ids, items }, who, q) => {
   const m = moneyDef(); if (!who.host || !m) return { ok: false, msg: '' };
@@ -21248,84 +21292,64 @@ function shopWinOpen(id, title, ic, cls, render) {
   if (!w) {
     w = el('section', 'fwin ' + cls); w.id = id; w.setAttribute('aria-label', title);
     w.innerHTML = `<header class="fwhead"><svg class="gi" aria-hidden="true"><use href="#gi-${ic}"/></svg><h3></h3><span class="grow"></span><button type="button" class="icon-btn xbtn" data-x aria-label="Close" title="Close">${X_SVG}</button></header><div class="fwbody"></div>`;
-    document.body.append(w); makeFloating(w, id === 'shopWin' ? 'shop' : id === 'deckWin' ? 'decks' : 'purse', 300, 280); w.fwRestore();
+    document.body.append(w); makeFloating(w, id === 'deckWin' ? 'decks' : 'party', 300, 280); w.fwRestore();
     w.querySelector('[data-x]').onclick = () => { w.hidden = true; };
   }
   w.querySelector('h3').textContent = title;
   w.hidden = false; w.style.zIndex = ++fwTop; render(); return w;
 }
-const openShop = () => shopWinOpen('shopWin', SHOP.name || 'Shop', 'coins', 'shopwin', renderShop);
-const openPurse = () => shopWinOpen('purseWin', 'Party purse', 'open-treasure-chest', 'shopwin pursewin', renderPurse);
+// one Party window: Purse (everyone), Shop (the GM always; players while a shop is open), Loot (the GM)
+let partyTab = 'purse', shopSub = '', moneyEdit = false;
+const partyTabs = () => [['purse', 'Purse', 'open-treasure-chest'], ...(amGM() || SHOP.open ? [['shop', 'Shop', 'coins']] : []), ...(amGM() ? [['loot', 'Loot', 'backpack']] : [])];
+function openParty(tab) {
+  if (tab) partyTab = tab;
+  const w = shopWinOpen('partyWin', 'Party', 'open-treasure-chest', 'shopwin partywin', renderParty);
+  if (tab) { const t = w.querySelector(`.ptabs [data-tab="${partyTab}"]`); if (t) t.focus({ preventScroll: true }); }
+  return w;
+}
+const openShop = () => openParty('shop'), openPurse = () => openParty('purse');
 const sbtn = (txt, ic, fn, cls, tip) => { const b = el('button', 'btn small ' + (cls || '')); b.type = 'button'; if (ic) b.innerHTML = icon(ic); b.append(txt); b.onclick = fn; if (tip) b.title = tip; return b; };
 const sfield = (label, input) => { const l = el('label', 'shopf'); l.append(el('span', 'sl', label), input); return l; };
 const sinput = (type, val, onchange, aria) => { const i = el('input'); i.type = type; i.value = val; i.onchange = () => onchange(i); if (aria) i.setAttribute('aria-label', aria); return i; };
-function renderShop() {
-  const w = $('#shopWin'); if (!w || w.hidden) return;
-  const gm = amGM(), m = moneyDef(), sys = S.rules.sys, body = w.querySelector('.fwbody'); body.textContent = '';
-  w.querySelector('h3').textContent = SHOP.name || 'Shop';
-  if (MONEY[sys] && MONEY[sys].named && gm) {
-    const cur = sinput('text', SHOP.cur, i => shopWrite({ cur: i.value.trim() }), 'Name of the money'); cur.maxLength = 20; cur.placeholder = 'Barter, Wealth, Credits…';
-    body.append(sfield(`${SYSTEMS[sys].name} has no money of its own: name it to use shops`, cur));
+function renderParty() {
+  const w = $('#partyWin'); if (!w || w.hidden) return;
+  const tabs = partyTabs(); if (!tabs.some(t => t[0] === partyTab)) partyTab = 'purse';
+  w.querySelector('h3').textContent = 'Party';
+  w.querySelector('.ptabs')?.remove();
+  const strip = el('div', 'ptabs'); strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', 'Party');
+  for (const [k, t, ic] of tabs) {
+    const b = el('button', 'ptab'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = k; b.innerHTML = icon(ic); b.append(t);
+    b.setAttribute('aria-selected', String(k === partyTab)); b.tabIndex = k === partyTab ? 0 : -1;
+    if (k === 'shop' && SHOP.open && amGM()) b.append(el('span', 'ptabdot'));
+    b.onclick = () => { partyTab = k; renderParty(); };
+    b.onkeydown = e => { const i = tabs.findIndex(x => x[0] === k), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); partyTab = tabs[(i + d + tabs.length) % tabs.length][0]; renderParty(); const n = w.querySelector(`.ptabs [data-tab="${partyTab}"]`); if (n) n.focus(); } };
+    strip.append(b);
   }
-  if (!m) { body.append(el('p', 'hint', gm ? 'Shops stay off until the money has a name.' : 'This table has no shops.')); return; }
-  if (gm) {
-    const set = el('div', 'shopset');
-    const nm = sinput('text', SHOP.name, i => shopWrite({ name: i.value.trim() }), 'Shop name'); nm.maxLength = 40; nm.placeholder = 'The Gilded Scale';
-    const adj = sinput('number', SHOP.adj, i => shopWrite({ adj: +i.value }), 'Markup or discount in percent'); adj.min = -90; adj.max = 500; adj.step = 5;
-    const sellOn = sinput('checkbox', '', i => shopWrite({ sell: i.checked ? 50 : -1 }), 'The shop buys from players'); sellOn.checked = SHOP.sell >= 0;
-    const pct = sinput('number', SHOP.sell < 0 ? 50 : SHOP.sell, i => shopWrite({ sell: +i.value }), 'Percent of the price the shop pays'); pct.min = 0; pct.max = 100; pct.step = 5; pct.disabled = SHOP.sell < 0;
-    const sl = el('label', 'shopchk'); sl.append(sellOn, el('span', '', 'Buys from players at'), pct, el('span', '', '%'));
-    set.append(sfield('Shop name', nm), sfield('Markup (+) or discount (−) %', adj), sl);
-    body.append(set);
-  }
-  const ent = !gm ? buyer() : null;
-  if (ent) body.append(el('p', 'shopwallet', `${ent.data.name || 'You'}: ${fmtWallet(m, walletOf(ent, m))}`));
-  const list = el('div', 'shoplist');
-  if (!SHOP.items.length) list.append(el('p', 'hint', gm ? 'Drag items here from the Library, or add them by name.' : 'Nothing for sale yet.'));
-  for (const it of SHOP.items) {
-    const row = el('div', 'shoprow'), price = shopPrice(it);
-    if (gm) {
-      const n = sinput('text', it.name, i => shopWrite({ items: SHOP.items.map(x => x.id === it.id ? { ...x, name: i.value.trim() || 'Item' } : x) }), 'Item name'); n.maxLength = 60; n.className = 'shopname';
-      const p = sinput('text', fmtMoney(m, it.price), i => shopWrite({ items: SHOP.items.map(x => x.id === it.id ? { ...x, price: parseMoney(m, i.value) } : x) }), `${it.name} price`); p.className = 'shopprice';
-      const left = stockOf(it), st = sinput('number', left === null ? '' : left, i => askGM('stock-set', { id: it.id, n: i.value === '' ? null : mInt(i.value) }).then(askToast), `${it.name} stock, empty for unlimited`); st.min = 0; st.placeholder = '∞'; st.className = 'shopstock';
-      const rm = el('button', 'icon-btn sldel'); rm.type = 'button'; rm.innerHTML = X_SVG; rm.title = 'Take it out of the shop'; rm.setAttribute('aria-label', `Take ${it.name} out of the shop`);
-      rm.onclick = () => shopWrite({ items: SHOP.items.filter(x => x.id !== it.id) });
-      row.append(n, p, st, rm);
-      if (SHOP.adj) row.append(el('span', 'hint shopnow', `sells for ${fmtMoney(m, price)}`));
-    } else {
-      const left = stockOf(it), out = left !== null && left < 1, can = ent && walletTotal(m, walletOf(ent, m)) >= price;
-      row.append(el('span', 'shopname', it.name), el('span', 'shopprice', fmtMoney(m, price)), el('span', 'hint shopstock', left === null ? '' : out ? 'sold out' : `${left} left`));
-      const b = sbtn('Buy', 'coins', () => shopBuy(it.id), '', `Buy ${it.name} for ${fmtMoney(m, price)}`); b.disabled = !SHOP.open || out || !can;
-      if (!can && !out) b.title = 'Not enough money';
-      row.append(b);
-    }
-    list.append(row);
-  }
-  body.append(list);
-  wireDrop(list, p => {
-    if (p.from && !gm) { shopSell(p.from, p.idx); return; }
-    const src = dataFromPayload(p); if (!src) return;
-    if (src.sys !== sys) { toast(`That item belongs to ${SYSTEMS[src.sys].name}.`); return; }
-    shopWrite({ items: [...SHOP.items, { id: newId(), name: src.data.name || 'Item', price: mInt(src.data.price), item: src.data }] });
-  }, p => p.kind === 'item' && (gm || (!!p.from && SHOP.sell >= 0)));
-  const foot = el('div', 'shopfoot');
-  if (gm) {
-    foot.append(sbtn('Add item', 'backpack', () => shopWrite({ items: [...SHOP.items, { id: newId(), name: 'New item', price: m.unit, item: {} }] }), 'ghost'),
-      sbtn(SHOP.open ? 'Close the shop' : 'Open the shop', SHOP.open ? 'padlock' : 'coins', () => { shopWrite({ open: !SHOP.open }); addLog({ k: 'msg', text: SHOP.open ? `${SHOP.name || 'The shop'} is open.` : `${SHOP.name || 'The shop'} is closed.`, ...(SHOP.open ? { shopOpen: 1 } : {}) }); }, SHOP.open ? '' : 'primary', SHOP.open ? 'The players\' shop windows close' : 'Opens the shop window for every player'));
-  }
-  foot.append(sbtn('Party purse', 'open-treasure-chest', openPurse, 'ghost'));
-  body.append(foot);
-  // selling, without dragging (phones): the things on my sheet the shop would pay for
-  if (!gm && ent && SHOP.sell >= 0 && SHOP.open) {
-    const inv = Array.isArray(ent.data.inv) ? ent.data.inv : [], sells = el('div', 'shoplist');
-    inv.forEach((it, i) => { const got = sellOffer(it); if (!got) return; const row = el('div', 'shoprow'); row.append(el('span', 'shopname', clampStr(it.name || 'Item', 40)), el('span', 'shopprice', fmtMoney(m, got)), sbtn('Sell', 'coins', () => shopSell(ent.id, i), 'ghost', `Sell one ${it.name || 'item'} for ${fmtMoney(m, got)}`)); sells.append(row); });
-    body.append(el('div', 'sec-label', `Sell (the shop pays ${SHOP.sell}%)`), sells.childNodes.length ? sells : el('p', 'hint', 'The shop pays for the things it sells, and for things bought with money. Drag them here from your sheet.'));
-  }
+  const body = w.querySelector('.fwbody'); body.before(strip); body.textContent = '';
+  body.setAttribute('role', 'tabpanel');
+  (partyTab === 'shop' ? renderShopTab : partyTab === 'loot' ? renderLootTab : renderPurseTab)(body);
 }
-function renderPurse() {
-  const w = $('#purseWin'); if (!w || w.hidden) return;
-  const gm = amGM(), m = moneyDef(), body = w.querySelector('.fwbody'); body.textContent = '';
-  if (!m) { body.append(el('p', 'hint', 'This table has no money yet.')); return; }
+// PbtA, Savage Worlds and Fate have no money of their own: the table names it here
+function moneyNameBox(body, gm) {
+  if (!SHOPS.cur || moneyEdit) {
+    if (!gm) { body.append(el('p', 'hint', 'No money yet.')); return; }
+    const cur = sinput('text', SHOPS.cur, i => { shopTop({ cur: i.value.trim() }); moneyEdit = false; renderParty(); }, 'What does this table pay with?'); cur.maxLength = 20; cur.placeholder = 'coin';
+    const row = el('div', 'moneyname'); row.append(sfield('What does this table pay with?', cur), sbtn('Save', 'quill', () => { cur.onchange(); }, 'primary'));
+    body.append(row); return;
+  }
+  const line = el('div', 'moneyline'); line.append(el('span', '', 'Money: '), el('b', '', SHOPS.cur));
+  if (gm) { const e = el('button', 'icon-btn'); e.type = 'button'; e.innerHTML = icon('pencil'); e.title = 'Rename the money'; e.setAttribute('aria-label', 'Rename the money'); e.onclick = () => { moneyEdit = true; renderParty(); }; line.append(e); }
+  body.append(line);
+}
+// the Shop and Loot tabs of a table whose money has no name yet
+function nameMoneyFirst(body, gm) {
+  body.append(el('p', 'hint', gm ? 'Name the money first.' : 'No money yet.'));
+  if (gm) body.append(sbtn('Go to the Purse', 'open-treasure-chest', () => { partyTab = 'purse'; moneyEdit = false; renderParty(); }, 'primary'));
+}
+function renderPurseTab(body) {
+  const gm = amGM(), m = moneyDef();
+  if (MONEY[S.rules.sys] && MONEY[S.rules.sys].named) moneyNameBox(body, gm);
+  if (!m) { if (!(MONEY[S.rules.sys] && MONEY[S.rules.sys].named)) body.append(el('p', 'hint', 'This table has no money yet.')); return; }
   const pm = purseMoney(m);
   if (gm) {
     const row = el('div', 'shopset');
@@ -21344,19 +21368,122 @@ function renderPurse() {
     list.append(row);
   }
   body.append(el('div', 'sec-label', 'Unclaimed'), list);
-  if (!gm) return;
-  // the loot card: coins split evenly over the party, the rest and the items into the purse
+}
+// the shop as players see it: what is for sale, Buy, and (with a sheet) what the shop would pay for
+function shopPlayerView(body, m, gm) {
+  const ent = !gm ? buyer() : null;
+  if (ent) body.append(el('p', 'shopwallet', `${ent.data.name || 'You'}: ${fmtWallet(m, walletOf(ent, m))}`));
+  const list = el('div', 'shoplist');
+  if (!SHOP.items.length) list.append(el('p', 'hint', 'Nothing for sale yet.'));
+  for (const it of SHOP.items) {
+    const row = el('div', 'shoprow'), price = shopPrice(it), left = stockOf(it), out = left !== null && left < 1, can = ent && walletTotal(m, walletOf(ent, m)) >= price;
+    row.append(el('span', 'shopname', it.name), el('span', 'shopprice', fmtMoney(m, price)), el('span', 'hint shopstock', left === null ? '' : out ? 'sold out' : `${left} left`));
+    const b = sbtn('Buy', 'coins', () => shopBuy(it.id), '', `Buy ${it.name} for ${fmtMoney(m, price)}`); b.disabled = !SHOP.open || out || !can;
+    if (gm) b.title = 'Players buy here'; else if (!can && !out) b.title = 'Not enough money';
+    row.append(b); list.append(row);
+  }
+  body.append(list);
+  wireDrop(list, p => { if (p.from && !gm) shopSell(p.from, p.idx); }, p => p.kind === 'item' && !gm && !!p.from && SHOP.sell >= 0);
+  // selling, without dragging (phones): the things on my sheet the shop would pay for
+  if (!gm && ent && SHOP.sell >= 0 && SHOP.open) {
+    const inv = Array.isArray(ent.data.inv) ? ent.data.inv : [], sells = el('div', 'shoplist');
+    inv.forEach((it, i) => { const got = sellOffer(it); if (!got) return; const row = el('div', 'shoprow'); row.append(el('span', 'shopname', clampStr(it.name || 'Item', 40)), el('span', 'shopprice', fmtMoney(m, got)), sbtn('Sell', 'coins', () => shopSell(ent.id, i), 'ghost', `Sell one ${it.name || 'item'} for ${fmtMoney(m, got)}`)); sells.append(row); });
+    body.append(el('div', 'sec-label', `Sell (the shop pays ${SHOP.sell}%)`), sells.childNodes.length ? sells : el('p', 'hint', 'The shop pays for the things it sells, and for things bought with money. Drag them here from your sheet.'));
+  }
+}
+function renderShopTab(body) {
+  const gm = amGM(), m = moneyDef();
+  if (!m) { nameMoneyFirst(body, gm); return; }
+  if (!gm) { body.append(el('h4', 'shoptitle', SHOP.name || 'Shop')); shopPlayerView(body, m, false); return; }
+  const sub = shopSub || (SHOP.open ? 'live' : 'setup');
+  const seg = el('div', 'psub'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Shop');
+  for (const [k, t] of [['setup', 'Setup'], ['live', 'Live']]) { const b = el('button', 'btn small ' + (k === sub ? 'primary' : 'ghost')); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', String(k === sub)); b.onclick = () => { shopSub = k; renderParty(); }; seg.append(b); }
+  body.append(seg);
+  (sub === 'live' ? shopLiveTab : shopSetupTab)(body, m);
+}
+// Live: the player view, the Open/Close toggle, and the latest sales with Undo
+function shopLiveTab(body, m) {
+  const bar = el('div', 'shoplivebar');
+  if (SHOPS.openId) bar.append(el('span', 'grow', `${shopTitle(SHOP.name)} is open.`), sbtn('Close the shop', 'padlock', () => shopToggle(SHOPS.openId)));
+  else if (SHOPS.shops.length) {
+    const sel = el('select', 'ssel'); sel.setAttribute('aria-label', 'Shop to open');
+    for (const x of SHOPS.shops) { const o = el('option', '', x.name || 'Unnamed shop'); o.value = x.id; sel.append(o); }
+    sel.value = shopSelId();
+    bar.append(sel, sbtn('Open the shop', 'coins', () => shopToggle(sel.value), 'primary', 'Opens the shop for every player'));
+  } else bar.append(el('span', 'grow hint', 'No shop yet.'), sbtn('New shop', 'sparkles', () => { shopSub = 'setup'; shopNew(); }, 'primary'));
+  body.append(bar);
+  if (SHOPS.openId) {
+    body.append(el('h4', 'shoptitle', SHOP.name || 'Shop')); shopPlayerView(body, m, true);
+    const sales = S.log.filter(x => x.shop && (x.shop.t === 'buy' || x.shop.t === 'sell')).slice(-8).reverse();
+    body.append(el('div', 'sec-label', 'Sales'));
+    if (!sales.length) body.append(el('p', 'hint', 'Nothing sold yet.'));
+    for (const x of sales) {
+      const row = el('div', 'shoprow'); row.append(el('span', 'shopname', clampStr(x.text, 120)));
+      if (x.undone) row.append(el('span', 'badge tone-info', 'Undone'));
+      else { const u = sbtn('Undo', 'anticlockwise-rotation', () => shopUndo(x, u), 'ghost', x.shop.t === 'buy' ? 'Money back, the item off the sheet, the stock back' : 'The item back on the sheet, the money back to the shop'); row.append(u); }
+      body.append(row);
+    }
+  }
+}
+// Setup: pick or make a shop, then its name, prices and items; changes show live while it is open
+function shopSetupTab(body, m) {
+  const sys = S.rules.sys, ed = shopEdit(), top = el('div', 'shoplivebar');
+  if (SHOPS.shops.length) {
+    const sel = el('select', 'ssel'); sel.setAttribute('aria-label', 'Shop to set up');
+    for (const x of SHOPS.shops) { const o = el('option', '', (x.name || 'Unnamed shop') + (x.id === SHOPS.openId ? ' (open)' : '')); o.value = x.id; sel.append(o); }
+    sel.value = ed.id; sel.onchange = () => { shopSel = sel.value; renderParty(); }; top.append(sel);
+  }
+  top.append(sbtn('New shop', 'sparkles', shopNew, SHOPS.shops.length ? 'ghost' : 'primary'));
+  if (ed) top.append(sbtn('Delete', 'trash-can', () => { if (confirm(`Delete ${ed.name || 'this shop'} and its stock list?`)) { shopSel = ''; shopCommit({ ...SHOPS, shops: SHOPS.shops.filter(x => x.id !== ed.id), openId: SHOPS.openId === ed.id ? '' : SHOPS.openId }); } }, 'ghost'));
+  body.append(top);
+  if (!ed) { body.append(el('p', 'hint', 'Make a shop to set up its name, prices and items.')); return; }
+  const set = el('div', 'shopset');
+  const nm = sinput('text', ed.name, i => shopWrite({ name: i.value.trim() }), 'Shop name'); nm.maxLength = 40; nm.placeholder = 'The Gilded Scale';
+  const adj = sinput('number', ed.adj, i => shopWrite({ adj: +i.value }), 'Markup or discount in percent'); adj.min = -90; adj.max = 500; adj.step = 5;
+  const sellOn = sinput('checkbox', '', i => shopWrite({ sell: i.checked ? 50 : -1 }), 'The shop buys from players'); sellOn.checked = ed.sell >= 0;
+  const pct = sinput('number', ed.sell < 0 ? 50 : ed.sell, i => shopWrite({ sell: +i.value }), 'Percent of the price the shop pays'); pct.min = 0; pct.max = 100; pct.step = 5; pct.disabled = ed.sell < 0;
+  const sl = el('label', 'shopchk'); sl.append(sellOn, el('span', '', 'Buys back at'), pct, el('span', '', '%'));
+  set.append(sfield('Shop name', nm), sfield('Markup (+) or discount (−) %', adj), sl);
+  body.append(set);
+  const list = el('div', 'shoplist');
+  if (!ed.items.length) list.append(el('p', 'hint', 'Drag items here from the Library, or add them by name.'));
+  const price = it => Math.max(0, Math.round(it.price * (100 + ed.adj) / 100));
+  for (const it of ed.items) {
+    const row = el('div', 'shoprow');
+    const n = sinput('text', it.name, i => shopWrite({ items: ed.items.map(x => x.id === it.id ? { ...x, name: i.value.trim() || 'Item' } : x) }), 'Item name'); n.maxLength = 60; n.className = 'shopname';
+    const p = sinput('text', fmtMoney(m, it.price), i => shopWrite({ items: ed.items.map(x => x.id === it.id ? { ...x, price: parseMoney(m, i.value) } : x) }), `${it.name} price`); p.className = 'shopprice';
+    const left = stockOf(it), st = sinput('number', left === null ? '' : left, i => askGM('stock-set', { id: it.id, n: i.value === '' ? null : mInt(i.value) }).then(askToast), `${it.name} stock, empty for unlimited`); st.min = 0; st.placeholder = '∞'; st.className = 'shopstock';
+    const rm = el('button', 'icon-btn sldel'); rm.type = 'button'; rm.innerHTML = X_SVG; rm.title = 'Take it out of the shop'; rm.setAttribute('aria-label', `Take ${it.name} out of the shop`);
+    rm.onclick = () => shopWrite({ items: ed.items.filter(x => x.id !== it.id) });
+    row.append(n, p, st, rm);
+    if (ed.adj) row.append(el('span', 'hint shopnow', `sells for ${fmtMoney(m, price(it))}`));
+    list.append(row);
+  }
+  body.append(list);
+  wireDrop(list, p => {
+    const src = dataFromPayload(p); if (!src) return;
+    if (src.sys !== sys) { toast(`That item belongs to ${SYSTEMS[src.sys].name}.`); return; }
+    shopWrite({ items: [...ed.items, { id: newId(), name: src.data.name || 'Item', price: mInt(src.data.price), item: src.data }] });
+  }, p => p.kind === 'item');
+  const foot = el('div', 'shopfoot');
+  foot.append(sbtn('Add item', 'backpack', () => shopWrite({ items: [...ed.items, { id: newId(), name: 'New item', price: m.unit, item: {} }] }), 'ghost'),
+    sbtn(SHOPS.openId === ed.id ? 'Close the shop' : 'Open the shop', SHOPS.openId === ed.id ? 'padlock' : 'coins', () => shopToggle(ed.id), SHOPS.openId === ed.id ? '' : 'primary', SHOPS.openId === ed.id ? 'The players\' Shop tab goes away' : 'Opens this shop for every player (and closes the one that is open)'));
+  body.append(foot);
+}
+// the loot card: coins split evenly over the party, the rest and the items into the purse
+function renderLootTab(body) {
+  const m = moneyDef(); if (!m) { nameMoneyFirst(body, true); return; }
   const loot = el('div', 'shoploot'), party = lootParty(), picked = lootPicked();
   const c = sinput('text', LOOT.coins, i => { LOOT.coins = i.value; }, 'Loot coins'); c.placeholder = m.coins ? (m.unit === 100 ? '120 gp 5 sp' : '3 bags 4 handfuls') : '40';
   const its = el('div', 'shoplist');
-  LOOT.items.forEach((it, i) => { const r = el('div', 'shoprow'); const rm = el('button', 'icon-btn sldel'); rm.type = 'button'; rm.innerHTML = X_SVG; rm.title = 'Take it off the loot'; rm.setAttribute('aria-label', `Take ${it.name || 'it'} off the loot`); rm.onclick = () => { LOOT.items.splice(i, 1); renderPurse(); }; r.append(el('span', 'shopname', clampStr(it.name || 'Item', 40)), rm); its.append(r); });
+  LOOT.items.forEach((it, i) => { const r = el('div', 'shoprow'); const rm = el('button', 'icon-btn sldel'); rm.type = 'button'; rm.innerHTML = X_SVG; rm.title = 'Take it off the loot'; rm.setAttribute('aria-label', `Take ${it.name || 'it'} off the loot`); rm.onclick = () => { LOOT.items.splice(i, 1); renderParty(); }; r.append(el('span', 'shopname', clampStr(it.name || 'Item', 40)), rm); its.append(r); });
   if (!LOOT.items.length) its.append(el('p', 'hint', 'Drag items here from the Library or a sheet, or add them by name.'));
   // from a sheet: it leaves that sheet when the loot is handed out
-  wireDrop(its, p => { const src = dataFromPayload(p); if (!src) return; if (src.sys !== S.rules.sys) { toast(`That item belongs to ${SYSTEMS[src.sys].name}.`); return; } const fr = p.from && ENTS.has(p.from) ? { ent: p.from, list: p.list || 'inv', idx: p.idx, name: String(src.data.name || '') } : null; if (fr && LOOT.items.some(x => x._from && x._from.ent === fr.ent && x._from.list === fr.list && x._from.idx === fr.idx)) { toast('That is in the loot already.'); return; } LOOT.items.push(fr ? { ...src.data, _from: fr } : src.data); renderPurse(); }, p => p.kind === 'item');
-  const add = sinput('text', '', i => { const v = i.value.trim(); if (v) { LOOT.items.push({ name: clampStr(v, 60), qty: 1 }); renderPurse(); } }, 'Add a loot item by name'); add.placeholder = 'Add by name, then Enter'; add.maxLength = 60;
+  wireDrop(its, p => { const src = dataFromPayload(p); if (!src) return; if (src.sys !== S.rules.sys) { toast(`That item belongs to ${SYSTEMS[src.sys].name}.`); return; } const fr = p.from && ENTS.has(p.from) ? { ent: p.from, list: p.list || 'inv', idx: p.idx, name: String(src.data.name || '') } : null; if (fr && LOOT.items.some(x => x._from && x._from.ent === fr.ent && x._from.list === fr.list && x._from.idx === fr.idx)) { toast('That is in the loot already.'); return; } LOOT.items.push(fr ? { ...src.data, _from: fr } : src.data); renderParty(); }, p => p.kind === 'item');
+  const add = sinput('text', '', i => { const v = i.value.trim(); if (v) { LOOT.items.push({ name: clampStr(v, 60), qty: 1 }); renderParty(); } }, 'Add a loot item by name'); add.placeholder = 'Add by name, then Enter'; add.maxLength = 60;
   const who = el('div', 'shoppick');
-  for (const e of party) { const b = sinput('checkbox', '', i => { LOOT.pick[e.id] = i.checked; renderPurse(); }, `${e.data.name || e.name} shares the coins`); b.checked = picked.includes(e); const l = el('label', 'shopchk'); l.append(b, el('span', '', clampStr(e.data.name || e.name, 24))); who.append(l); }
-  loot.append(el('div', 'sec-label', 'Loot'), sfield(`Coins, split evenly over ${picked.length ? picked.map(e => clampStr(e.data.name || e.name, 16)).join(', ') : 'nobody: all to the purse'}`, c), ...(party.length ? [who] : []), its, add,
+  for (const e of party) { const b = sinput('checkbox', '', i => { LOOT.pick[e.id] = i.checked; renderParty(); }, `${e.data.name || e.name} shares the coins`); b.checked = picked.includes(e); const l = el('label', 'shopchk'); l.append(b, el('span', '', clampStr(e.data.name || e.name, 24))); who.append(l); }
+  loot.append(sfield(`Coins, split evenly over ${picked.length ? picked.map(e => clampStr(e.data.name || e.name, 16)).join(', ') : 'nobody: all to the purse'}`, c), ...(party.length ? [who] : []), its, add,
     sbtn('Hand out', 'open-treasure-chest', () => { LOOT.coins = c.value; handOutLoot(); }, 'primary', 'Coins to the party, the remainder and the items to the purse, and a loot card in the chat'));
   body.append(loot);
 }
