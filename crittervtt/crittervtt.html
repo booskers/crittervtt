@@ -2237,12 +2237,16 @@ body:not(.mob) .campview{right:404px}
 .peoplerow{display:flex;align-items:center;gap:6px;padding:4px 0}
 .peoplelist{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:min(40vh,320px);overflow:auto}
 .peoplelist .btn{justify-content:flex-start}
-.cmbadge{margin-left:6px;font-style:normal;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text)}
+.cmdot{display:inline-block;width:9px;height:9px;margin-left:8px;border-radius:50%;background:var(--accent-line)}
+.cmbadge{margin-left:6px;font-style:normal;font-size:12px;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text)}
 .cmbadge:empty{display:none}
 body.mob .campbar .campdesk{display:none}
 body.mob .campbar .campmore:not([hidden]){display:inline-flex}
 body.mob .campbar .btn,body.mob .campswin .btn,body.mob .peoplewin .btn{min-height:44px}
 body.mob .campbar .campq{display:none}
+body.mob .campswin .icon-btn,body.mob .peoplewin .icon-btn{min-width:44px;min-height:44px}
+.camphint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100vw - 20px);padding:8px 10px;border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);z-index:2}
+body.mob .camphint .btn{min-height:44px}
 body.mob .campswin.fwin,body.mob .peoplewin.fwin{left:0!important;top:0!important;right:0;bottom:0;width:100vw!important;height:100%!important;max-width:none;border-radius:0}
 body.mob .campbar{margin-left:64px;min-height:46px}
 .campcutdlg{position:fixed;z-index:9000}
@@ -14445,7 +14449,7 @@ function openCritterMenu() {
     if (lobby && (host || atCamp)) { item('flame', 'Camp', host ? 'Your camps, and sending the party' : `The party is at ${CAMPSITES.get(CAMPLIVE.id).name}`, () => { closeCritterMenu(); campButton(); }); }
     if (lobby) { item('coins', 'Party', host ? 'Purse, shops and loot' : shopOn ? 'The shop is open' : 'The party purse', () => { closeCritterMenu(); openParty(); }); }
     const last = [...grid.querySelectorAll('.cmitem')].slice(-2);
-    if (lobby && (host || atCamp)) badge(last[0], atCamp ? 'Here' : '');
+    if (lobby && (host || atCamp) && atCamp && last[0]) { const d = HB.el('i', 'cmdot'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'The party is at a camp'); last[0].append(d); }
     if (lobby && shopOn) badge(last[last.length - 1], 'Open');
   }
   svgItem($('#saveBtn') ? $('#saveBtn').innerHTML : '', 'Save', `To ${savesHere()} (Ctrl+S)`, saveByHand, host);
@@ -15961,7 +15965,7 @@ function sanitizeCampSet(s) {
 }
 function sanitizeCampsite(id, d) {
   if (!d || typeof d !== 'object' || !/^[\w-]{1,40}$/.test(id)) return null;
-  return { id, name: clampStr(d.name || 'Camp', 40), set: sanitizeCampSet(d.set), link: typeof d.link === 'string' && /^[\w-]{1,40}$/.test(d.link) ? d.link : '', ts: campNum(d.ts, 0, 0, 1e14) };
+  return { id, name: clampStr(d.name || 'Camp', 40), set: sanitizeCampSet(d.set), used: campNum(d.used, 0, 0, 1e14), link: typeof d.link === 'string' && /^[\w-]{1,40}$/.test(d.link) ? d.link : '', ts: campNum(d.ts, 0, 0, 1e14) };
 }
 
 /* ---- storing camps ---- */
@@ -16124,7 +16128,7 @@ function campViewEl() {
 <button type="button" class="btn small campnorm camprestbtn" aria-haspopup="true"><svg class="gi" aria-hidden="true"><use href="#gi-moon"/></svg>Rest</button>
 <button type="button" class="btn small campnorm camppeoplebtn"><svg class="gi" aria-hidden="true"><use href="#gi-meeple-group"/></svg>People</button>
 <button type="button" class="btn small campnorm campdesk campeditbtn"><svg class="gi" aria-hidden="true"><use href="#gi-paint-brush"/></svg>Edit</button>
-<button type="button" class="btn small primary campnorm campgo" hidden><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg>Send the party here</button>
+<button type="button" class="btn small primary campnorm campdesk campgo" hidden><svg class="gi" aria-hidden="true"><use href="#gi-flame"/></svg>Send the party here</button>
 <button type="button" class="btn small primary campnorm campdesk campclose"><svg class="gi" aria-hidden="true"><use href="#gi-treasure-map"/></svg>Back to the map</button>
 <button type="button" class="btn small campnorm campmore" aria-haspopup="true" aria-label="More camp actions" title="More"><svg class="gi" aria-hidden="true"><use href="#gi-cog"/></svg>More</button>
 <button type="button" class="btn small primary campdone" hidden><svg class="gi" aria-hidden="true"><use href="#gi-quill"/></svg>Done</button></div>
@@ -16206,6 +16210,7 @@ function sanitizeCampLive(d) {
 function campLiveWrite(id) {
   if (!isHost() || (id && !CAMPSITES.has(id))) return;
   const next = { id, at: Date.now(), last: id || CAMPLIVE.last };
+  if (id) { const c = CAMPSITES.get(id); c.used = Date.now(); campWriteNow(id); }
   if (shared()) db.doc(lobbyPath()).update({ campsite: next }).catch(writeErr); else lsSet('tt.campLive', next);
   onCampLive(next);
 }
@@ -16241,7 +16246,7 @@ function campFade(on) {
 }
 function campBarSync() {
   const v = $('#campView'); if (!v || !CV.id) return;
-  setTimeout(campHintCheck, 1500);
+  clearTimeout(campHintT); campHintT = setTimeout(campHintCheck, 1500);
   const host = isHost(), live = CV.id === CAMPLIVE.id, edit = host && CV.edit, q = x => v.querySelector(x);
   v.classList.toggle('campedit', edit);
   for (const n of v.querySelectorAll('.campnorm')) n.hidden = edit;
@@ -16634,7 +16639,8 @@ function campActorList() {
       enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0, pose: (CAMPFOLK.get(e.id) || {}).pose || 'idle', own: e.owner || '' };
   });
   // NPCs the GM brought into this camp stand where they were put
-  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && s.camp === CV.id && ENTS.has(id) && ['npc', 'char'].includes(ENTS.get(id).kind)).sort((a, b) => a[1].ts - b[1].ts).slice(-6);
+  const onStage = new Set(chars.map(e => e.id));
+  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && !s.gone && !onStage.has(id) && s.camp === CV.id && ENTS.has(id) && ['npc', 'char'].includes(ENTS.get(id).kind)).sort((a, b) => a[1].ts - b[1].ts).slice(-6);
   return [...out, ...vis.map(([id, s], i) => {
     const e = ENTS.get(id), art = campArtOf(e), dr = CV.adrag && CV.adrag.id === id ? CV.adrag : s;
     return { id, name: clampStr(e.data.name || e.name || 'Visitor', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: campClamp(dr.x, -band, band), d: dr.d,
@@ -16678,7 +16684,7 @@ function campFolkSweepSoon() {
 }
 // presence changes often: the stage only hears about it when the line-up really changed
 let campActT = 0, campActLast = '', campActStage = null;
-function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.actors = l; CV.stage.setActors(l); campPoseMarks(); campPeopleRefresh(); }, 120); }
+function campActorsSoon() { if (!CV.stage) return; clearTimeout(campActT); campActT = setTimeout(() => { if (!CV.stage) return; const l = campActorList(), k = JSON.stringify(l); if (k === campActLast && campActStage === CV.stage) return; campActLast = k; campActStage = CV.stage; CV.actors = l; CV.stage.setActors(l); campPoseMarks(); campPeopleRefresh(); clearTimeout(campHintT); campHintT = setTimeout(campHintCheck, 1500); }, 120); }
 /* ---- what people do in camp: poses, speech bubbles, visitors, rest ---- */
 // players act for their own characters, the GM for anyone and for the visitors
 const campMayAct = id => { const e = ENTS.get(id), s = CAMPFOLK.get(id); return !!e && (s && s.visit ? isHost() : canEdit(e)); };
@@ -16698,14 +16704,15 @@ function campVisit(id, cx, cy) {
   const b = CV.stage.stageBand(), d = campClamp(0.2, b.d[0], b.d[1]), old = CAMPFOLK.get(id);
   let x = (Math.random() * 2 - 1) * b.x * 0.7;
   if (cx !== undefined) { const f = CV.stage.planeAt(cx, cy, d); if (f) x = f.x; }
-  const party = !!old && old.gone && !old.visit;
-  campFolkPut(id, { camp: CV.id, x: +campClamp(x, -b.x, b.x).toFixed(2), d, ts: Date.now(), ...(party || (e.kind === 'char' && campPartyIds().has(id)) ? {} : { visit: true }) });
+  const party = e.kind === 'char' && campPartyIds().has(id);
+  campFolkPut(id, { camp: CV.id, x: +campClamp(x, -b.x, b.x).toFixed(2), d, ts: Date.now(), ...(party ? {} : { visit: true }) });
   campActorsSoon(); campPeopleRefresh(); toast(`${clampStr(e.data.name || e.name || 'Someone', 30)} comes into camp.`);
 }
 function campSendAway(id) {
   if (!isHost() || !CV.id) return;
   const s = CAMPFOLK.get(id);
-  if (s && s.visit) campFolkPut(id, null);
+  const e = ENTS.get(id);
+  if (s && s.visit && e && e.kind === 'npc') campFolkPut(id, null);
   else campFolkPut(id, { ...(s && s.camp === CV.id ? s : { x: 0, d: 0.6 }), camp: CV.id, ts: Date.now(), gone: true });
   campActorsSoon(); campPeopleRefresh();
 }
@@ -17049,12 +17056,12 @@ function renderCamps() {
   const body = w.querySelector('.fwbody'); body.textContent = '';
   const at = CAMPSITES.get(CAMPLIVE.id);
   if (at) { const ban = el('div', 'campbanner'); ban.append(el('span', 'grow', `The party is at ${at.name}`), sbtn('Back to the map', 'treasure-map', () => { campLiveWrite(''); }, 'primary')); body.append(ban); }
-  const list = el('div', 'camplist campslist'), cs = [...CAMPSITES.values()].sort((a, b) => (b.id === CAMPLIVE.last) - (a.id === CAMPLIVE.last) || b.ts - a.ts);
+  const list = el('div', 'camplist campslist'), cs = [...CAMPSITES.values()].sort((a, b) => (b.used || 0) - (a.used || 0) || (b.id === CAMPLIVE.last) - (a.id === CAMPLIVE.last) || b.ts - a.ts);
   cs.forEach((c, i) => {
     const t = el('div', 'campitem'); t.setAttribute('role', 'listitem');
     const live = c.id === CAMPLIVE.id;
     t.append(campTile(c), el('b', '', c.name));
-    if (i === 0 && CAMPLIVE.last === c.id) t.append(el('small', '', 'Last used'));
+    if (i === 0 && (c.used || CAMPLIVE.last === c.id)) t.append(el('small', '', 'Last used'));
     const row = el('div', 'campbtns');
     row.append(live ? el('span', 'campherenow', 'The party is here') : sbtn('Send the party here', 'flame', () => { campsClose(); campLiveWrite(c.id); }, 'primary'),
       sbtn('Edit', 'paint-brush', () => { campsClose(); openCampsite(c.id, true); }, 'ghost'));
@@ -17089,6 +17096,7 @@ function campMorePop(anchor) {
   m.textContent = '';
   const live = CV.id === CAMPLIVE.id;
   m.append(sbtn('Edit', 'paint-brush', () => { closePop(); CV.edit = true; campDrawer(); campBarSync(); }, 'ghost'),
+    ...(live ? [] : [sbtn('Send the party here', 'flame', () => { closePop(); if (CV.id) campLiveWrite(CV.id); }, 'ghost')]),
     sbtn(live ? 'Back to the map' : 'Close the preview', 'treasure-map', () => { closePop(); if (live) campLiveWrite(''); else closeCampsite(); }, 'ghost'));
   togglePop(m, anchor);
   const f = m.querySelector('button'); if (f) f.focus();
@@ -17129,14 +17137,19 @@ function renderCampPeople() {
 }
 // players whose character is a plain token get a nudge once to give it a camp picture
 const CAMPHINT_KEY = () => 'tt.campHint.' + (S.lobby || 'solo');
+let campHintT = 0;
 function campHintCheck() {
-  if (isHost() || !CV.id || CV.id !== CAMPLIVE.id) return;
+  const v = $('#campView');
+  if (isHost() || !v || v.hidden || !CV.id || CV.id !== CAMPLIVE.id || v.querySelector('.camphint')) return;
   const mine = [...ENTS.values()].find(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false && e.owner === meId() && canEdit(e));
   if (!mine || campArtOf(mine)) return;
   const done = lsGet(CAMPHINT_KEY(), []) || []; if (done.includes(mine.id)) return;
   lsSet(CAMPHINT_KEY(), [...done, mine.id].slice(-20));
   const nm = clampStr(mine.data.name || mine.name || 'your character', 30);
-  toast(`Give ${nm} a camp picture: open the sheet and choose Add a camp picture.`);
+  const box = el('div', 'camphint'); box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Camp picture');
+  const go = sbtn('Make a camp picture', 'flame', () => { box.remove(); campArtDlg(mine.id); }, 'primary');
+  box.append(el('span', 'grow', `Give ${nm} a camp picture`), go, sbtn('Not now', 'exit-door', () => box.remove(), 'ghost'));
+  v.append(box);
 }
 // restoring a backup: its camps replace the table's own (older backups have none and leave the camps alone)
 async function campRestore(o) {
@@ -20117,15 +20130,21 @@ const purseMoney = m => ({ ...m, max: 0, stash: '' });
 // the GM's own edits (name, prices, open or closed); players never write the shop
 const shopSelId = () => (SHOPS.shops.some(x => x.id === shopSel) ? shopSel : SHOPS.openId || (SHOPS.shops[0] || {}).id || '');
 const shopEdit = () => SHOPS.shops.find(x => x.id === shopSelId()) || null;
-function shopCommit(next) {
-  const cur = SHOPS.cur; SHOPS = sanitizeShops(next); SHOP = shopLive();
+let shopPendT = 0;
+function shopFlush() {
+  if (!shopPendT) return; clearTimeout(shopPendT); shopPendT = 0;
   if (shared()) db.doc(`${lobbyPath()}/state/shop`).set(SHOPS).catch(writeErr); else lsSet('tt.shop', SHOPS);
+}
+window.addEventListener('pagehide', shopFlush);
+function shopCommit(next, now) {
+  const cur = SHOPS.cur; SHOPS = sanitizeShops(next); SHOP = shopLive();
+  clearTimeout(shopPendT); shopPendT = setTimeout(shopFlush, now ? 0 : 600);
   if (SHOPS.cur !== cur) moneyNameChanged();
   renderChatBar(); shopRefresh();
 }
 // patch the shop being set up (or the one named); shopTop patches the doc itself (cur, openId)
 const shopWrite = (patch, id = shopSelId()) => shopCommit({ ...SHOPS, shops: SHOPS.shops.map(x => (x.id === id ? { ...x, ...patch } : x)) });
-const shopTop = patch => shopCommit({ ...SHOPS, ...patch });
+const shopTop = patch => shopCommit({ ...SHOPS, ...patch }, true);
 // a named money (PbtA, Savage Worlds, Fate) adds or takes away the money row on open sheets
 function moneyNameChanged() { if (MONEY[S.rules.sys] && MONEY[S.rules.sys].named) for (const id of ENTS.keys()) if (WINS.has(id)) refreshEntWin(id); }
 function shopNew() {
@@ -21543,6 +21562,7 @@ function renderPurseTab(body) {
 function shopPlayerView(body, m, gm) {
   const ent = !gm ? buyer() : null;
   if (ent) body.append(el('p', 'shopwallet', `${ent.data.name || 'You'}: ${fmtWallet(m, walletOf(ent, m))}`));
+  else if (gm) body.append(el('p', 'shopwallet hint', 'Each player sees their own money here.'));
   const list = el('div', 'shoplist');
   if (!SHOP.items.length) list.append(el('p', 'hint', 'Nothing for sale yet.'));
   for (const it of SHOP.items) {
@@ -21554,6 +21574,7 @@ function shopPlayerView(body, m, gm) {
   }
   body.append(list);
   wireDrop(list, p => { if (p.from && !gm) shopSell(p.from, p.idx); }, p => p.kind === 'item' && !gm && !!p.from && SHOP.sell >= 0);
+  if (gm && SHOP.sell >= 0) body.append(el('div', 'sec-label', `Sell (the shop pays ${SHOP.sell}%)`), el('p', 'hint', 'Players sell the things on their sheet here.'));
   // selling, without dragging (phones): the things on my sheet the shop would pay for
   if (!gm && ent && SHOP.sell >= 0 && SHOP.open) {
     const inv = Array.isArray(ent.data.inv) ? ent.data.inv : [], sells = el('div', 'shoplist');
