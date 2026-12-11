@@ -3,6 +3,20 @@
 Critter VTT (the page, `crittervtt/crittervtt.html`, and the desktop app in `crittervtt-desktop/app`).
 Critter Sounds keeps its own changelog in the critter-sounds repository.
 
+## 1.6.0 (2026-12-11)
+- Camp and Party buttons sit on the main bar. Players see Camp while the party is there and can switch between camp and map.
+- Camps are tiles with "Send the party here" and "Edit". The camp bar has Rest, People and Edit, and Rest also works from GM tools without a camp.
+- The new People panel shows who is in camp. The GM adds or removes characters and NPCs from a list, and players get a prompt to make a camp picture.
+- One Party window with Purse, Shop and Loot tabs. The GM sets a shop up and runs it in the player's view, and a table can keep several shops (one open at a time).
+- Everyone at the table needs 1.6.0: shops are stored in a new way, and 1.5 apps won't see them.
+
+Also new
+- On phones, Camp and Party sit near the top of the menu with badges. The camp bar is trimmed, with more options behind "⋯".
+- The money's name (PbtA, Savage Worlds, Fate) is set in the Purse tab.
+- The camps panel sorts by last used. The camp-to-scene link is gone.
+- The random-table "Loot" button is now "Roll loot". Camp and shop wording is the same everywhere.
+- The campaign title screen no longer picks up the camp's styles.
+
 ## 1.5.1 (2026-12-11)
 - Campaigns on the start screen are small tiles again; 1.5.0 showed them full width.
 
