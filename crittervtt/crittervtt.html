@@ -14960,7 +14960,7 @@ function openCampEdit() {
 function openCampView() {
   if (!CAMP.title && !campSrc) return;
   closeCampDlg();
-  const ov = el('div', 'overlay campview'); ov.id = 'campDlg'; ov.tabIndex = -1;
+  const ov = el('div', 'overlay campshowov'); ov.id = 'campDlg'; ov.tabIndex = -1;
   const card = el('div', 'card campshow'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', CAMP.title || 'The campaign');
   if (campSrc) card.append(campLogo(campSrc, 'xl'));
   if (CAMP.title) card.append(el('h2', '', CAMP.title));

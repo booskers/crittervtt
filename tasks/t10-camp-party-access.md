@@ -6,7 +6,7 @@
 **Branch:** t10-camp-party from main.
 
 ## Decisions (tick each when built AND checked)
-- [ ] 0. Bug first: `openCampView` (campaign title overlay) reuses class `campview` and picks up the camp stage CSS. Give it its own class.
+- [x] 0. Bug first: `openCampView` (campaign title overlay) reuses class `campview` and picks up the camp stage CSS. Give it its own class.
 - [ ] 1. Main bar: permanent **Camp** and **Party** buttons beside Notes/Library. GM gets the edit side, players the play side. GM tools keep only shortcuts; its tooltip names everything it holds.
 - [ ] 2. Players see **Camp** only while the party is at a camp (short highlight when sent); they can switch camp ⇄ map (no more locked full screen).
 - [ ] 3. GM **Camp** opens a Camps panel styled like the campaign tiles: one tile per camp (thumbnail), buttons **Send the party here** and **Edit**; a **New camp** tile; banner "The party is at X" + **Back to the map** while at camp. Remove "Open", "Take the party here" and the camp-switch dropdown. Editing a camp you are not in is the preview.
