@@ -16628,7 +16628,8 @@ function campActorList() {
   const seats = Object.keys(S.players || {}), at = e => { const i = seats.indexOf(e.owner); return i < 0 ? 99 : i; };
   const here = shared() ? campHereIds() : null;
   const all = [...ENTS.values()].filter(e => e.kind === 'char' && e.sys === S.rules.sys && e.linked !== false), pcs = all.filter(e => e.owner && e.owner !== 'gm');
-  const chars = (pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner)).filter(e => { const g = CAMPFOLK.get(e.id); return !(g && g.gone && g.camp === CV.id); })
+  const chars0 = (pcs.length ? pcs : all).filter(e => !here || !e.owner || here.has(e.owner)), partyIds = new Set(chars0.map(e => e.id));
+  const chars = chars0.filter(e => { const g = CAMPFOLK.get(e.id); return !(g && g.gone && g.camp === CV.id); })
     .sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id)).slice(0, 10);
   const band = CV.stage ? CV.stage.stageBand().x : 6, n = chars.length, half = Math.min(band * 0.8, n * 0.95);
   const fresh = Date.now() - CV.walkAt < 1500;
@@ -16639,8 +16640,7 @@ function campActorList() {
       enter: x < 0 ? 'left' : 'right', walk: CV.walk, delay: fresh ? i * 260 : 0, pose: (CAMPFOLK.get(e.id) || {}).pose || 'idle', own: e.owner || '' };
   });
   // NPCs the GM brought into this camp stand where they were put
-  const onStage = new Set(chars.map(e => e.id));
-  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && !s.gone && !onStage.has(id) && s.camp === CV.id && ENTS.has(id) && ['npc', 'char'].includes(ENTS.get(id).kind)).sort((a, b) => a[1].ts - b[1].ts).slice(-6);
+  const vis = [...CAMPFOLK].filter(([id, s]) => s.visit && !s.gone && !partyIds.has(id) && s.camp === CV.id && ENTS.has(id) && ['npc', 'char'].includes(ENTS.get(id).kind)).sort((a, b) => a[1].ts - b[1].ts).slice(-6);
   return [...out, ...vis.map(([id, s], i) => {
     const e = ENTS.get(id), art = campArtOf(e), dr = CV.adrag && CV.adrag.id === id ? CV.adrag : s;
     return { id, name: clampStr(e.data.name || e.name || 'Visitor', 30), pic: art ? art.pic : campTokId(e), h: art ? art.h : 0.9, x: campClamp(dr.x, -band, band), d: dr.d,
@@ -16711,8 +16711,7 @@ function campVisit(id, cx, cy) {
 function campSendAway(id) {
   if (!isHost() || !CV.id) return;
   const s = CAMPFOLK.get(id);
-  const e = ENTS.get(id);
-  if (s && s.visit && e && e.kind === 'npc') campFolkPut(id, null);
+  if (s && s.visit && !campPartyIds().has(id)) campFolkPut(id, null);
   else campFolkPut(id, { ...(s && s.camp === CV.id ? s : { x: 0, d: 0.6 }), camp: CV.id, ts: Date.now(), gone: true });
   campActorsSoon(); campPeopleRefresh();
 }
@@ -20130,14 +20129,23 @@ const purseMoney = m => ({ ...m, max: 0, stash: '' });
 // the GM's own edits (name, prices, open or closed); players never write the shop
 const shopSelId = () => (SHOPS.shops.some(x => x.id === shopSel) ? shopSel : SHOPS.openId || (SHOPS.shops[0] || {}).id || '');
 const shopEdit = () => SHOPS.shops.find(x => x.id === shopSelId()) || null;
-let shopPendT = 0;
+let shopPendT = 0, shopRemote = null;
+const shopDirty = new Set();   // shops edited here and not yet written
 function shopFlush() {
   if (!shopPendT) return; clearTimeout(shopPendT); shopPendT = 0;
+  // another tab's edit to a shop we did not touch is kept
+  if (shopRemote) {
+    const r = sanitizeShops(shopRemote); shopRemote = null;
+    SHOPS = sanitizeShops({ ...SHOPS, shops: SHOPS.shops.map(x => (shopDirty.has(x.id) ? x : r.shops.find(y => y.id === x.id) || x)) }); SHOP = shopLive();
+    shopRefresh();
+  }
+  shopDirty.clear();
   if (shared()) db.doc(`${lobbyPath()}/state/shop`).set(SHOPS).catch(writeErr); else lsSet('tt.shop', SHOPS);
 }
 window.addEventListener('pagehide', shopFlush);
 function shopCommit(next, now) {
-  const cur = SHOPS.cur; SHOPS = sanitizeShops(next); SHOP = shopLive();
+  const cur = SHOPS.cur, was = new Map(SHOPS.shops.map(x => [x.id, JSON.stringify(x)])); SHOPS = sanitizeShops(next); SHOP = shopLive();
+  for (const x of SHOPS.shops) if (was.get(x.id) !== JSON.stringify(x)) shopDirty.add(x.id);
   clearTimeout(shopPendT); shopPendT = setTimeout(shopFlush, now ? 0 : 600);
   if (SHOPS.cur !== cur) moneyNameChanged();
   renderChatBar(); shopRefresh();
@@ -20194,6 +20202,7 @@ function stockWrite(next) {
 function onPurseDoc(d) { onPendDoc('purse', d, takePurse); }
 function onStockDoc(d) { onPendDoc('stock', d, takeStock); }
 function onShopDoc(d) {
+  if (shopPendT) { shopRemote = d; return; }   // our own edit is still on its way; the flush merges this copy in
   const was = SHOPS.openId, cur = SHOPS.cur; SHOPS = sanitizeShops(d); SHOP = shopLive();
   // players: an opened shop opens the Party window on its Shop tab; a closed one takes the tab away
   if (!amGM() && SHOPS.openId && SHOPS.openId !== was) { toast(`${shopTitle(SHOP.name)} is open: buy and sell in the Party window.`); openParty('shop'); }
