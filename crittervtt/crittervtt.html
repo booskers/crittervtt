@@ -22367,6 +22367,9 @@ function openDoodle(n, key, afterId) {
 // The brain (onEvent) runs only on the writer (the card piles' rule: the GM's table tab); every viewer runs render() for
 // its own close-up. Players' clicks reach the writer through askGM ('obj'), with a request id.
 const OBJ_CODE_MAX = 60000, OBJ_STATE_MAX = 32000, OBJ_CALL_MS = 250, OBJ_HOST_MS = 1500, OBJ_EV_MIN = 60, OBJ_IMG_MAX = 1.4e6;
+// table-wide limits, so a flood of instance docs can't swamp the writer's tab: objects kept, live brains, events a minute
+const OBJ_MAX = 150, OBJ_BRAINS = 24, OBJ_EV_ALL = 300, OBJ_EV_AMB = 40; // OBJ_EV_AMB: chat/dice/map events per object, the rest of OBJ_EV_MIN stays for actions
+const OEVALL = [];
 const OBJ_EARS = ['chat', 'roll', 'enter', 'leave', 'near', 'scene'];
 const OBJ_DOS = ['chat', 'whisper', 'roll', 'heal', 'damage', 'cond'];
 let OBJS = new Map();                 // id -> instance doc { code, state, holder, place, label, desc, acts, ears, img, imgs, lock, stop, v, ts }
@@ -22374,7 +22377,7 @@ const OPEND = new Map();              // id -> a write waiting or on its way
 let OBJSTOP = false, objsReady = false;
 const OBJLOG = [];                    // the writer's log of what objects did, newest last, each with an undo
 const OBUD = new Map();               // id -> { t: [event times], miss: timeouts in a row }
-const OSEC = new Map();               // id -> secret state (the writer's cache)
+const OSEC = new Map();               // id -> promise of { c: code hash, v: secret state } (the writer's cache)
 const OBJ_DEV = /[?&]objsdev=1(&|$)/.test(location.search) || lsGet('tt.objsdev', 0) === 1;   // opt-in only
 const OT = { open: !lsGet('tt.objs.shut', false) };
 const objId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
@@ -22571,9 +22574,10 @@ function objBrainHost() {
 const OBRAIN = new Map();
 function objBrain(id, code) {
   let x = OBRAIN.get(id);
-  if (x && !x.dead && x.code === code) return x;
-  if (x) objKill(x);
-  x = objFrame(code, { title: 'Object (hidden)' }); objBrainHost().append(x.f); OBRAIN.set(id, x);
+  if (x && !x.dead && x.code === code) { x.used = Date.now(); return x; }
+  if (x) { objKill(x); OBRAIN.delete(id); }
+  if (OBRAIN.size >= OBJ_BRAINS) { let old = null; for (const [k, y] of OBRAIN) if (!old || y.used < OBRAIN.get(old).used) old = k; objKill(OBRAIN.get(old)); OBRAIN.delete(old); }
+  x = objFrame(code, { title: 'Object (hidden)' }); x.used = Date.now(); objBrainHost().append(x.f); OBRAIN.set(id, x);
   return x;
 }
 function objBrainsTidy() {
@@ -22606,6 +22610,7 @@ function objWrite(id, d) {
 }
 function onObjsSnap(docs) {
   const seen = new Set();
+  docs = docs.filter(([id]) => objId(id)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, OBJ_MAX);
   for (const [id, raw] of docs) {
     if (!objId(id)) continue; const d = cleanObj(raw); if (!d) continue; seen.add(id);
     const p = OPEND.get(id); if (p) { p.held = d; continue; }
@@ -22638,18 +22643,27 @@ function objsChanged() {
 // secret state: the lobby owner's private scope, never in the lobby (a co-owner writing can't read it: their objects get none)
 const objSecPath = id => `data/users/${S.owner}/objsecret/${S.lobby}/${id}`;
 const objSecOk = () => !shared() || (!!S.uid && S.uid === S.owner);
+// a secret is bound to the hash of the code that wrote it: anyone can write the lobby's instance doc, so
+// other code put under the same id gets no secret
 async function objSecretGet(id) {
-  if (OSEC.has(id)) return OSEC.get(id);
-  let v = null;
-  if (!shared()) v = ((lsGet('tt.objsecret', {}) || {})[id]) ?? null;
-  else if (objSecOk()) { try { const s = await db.doc(objSecPath(id)).get(); v = s.exists ? objJson((s.data() || {}).s) : null; } catch { v = null; } }
-  OSEC.set(id, v); return v;
+  const o = OBJS.get(id), ch = await objHashOf(o ? o.code : '');
+  let p = OSEC.get(id);
+  if (!p) {
+    p = (async () => {
+      if (!shared()) return { c: '*', v: ((lsGet('tt.objsecret', {}) || {})[id]) ?? null };
+      if (!objSecOk()) return { c: '', v: null };
+      try { const s = await db.doc(objSecPath(id)).get(), d = s.exists ? s.data() || {} : {}; return { c: String(d.c || ''), v: s.exists ? objJson(d.s) : null }; } catch { return { c: '', v: null }; }
+    })();
+    OSEC.set(id, p);
+  }
+  const e = await p; return e.c === '*' || e.c === ch ? e.v : null;
 }
-function objSecretPut(id, v) {
-  OSEC.set(id, v);
+function objSecretPut(id, v, code) {
+  if (code == null) { const o = OBJS.get(id); code = o ? o.code : ''; }
+  const p = objHashOf(code).then(c => ({ c: shared() ? c : '*', v })); OSEC.set(id, p);
   if (!shared()) { const all = lsGet('tt.objsecret', {}) || {}; if (v == null) delete all[id]; else all[id] = v; lsSet('tt.objsecret', all); return; }
   if (!objSecOk()) return;
-  const ref = db.doc(objSecPath(id)); (v == null ? ref.delete() : ref.set({ s: v })).catch(writeErr);
+  const ref = db.doc(objSecPath(id)); p.then(({ c }) => v == null ? ref.delete() : ref.set({ s: v, c })).catch(writeErr);
 }
 
 /* --- pictures: content-hashed, chunked like map backgrounds, cached in this browser by hash --- */
@@ -22687,7 +22701,8 @@ async function objAssetStore(h, src) {
   if (!objHash(h) || !/^data:image\/(png|jpeg|webp);base64,/.test(src) || src.length > OBJ_IMG_MAX) return false;
   OASRC.set(h, src); dkIdbPut('obj/' + h, src).catch(() => {});
   if (!shared()) return true;
-  try { const head = await db.doc(`${lobbyPath()}/assets/${h}`).get(); if (head.exists) return true; } catch {}
+  // a head someone else wrote counts only if its chunks give this exact picture
+  if (await objAssetFetch(h)) return true;
   const chunks = []; for (let i = 0; i < src.length; i += BG_CHUNK) chunks.push(src.slice(i, i + BG_CHUNK));
   try {
     for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/assetdata/${h}_${i}`).set({ d: chunks[i] });
@@ -22695,19 +22710,22 @@ async function objAssetStore(h, src) {
   } catch (e) { writeErr(e); return false; }
   return true;
 }
+async function objAssetFetch(h) {
+  try {
+    const head = await db.doc(`${lobbyPath()}/assets/${h}`).get(), n = head.exists ? Math.min(8, +(head.data() || {}).n || 0) : 0;
+    const parts = await Promise.all(Array.from({ length: n }, (_, i) => db.doc(`${lobbyPath()}/assetdata/${h}_${i}`).get().then(c => (c.exists ? String((c.data() || {}).d || '') : ''))));
+    const src = parts.join('');
+    // the hash is checked: a changed chunk can't swap in another picture
+    return src && (await objHashOf(src)) === h ? src : '';
+  } catch { return ''; }
+}
 async function objAssetSrc(h) {
   if (!objHash(h)) return '';
   if (OASRC.has(h)) return OASRC.get(h);
   let src = ''; try { src = String((await dkIdbGet('obj/' + h)) || ''); } catch {}
   if (!src && shared()) {
-    try {
-      const head = await db.doc(`${lobbyPath()}/assets/${h}`).get(), n = head.exists ? Math.min(8, +(head.data() || {}).n || 0) : 0;
-      const parts = await Promise.all(Array.from({ length: n }, (_, i) => db.doc(`${lobbyPath()}/assetdata/${h}_${i}`).get().then(c => (c.exists ? String((c.data() || {}).d || '') : ''))));
-      src = parts.join('');
-      // the hash is checked: a changed chunk can't swap in another picture
-      if (src && (await objHashOf(src)) !== h) src = '';
-      if (src) dkIdbPut('obj/' + h, src).catch(() => {});
-    } catch { src = ''; }
+    src = await objAssetFetch(h);
+    if (src) dkIdbPut('obj/' + h, src).catch(() => {});
   }
   if (!/^data:image\/(png|jpeg|webp);base64,/.test(src)) src = '';
   OASRC.set(h, src); return src;
@@ -22813,6 +22831,11 @@ async function objRun1(id, ev, by) {
   const b = OBUD.get(id) || { t: [], miss: [] }; OBUD.set(id, b);
   const now = Date.now(); b.t = b.t.filter(t => now - t < 60000);
   if (b.t.length >= OBJ_EV_MIN) { if (ev.type === 'action') return { ok: false, msg: `${o.label} is busy: too much at once. Try again in a minute.` }; return { ok: false, msg: '' }; }
+  if (ev.type !== 'action') {
+    while (OEVALL.length && now - OEVALL[0] >= 60000) OEVALL.shift();
+    if (b.t.length >= OBJ_EV_AMB || OEVALL.length >= OBJ_EV_ALL) return { ok: false, msg: '' };
+    OEVALL.push(now);
+  }
   b.t.push(now);
   const secret = await objSecretGet(id), hold = objHolderEnt(o);
   const full = { ...ev, by: by ? { who: by, name: objWho(by) } : null, holder: objSheetInfo(hold) };
@@ -22834,7 +22857,7 @@ async function objRun1(id, ev, by) {
   next.state = objJson(r.state); next.v = (cur.v || 0) + 1;
   const writes = [objWrite(id, next)];
   const secChanged = JSON.stringify(r.secret ?? null) !== JSON.stringify(secret ?? null);
-  if (secChanged) objSecretPut(id, objJson(r.secret));
+  if (secChanged) objSecretPut(id, objJson(r.secret), o.code);
   const done = objDo(next, Array.isArray(r.actions) ? r.actions.slice(0, 10) : [], hold);
   const changed = JSON.stringify(before.state) !== JSON.stringify(next.state);
   if (done.said.length || changed || secChanged || ev.type === 'action') objLogAdd({
