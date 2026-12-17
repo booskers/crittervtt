@@ -613,6 +613,101 @@ mark.nhit{background:color-mix(in srgb,var(--accent) 45%,transparent);color:inhe
 .polylink:hover{color:var(--accent-text)}
 /* help */
 .helpcard{width:min(640px,100%);max-height:calc(100vh - 60px);overflow:auto}
+/* the Guide: the user guide as a booklet (contents left, the page right, turn pages at the foot) */
+#guideDlg .guidecard{width:min(1080px,100%);height:min(880px,calc(100vh - 60px));max-height:none;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.guidecard > .guidex{top:12px;right:12px}
+.guidehead{display:flex;align-items:center;gap:10px;padding:12px 58px 12px 18px}
+#guideDlg .guidehead h2{margin:0;display:flex;align-items:center;gap:8px;font-family:var(--f-display);font-size:18px}
+#guideDlg .guidehead h2 .gi{width:22px;height:22px;color:var(--accent-text)}
+.guidesearch{display:flex;align-items:center;gap:6px;background:var(--panel-2);border-radius:999px;padding:0 12px;min-height:38px;width:min(300px,40vw)}
+.guidesearch[hidden]{display:none}
+.guidesearch .gi{width:16px;height:16px;color:var(--muted);flex:none}
+.guidesearch input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:14px;flex:1;min-width:0;padding:8px 0;outline:none;box-shadow:none}
+.guidesearch:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.guidebody{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:0;position:relative}
+.guidetoc{background:var(--panel-2);overflow:auto;padding:10px 8px 20px;overscroll-behavior:contain}
+.guidetoclbl{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+.guidetoclist,.guidesecs{list-style:none;margin:0;padding:0}
+.guidetocp{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:14px;line-height:1.35;padding:7px 10px;border-radius:8px;cursor:pointer}
+.guidetocp:hover,.guidesec:hover{background:var(--panel-3)}
+.guidetocp .gi{width:16px;height:16px;align-self:center;flex:none;color:var(--accent-text)}
+.guidepn{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;min-width:1.7em;text-align:right;flex:none}
+.guidetoclist li.on > .guidetocp{background:var(--panel-3);font-weight:700}
+.guidesecs{margin:2px 0 6px 30px}
+.guidesec{display:block;width:100%;text-align:left;background:none;border:0;color:var(--muted);font:inherit;font-size:13px;line-height:1.35;padding:5px 8px;border-radius:6px;cursor:pointer}
+.guidesec:hover{color:var(--ink)}
+.guidemain{overflow:auto;padding:28px 40px 24px;outline:none;overscroll-behavior:contain}
+.guidemain:focus-visible{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 60%,transparent)}
+#guideDlg .guidetext{max-width:66ch;margin:0 auto;font-family:var(--f-body);font-size:15.5px;line-height:1.65;color:var(--ink)}
+#guideDlg .guidetext h1,#guideDlg .guidetext h2,#guideDlg .guidetext h3,#guideDlg .guidetext h4,#guideDlg .guidetext h5,#guideDlg .guidetext h6{font-family:var(--f-display);line-height:1.25;scroll-margin-top:16px;padding:0;display:block;text-wrap:pretty}
+#guideDlg .guidetext h1{font-size:28px;margin:0 0 16px}
+#guideDlg .guidetext h2{font-size:21px;margin:32px 0 10px}
+#guideDlg .guidetext h3{font-size:17px;margin:24px 0 8px}
+#guideDlg .guidetext h4,#guideDlg .guidetext h5,#guideDlg .guidetext h6{font-size:15.5px;margin:18px 0 6px}
+#guideDlg .guidetext p{color:var(--ink)}
+#guideDlg .guidetext p.hint{color:var(--muted)}
+#guideDlg .guidetext p,#guideDlg .guidetext ul,#guideDlg .guidetext ol,#guideDlg .guidetext blockquote,#guideDlg .guidetext pre,#guideDlg .guidetext .gtable{margin:0 0 14px}
+#guideDlg .guidetext ul,#guideDlg .guidetext ol{padding-left:1.4em}
+#guideDlg .guidetext li{margin:3px 0}
+#guideDlg .guidetext li > ul,#guideDlg .guidetext li > ol{margin:4px 0}
+#guideDlg .guidetext a{color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
+#guideDlg .guidetext code{font-family:var(--f-mono);font-size:.9em;background:var(--panel-2);padding:1px 5px;border-radius:4px}
+#guideDlg .guidetext pre{background:var(--panel-2);padding:12px 14px;border-radius:8px;overflow:auto;line-height:1.5}
+#guideDlg .guidetext pre code{background:none;padding:0}
+#guideDlg .guidetext blockquote{background:var(--panel-2);border-radius:8px;padding:10px 14px}
+#guideDlg .guidetext blockquote p{margin:0}
+#guideDlg .guidetext hr{border:0;height:1px;background:var(--line);margin:24px 0}
+.gtable{overflow-x:auto}
+.gtable table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+.gtable th,.gtable td{text-align:left;padding:7px 10px;vertical-align:top}
+.gtable th{background:var(--panel-2);font-weight:700}
+.gtable tbody tr:nth-child(even){background:color-mix(in srgb,var(--panel-2) 55%,transparent)}
+#guideDlg .guidetext .guidefolio{text-align:center;color:var(--muted);font-size:13px;margin:40px 0 0;font-variant-numeric:tabular-nums}
+.guidefolio::before,.guidefolio::after{content:'\2014';margin:0 10px}
+.guidemark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.guidehits{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.guidehit{display:grid;gap:4px;width:100%;text-align:left;background:var(--panel-2);border:0;border-radius:10px;padding:10px 14px;color:var(--ink);font:inherit;cursor:pointer}
+.guidehit:hover{background:var(--panel-3)}
+.guidehitwhere{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:14px}
+.guidehitsnip{font-size:13px;color:var(--muted);line-height:1.5}
+.guidefoot{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:10px 16px;background:var(--panel-2)}
+.guidefoot[hidden]{display:none}
+.guidenav{display:flex;align-items:center;gap:10px;max-width:100%;min-width:0;min-height:44px;text-align:left;justify-self:start}
+.guidenav .gi{flex:none}
+.guidenext{justify-self:end;flex-direction:row-reverse;text-align:right}
+.guidenav.none{visibility:hidden}
+.guidenavt{display:grid;min-width:0;line-height:1.25}
+.guidenavt small{font-size:12px;color:var(--muted);font-weight:400}
+.guidenavt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.guidecount{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.guidetocbtn{display:none}
+body.mob #guideDlg > .card::before{display:none !important}
+@media (max-width:760px){
+  #guideDlg{padding:0;place-items:stretch}
+  #guideDlg .guidecard{width:100%;height:100dvh;max-height:none;border-radius:0;padding-top:var(--sat,env(safe-area-inset-top,0px));padding-bottom:var(--sab,env(safe-area-inset-bottom,0px))}
+  .guidecard > .guidex{top:calc(8px + var(--sat,env(safe-area-inset-top,0px)));right:8px;width:44px;height:44px}
+  .guidehead{padding:8px 60px 8px 8px;gap:6px}
+  .guidetocbtn{display:grid;place-items:center;width:44px;height:44px;flex:none}
+  .guidetocbtn[hidden]{display:none}
+  #guideDlg .guidehead h2 span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .guidehead .grow{display:none}
+  .guidesearch{flex:1;width:auto;min-height:44px}
+  .guidesearch input{font-size:16px}
+  .guidebody{grid-template-columns:minmax(0,1fr)}
+  .guidetoc{position:absolute;inset:0 12% 0 0;z-index:2;box-shadow:var(--shadow);transform:translateX(-102%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+  .guidecard.tocopen .guidetoc{transform:none;visibility:visible;transition:transform .2s ease}
+  .guidetocp,.guidesec{min-height:44px;align-items:center}
+  .guidemain{padding:18px 18px 22px}
+  #guideDlg .guidetext{font-size:16px}
+  #guideDlg .guidetext h1{font-size:24px}
+  .guidefoot{padding:6px 8px;gap:6px}
+  .guidenav{gap:6px;padding-left:8px;padding-right:8px}
+  .guidenavt b{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){.guidetoc{transition:none !important}}
+html.rm .guidetoc{transition:none !important}
+#toast .toastact{display:inline-flex;align-items:center;gap:6px;margin-left:10px;background:none;border:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:4px 2px;min-height:32px;vertical-align:middle}
+#toast .toastact .gi{width:16px;height:16px}
 .helpkeys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;margin:6px 0 10px}
 .helpkeys kbd{justify-self:start;padding:2px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:var(--panel-2);font:600 12px/1.5 var(--f-mono,monospace);white-space:nowrap}
 /* first start */
@@ -2714,7 +2809,12 @@ const r1 = v => Math.round(v * 10) / 10;
 const isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3800); }
+// act: an optional { label, icon, run } button after the message (the toast then stays longer)
+function toast(msg, act) {
+  const t = $('#toast'); t.textContent = msg;
+  if (act) { const b = el('button', 'toastact'); b.type = 'button'; b.innerHTML = icon(act.icon || 'open-book'); b.append(act.label); b.onclick = () => { t.hidden = true; act.run(); }; t.append(b); }
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, act ? 9000 : 3800);
+}
 
 function twoStep(btn, fn, armedText) {
   if (btn.classList.contains('armed')) { btn.classList.remove('armed'); if (btn.dataset.label) btn.textContent = btn.dataset.label; fn(); return; }
@@ -3711,7 +3811,7 @@ async function enterLobby(code) {
     // someone revealed a hidden roll: everyone sees it land, effects included
     for (const m of S.log) { const old = was.get(m.id); if (old && old.hidden && m.revealed && m.uid !== S.uid) { toast(` revealed a hidden roll: ${Math.trunc(Number(m.total)) || 0}`); if (m.crit && (m.crit.k === 'success' || m.crit.k === 'failure')) { if (m.crit.k === 'success') soundCritSuccess(); else soundCritFailure(); const A = rollArea(); addEffect(m.crit.k, [{ x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2 }]); } } }
     renderLog(); renderChatBar();
-  }, () => toast('Lost the live roll log. Reload to reconnect.')));
+  }, () => toast('Lost the live roll log. Reload to reconnect.', { label: 'What to do', run: () => openGuide('troubleshooting', 'joining-and-connection') })));
   // Critter Sounds' session log: what played when
   lobbySubs.push(db.collection(base + '/soundlog').orderBy('ts', 'desc').limit(100).onSnapshot(s => {
     S.soundlog = s.docs.map(d => sanitizeSoundNote(d.id, d.data())).filter(Boolean).sort((a, b) => a.ts - b.ts);
@@ -3734,7 +3834,7 @@ async function enterLobby(code) {
     if ((cardsWriterHere() || CARDS_DEV) && csig(old) !== csig(m)) { cardsHeal(); cardsCheckSoon(); }
     // the encounter folder counts tokens on the board
     if (libTab === 'npc' && !$('#libWin').hidden) { clearTimeout(libShapeT); libShapeT = setTimeout(renderLibrary, 300); }
-  }, () => toast('Lost the live board. Reload to reconnect.')));
+  }, () => toast('Lost the live board. Reload to reconnect.', { label: 'What to do', run: () => openGuide('troubleshooting', 'joining-and-connection') })));
   if (room) {
     try {
       const r = await room.join('lobby-' + code.toLowerCase());
@@ -4709,7 +4809,7 @@ function buildRoller() {
   };
   $('#rollInput').addEventListener('input', syncComposer);
   renderMods(); chatDropSetup();
-  $('#guideBtn').onclick = openGuide;
+  $('#guideBtn').onclick = openRollGuide;
   $('#hiddenBtn').onclick = () => { S.hiddenOn = !S.hiddenOn; paintHidden(); toast(S.hiddenOn ? 'Hidden rolls on. The table sees question marks until you reveal a roll.' : 'Hidden rolls off.'); };
   paintHidden();
   $('#guideClose').onclick = () => { $('#guideBox').hidden = true; };
@@ -4857,7 +4957,7 @@ function buildGuide() {
     box.append(sec);
   }
 }
-function openGuide() {
+function openRollGuide() {
   const s = SYSTEMS[S.rules.sys] || SYSTEMS.generic;
   $('#guideSys').textContent = `This table plays ${s.name}. ${s.hint}`;
   $('#guideBox').hidden = false;
@@ -8204,7 +8304,7 @@ function subscribeEnts() {
     if (!entsReady) { entsReady = true; ensureBaseChar(); maybeMigratePlayers(); }
     campSnapAt.ents = Date.now();
     renderLibrary(); renderTurns(); renderChatBar(); shopSoon(); campActorsSoon(); campFolkSweepSoon();
-  }, () => toast('Lost the shared sheets. Reload to reconnect.')));
+  }, () => toast('Lost the shared sheets. Reload to reconnect.', { label: 'What to do', run: () => openGuide('troubleshooting', 'joining-and-connection') })));
 }
 // the character linked to my Sheet button for the table's system; moves an older private sheet into the lobby the first time
 const ownChars = (sys, owner = meId()) => [...ENTS.values()].filter(e => e.kind === 'char' && e.owner === owner && e.sys === sys);
@@ -14501,10 +14601,11 @@ function openCritterMenu() {
   item('person', 'Your name and token', 'How the table sees you', () => openOnboard(true));
   item('palette', 'Look', 'Colours, light or dark, fonts', openLook);
   item('person', 'Accessibility', 'Motion, contrast, keyboard and screen readers', openA11y);
+  item('open-book', 'Guide', 'How everything works, as a booklet (F1)', () => openGuide());
   item('help', 'Help', 'Shortcuts and how things work', openHelp);
   item('cycle', 'Check for updates', 'A newer Critter VTT, from GitHub', () => desktopUpdates().check(), !!desktopUpdates());
   { const AU = androidUpdates(); item('cycle', 'Check for updates', 'A newer Critter VTT for Android' + (AU && AU.version ? ` (you have ${AU.version})` : ''), () => AU.check(), !!AU); }
-  item('rolling-dices', 'Roll guide', 'How to write any roll', openGuide);
+  item('rolling-dices', 'Roll guide', 'How to write any roll', openRollGuide);
   item('wizard-staff', 'GM tools', 'Effects, fog, handouts, rules', () => toggleGmWin(), host);
   if (document.fullscreenEnabled) item('eye-target', document.fullscreenElement ? 'Leave full screen' : 'Full screen', 'Just the table', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}));
   item('world', 'Homebase', 'Where this app connects', () => window.CRITTER_DESKTOP.changeHomebase(), !!(window.CRITTER_DESKTOP && window.CRITTER_DESKTOP.changeHomebase));
@@ -14676,6 +14777,7 @@ function openHelp() {
   ];
   const tbl = el('div', 'helpkeys'); for (const [k, t] of keys) tbl.append(el('kbd', '', k), el('span', '', t));
   const more = el('div', 'nmd'); more.innerHTML = mdHtml(`### Good to know
+- **The guide** (F1) explains everything, a chapter at a time: start a table, the board, sheets, music, saves and what to do when something goes wrong.
 - **Dice**: click dice to build a roll, then send it. Right-click a die to take one away. The *Roll guide* shows every kind of roll you can type.
 - **Notes**: each session is a tile. Type straight in; Enter starts a new note. Drag rolls and messages from the chat into your notes, and notes into the chat.
 - **Whispers** are private chats between two people; the GM doesn't see them either.
@@ -14684,13 +14786,323 @@ function openHelp() {
   const updB = el('button', 'btn small', 'Check for updates'), ghB = el('button', 'btn small ghost'); updB.type = ghB.type = 'button';
   ghB.innerHTML = GITHUB_SVG; ghB.append('GitHub'); ghB.title = 'Critter VTT on GitHub'; ghB.onclick = openGitHub;
   updB.onclick = () => { ov.remove(); (desktopUpdates() || androidUpdates()).check(); };
+  const guideB = el('button', 'btn small'); guideB.type = 'button'; guideB.innerHTML = icon('open-book'); guideB.append('Read the guide'); guideB.title = 'The user guide (F1)';
+  guideB.onclick = () => { ov.remove(); openGuide(); };
   tourP.type = tourG.type = done.type = 'button';
   tourP.onclick = () => { ov.remove(); startTour('player'); }; tourG.onclick = () => { ov.remove(); startTour('gm'); }; done.onclick = () => ov.remove();
-  card.append(h, el('div', 'sec-label', 'Keys and mouse'), tbl, more, HB.el('div', 'prow end', tourP, tourG, desktopUpdates() || androidUpdates() ? updB : null, ghB, el('span', 'grow'), done),
+  card.append(h, el('div', 'sec-label', 'Keys and mouse'), tbl, more, HB.el('div', 'prow end', guideB, tourP, tourG, desktopUpdates() || androidUpdates() ? updB : null, ghB, el('span', 'grow'), done),
     el('p', 'hint', madeWithLove(' Open source, MIT License.')));
   ov.onclick = e => { if (e.target === ov) ov.remove(); }; ov.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); ov.remove(); } };
   ov.append(card); document.body.append(ov); done.focus();
 }
+
+/* ---------------- the Guide: the user guide (docs/guide/*.md, shipped as guide/ next to the page) read as a booklet ----------------
+   build.mjs copies the pages and writes guide/index.json (order, titles, h2 sections); nothing here lists pages, so a new
+   page appears by adding its Markdown file. openGuide(page, anchor) opens it anywhere: page is a file name with or without
+   .md or its chapter number ('troubleshooting' finds 21-troubleshooting.md). */
+const GBOOK = { index: null, md: new Map(), cur: 0, q: '', search: null, back: null };
+// GitHub's heading anchors, the same as build.mjs, so links like page.md#scene-settings land where they do on GitHub
+const guidePlain = s => s.replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|\*/g, '').trim();
+const guideSlug = s => guidePlain(s).toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+const guideEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// a small, safe Markdown for the guide: headings, lists (nested), tables, code, links, bold, italic, quotes, rules.
+// All HTML in the source is escaped (comments are dropped); links are https (a new tab), another guide page, or relative.
+function guideInline(src) {
+  const keep = [];
+  const hold = h => '\u0000' + (keep.push(h) - 1) + '\u0000';
+  const fmt = s => guideEsc(s).replace(/\*\*(?=\S)(.+?)\*\*/g, '<b>$1</b>').replace(/__(?=\S)(.+?)__/g, '<b>$1</b>')
+    .replace(/(^|[^\w*])\*(?=[^\s*])(.+?)\*(?!\w)/g, '$1<i>$2</i>').replace(/(^|[^\w])_(?=\S)(.+?)_(?!\w)/g, '$1<i>$2</i>');
+  let s = src.replace(/`([^`]+)`/g, (m, c) => hold('<code>' + guideEsc(c) + '</code>'));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
+    const inner = fmt(text).replace(/\u0000(\d+)\u0000/g, (x, i) => keep[i]);
+    if (/^https:\/\//i.test(url)) return hold(`<a href="${guideEsc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`);
+    if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(url)) return hold(inner);
+    const g = /^([\w.-]+\.md)?(?:#([\w-]*))?$/.exec(url);
+    if (g) return hold(`<a href="guide/${guideEsc(g[1] || '')}${g[2] ? '#' + guideEsc(g[2]) : ''}" data-gp="${guideEsc(g[1] || '')}" data-ga="${guideEsc(g[2] || '')}">${inner}</a>`);
+    return hold(`<a href="guide/${guideEsc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`);
+  });
+  return fmt(s).replace(/\u0000(\d+)\u0000/g, (x, i) => keep[i]);
+}
+function guideMd(src) {
+  const lines = String(src || '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  const out = [], seen = new Map(); let para = [], lists = [];
+  const flushP = () => { if (para.length) { out.push('<p>' + guideInline(para.join(' ')) + '</p>'); para = []; } };
+  const closeLists = (to = 0) => { while (lists.length > to) out.push('</li></' + lists.pop().t + '>'); };
+  const cells = row => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]; let m;
+    if (!line.trim()) { flushP(); if (!/^\s+\S/.test(lines[i + 1] || '')) closeLists(); continue; }
+    if (/^\s*```/.test(line)) {
+      flushP(); closeLists(); const code = [];
+      while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i]);
+      out.push('<pre><code>' + guideEsc(code.join('\n')) + '</code></pre>'); continue;
+    }
+    if ((m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line))) {
+      flushP(); closeLists();
+      let id = guideSlug(m[2]); const n = seen.get(id) || 0; seen.set(id, n + 1); if (n) id += '-' + n;
+      out.push(`<h${m[1].length} id="g-${guideEsc(id)}">${guideInline(m[2])}</h${m[1].length}>`); continue;
+    }
+    if (/^\s*\|/.test(line) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
+      flushP(); closeLists();
+      const al = cells(lines[i + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : '');
+      const td = (t, c, k) => `<${t}${al[k] ? ` style="text-align:${al[k]}"` : ''}>${guideInline(c)}</${t}>`;
+      let h = '<div class="gtable"><table><thead><tr>' + cells(line).map((c, k) => td('th', c, k)).join('') + '</tr></thead><tbody>';
+      i++;
+      while (i + 1 < lines.length && /^\s*\|/.test(lines[i + 1])) h += '<tr>' + cells(lines[++i]).map((c, k) => td('td', c, k)).join('') + '</tr>';
+      out.push(h + '</tbody></table></div>'); continue;
+    }
+    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flushP(); closeLists(); out.push('<hr>'); continue; }
+    if ((m = /^\s*>\s?(.*)$/.exec(line))) { flushP(); closeLists(); out.push('<blockquote><p>' + guideInline(m[1]) + '</p></blockquote>'); continue; }
+    if ((m = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line))) {
+      flushP();
+      const ind = m[1].replace(/\t/g, '    ').length, t = /\d/.test(m[2]) ? 'ol' : 'ul';
+      while (lists.length && lists[lists.length - 1].ind > ind) closeLists(lists.length - 1);
+      const top = lists[lists.length - 1];
+      if (top && top.ind === ind && top.t !== t) closeLists(lists.length - 1);
+      const now = lists[lists.length - 1];
+      if (now && now.ind === ind) out.push('</li><li>');
+      else { const start = t === 'ol' && parseInt(m[2], 10) !== 1 ? ` start="${parseInt(m[2], 10)}"` : ''; out.push(`<${t}${start}><li>`); lists.push({ t, ind }); }
+      out.push(guideInline(m[3])); continue;
+    }
+    if (lists.length && /^\s+\S/.test(line)) { out.push(' ' + guideInline(line.trim())); continue; }
+    closeLists(); para.push(line.trim());
+  }
+  flushP(); closeLists();
+  return out.join('');
+}
+
+async function guideLoadIndex() {
+  if (GBOOK.index) return GBOOK.index;
+  try { const r = await fetch('guide/index.json'); const j = r.ok ? await r.json() : null; if (j && Array.isArray(j.pages) && j.pages.length) GBOOK.index = j.pages; } catch {}
+  return GBOOK.index;
+}
+async function guidePage(file) {
+  if (GBOOK.md.has(file)) return GBOOK.md.get(file);
+  const r = await fetch('guide/' + encodeURIComponent(file)); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const t = await r.text(); GBOOK.md.set(file, t); return t;
+}
+const guideFind = page => {
+  const P = GBOOK.index || []; if (page == null || page === '') return -1;
+  if (typeof page === 'number') return page >= 0 && page < P.length ? page : -1;
+  const n = String(page).toLowerCase().replace(/\.md$/, '');
+  return P.findIndex(p => { const f = p.file.replace(/\.md$/, ''); return f === n || f.replace(/^\d+-/, '') === n; });
+};
+// the booklet's own page names: the cover is "Contents", the rest use their titles
+const guideName = i => { const p = GBOOK.index[i]; return p.file === 'index.md' ? 'About this guide' : p.title; };
+
+async function openGuide(page, anchor) {
+  const ov0 = $('#guideDlg');
+  if (!ov0) GBOOK.back = document.activeElement;
+  closeCritterMenu();
+  let ov = ov0;
+  if (!ov) {
+    ov = el('div', 'overlay guideov'); ov.id = 'guideDlg';
+    const card = el('div', 'card guidecard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'guideT');
+    card.innerHTML = `<button type="button" class="icon-btn cornerx guidex" aria-label="Close the guide" title="Close (Esc)">${X_SVG}</button>
+<header class="guidehead">
+  <button type="button" class="icon-btn guidetocbtn" aria-label="Contents" title="Contents" aria-expanded="false" aria-controls="guideToc">${icon('rule-book')}</button>
+  <h2 id="guideT">${icon('open-book')}<span>User guide</span></h2>
+  <span class="grow"></span>
+  <label class="guidesearch">${icon('magnifying-glass')}<input type="search" id="guideQ" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false"></label>
+</header>
+<div class="guidebody">
+  <nav class="guidetoc" id="guideToc" aria-label="Contents"></nav>
+  <main class="guidemain" tabindex="-1" aria-live="polite"><article class="guidetext"></article></main>
+</div>
+<footer class="guidefoot">
+  <button type="button" class="btn guidenav guideprev"></button>
+  <span class="guidecount" aria-live="polite"></span>
+  <button type="button" class="btn guidenav guidenext"></button>
+</footer>`;
+    ov.append(card); document.body.append(ov);
+    const close = () => { if (!ov.isConnected) return; ov.remove(); const b = GBOOK.back; GBOOK.back = null; if (b && b.isConnected && b.focus) b.focus(); };
+    card.querySelector('.guidex').addEventListener('click', close);   // (cornerXAll also sets its onclick: that only removes it again)
+    card.querySelector('.guidetocbtn').onclick = () => guideDrawer(!card.classList.contains('tocopen'));
+    card.querySelector('.guideprev').onclick = () => guideGo(GBOOK.cur - 1);
+    card.querySelector('.guidenext').onclick = () => guideGo(GBOOK.cur + 1);
+    const q = card.querySelector('#guideQ'); let qt = 0;
+    q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => guideSearch(q.value), 180); };
+    q.onkeydown = e => {
+      if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; guideSearch(''); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (!ov.classList.contains('searching')) { guideSearch(q.value); return; } const first = card.querySelector('.guidehit'); if (first) first.focus(); }
+    };
+    // links inside a page: another page of the guide, a section of this one, or the web (a new tab)
+    card.querySelector('.guidemain').addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[data-gp],a[data-ga]'); if (!a) return;
+      e.preventDefault(); const f = a.dataset.gp, j = f ? guideFind(f) : GBOOK.cur; if (j >= 0) guideGo(j, a.dataset.ga || '');
+    });
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.onkeydown = e => {
+      const inField = e.target && e.target.matches && e.target.matches('input,textarea,select');
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); if (card.classList.contains('tocopen') && phone.matches) guideDrawer(false); else close(); return; }
+      if (inField || e.ctrlKey || e.metaKey || e.altKey) return;
+      const d = e.key === 'ArrowLeft' || e.key === 'PageUp' ? -1 : e.key === 'ArrowRight' || e.key === 'PageDown' ? 1 : 0;
+      if (d) { e.preventDefault(); e.stopPropagation(); guideGo(GBOOK.cur + d); }
+    };
+  }
+  const pages = await guideLoadIndex();
+  if (!pages) {
+    const t = ov.querySelector('.guidetext');
+    t.innerHTML = `<h1>The guide isn't here</h1><p>This copy of Critter VTT came without its user guide. You can read it on GitHub: <a href="${CRITTER_GITHUB}/tree/main/docs/guide" target="_blank" rel="noopener noreferrer">docs/guide</a>.</p>`;
+    ov.querySelector('.guidefoot').hidden = true; ov.querySelector('.guidesearch').hidden = true; ov.querySelector('.guidetocbtn').hidden = true;
+    ov.querySelector('.guidemain').focus(); return;
+  }
+  guideToc();
+  const last = lsGet('tt.guide', null);
+  let i = guideFind(page);
+  if (i < 0 && page == null && last) i = guideFind(last.p);
+  if (i < 0) i = 0;
+  const resume = page == null && last && guideFind(last.p) === i;
+  await guideGo(i, anchor || '', { y: resume ? last.y || 0 : 0 });
+}
+function guideDrawer(on) {
+  const card = $('#guideDlg .guidecard'); if (!card) return;
+  card.classList.toggle('tocopen', on);
+  const b = card.querySelector('.guidetocbtn'); b.setAttribute('aria-expanded', String(on));
+  if (phone.matches) { if (on) { const c = card.querySelector('.guidetoc [aria-current="page"]') || card.querySelector('.guidetoc button'); if (c) c.focus(); } else b.focus(); }
+}
+function guideToc() {
+  const nav = $('#guideToc'); if (!nav) return;
+  nav.textContent = '';
+  const P = GBOOK.index, ol = el('ol', 'guidetoclist');
+  const quick = P.findIndex(p => p.file === 'dm-quickstart.md');
+  const entry = (i, cls) => {
+    const p = P[i], li = el('li', cls || ''), b = el('button', 'guidetocp'); b.type = 'button';
+    b.append(el('span', 'guidepn', String(i + 1)), el('span', 'guidept', guideName(i)));
+    b.onclick = () => { guideGo(i); if (phone.matches) guideDrawer(false); };
+    li.append(b);
+    if (i === GBOOK.cur && p.sections.length) {
+      const sub = el('ol', 'guidesecs');
+      for (const s of p.sections) {
+        const sb = el('button', 'guidesec', s.title); sb.type = 'button';
+        sb.onclick = () => { guideGo(i, s.id); if (phone.matches) guideDrawer(false); };
+        sub.append(HB.el('li', '', sb));
+      }
+      li.append(sub);
+    }
+    if (i === GBOOK.cur) { li.classList.add('on'); b.setAttribute('aria-current', 'page'); }
+    return li;
+  };
+  // the GM quickstart sits at the top, for whoever is about to run a first session
+  if (quick >= 0) { const q = entry(quick, 'guidequick'); q.querySelector('.guidetocp').insertAdjacentHTML('afterbegin', icon('wizard-staff')); nav.append(el('div', 'guidetoclbl', 'Start here'), HB.el('ol', 'guidetoclist', q)); }
+  P.forEach((p, i) => { if (i !== quick) ol.append(entry(i)); });
+  nav.append(el('div', 'guidetoclbl', 'Chapters'), ol);
+}
+// opts.hl: came from a search hit, so the search words are highlighted and the first one after the anchor is shown
+async function guideGo(i, anchor = '', opts = {}) {
+  const ov = $('#guideDlg'); if (!ov || !GBOOK.index) return;
+  const P = GBOOK.index; if (i < 0 || i >= P.length) return;
+  GBOOK.cur = i; ov.classList.remove('searching');
+  const main = ov.querySelector('.guidemain'), text = ov.querySelector('.guidetext'), q = ov.querySelector('#guideQ');
+  if (!opts.hl && q.value) { q.value = ''; GBOOK.q = ''; }
+  let md;
+  try { md = await guidePage(P[i].file); }
+  catch { text.innerHTML = `<h1>${guideEsc(guideName(i))}</h1><p>This page couldn't be loaded. Check your connection and try again.</p>`; guideFoot(); guideToc(); return; }
+  if (GBOOK.cur !== i) return;
+  text.innerHTML = guideMd(md) + `<p class="guidefolio" aria-hidden="true">${i + 1}</p>`;
+  if (opts.hl && q.value.trim()) guideMark(text, q.value.trim());
+  guideFoot(); guideToc();
+  const target = anchor ? text.querySelector('#g-' + CSS.escape(anchor)) : null;
+  let mark = null;
+  if (opts.hl) for (const m of text.querySelectorAll('mark')) if (!target || target.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING || target.contains(m)) { mark = m; break; }
+  main.scrollTop = 0;
+  if (mark) mark.scrollIntoView({ block: 'center' }); else if (target) target.scrollIntoView({ block: 'start' }); else if (opts.y) main.scrollTop = opts.y;
+  lsSet('tt.guide', { p: P[i].file.replace(/\.md$/, ''), y: Math.round(main.scrollTop) });
+  const a = document.activeElement;
+  if (!a || a === document.body || !ov.contains(a) || a.disabled) main.focus({ preventScroll: true });
+}
+function guideFoot() {
+  const ov = $('#guideDlg'); if (!ov) return;
+  const P = GBOOK.index, i = GBOOK.cur, prev = ov.querySelector('.guideprev'), next = ov.querySelector('.guidenext');
+  const fill = (b, j, ic, word) => {
+    b.textContent = ''; b.disabled = j < 0 || j >= P.length; b.classList.toggle('none', b.disabled);
+    b.insertAdjacentHTML('afterbegin', icon(ic));
+    b.append(HB.el('span', 'guidenavt', el('small', '', word), el('b', '', b.disabled ? '' : guideName(j))));
+    b.setAttribute('aria-label', b.disabled ? word : `${word}: ${guideName(j)}`);
+  };
+  fill(prev, i - 1, 'player-previous', 'Previous'); fill(next, i + 1, 'player-next', 'Next');
+  ov.querySelector('.guidecount').textContent = `Page ${i + 1} of ${P.length}`;
+}
+// remember where in the page the reader is, so the booklet opens there next time
+document.addEventListener('scroll', e => {
+  if (!e.target || !e.target.classList || !e.target.classList.contains('guidemain') || !GBOOK.index) return;
+  clearTimeout(GBOOK.st); GBOOK.st = setTimeout(() => { const last = lsGet('tt.guide', null); if (last && last.p === GBOOK.index[GBOOK.cur].file.replace(/\.md$/, '')) lsSet('tt.guide', { ...last, y: Math.round(e.target.scrollTop) }); }, 400);
+}, true);
+
+// search: every page is fetched on the first search, then searched by section; all the words must be in a section
+const guideText = md => md.replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+async function guideLoadAll() {
+  if (GBOOK.search) return GBOOK.search;
+  const P = GBOOK.index, secs = [];
+  await Promise.all(P.map(p => guidePage(p.file).catch(() => '')));
+  P.forEach((p, i) => {
+    const md = guideText(GBOOK.md.get(p.file) || ''); const seen = new Map();
+    let cur = { i, id: '', title: guideName(i), body: [] };
+    const push = () => { if (cur.body.length || cur.id) secs.push({ ...cur, body: cur.body.join(' ').replace(/\s+/g, ' ').trim() }); };
+    for (const line of md.split('\n')) {
+      const m = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+      if (m) {
+        let id = guideSlug(m[2]); const n = seen.get(id) || 0; seen.set(id, n + 1); if (n) id += '-' + n;
+        if (m[1].length <= 2) { push(); cur = { i, id: m[1].length === 1 ? '' : id, title: m[1].length === 1 ? guideName(i) : guidePlain(m[2]), body: [] }; }
+        else cur.body.push(guidePlain(m[2]) + '.');
+        continue;
+      }
+      cur.body.push(guidePlain(line.replace(/^\s*([-*+]|\d+[.)])\s+/, '').replace(/^\s*\|?\s*:?-{2,}.*$/, '').replace(/\|/g, ' ')));
+    }
+    push();
+  });
+  return (GBOOK.search = secs);
+}
+const guideWords = q => [...new Set(q.toLowerCase().split(/\s+/).filter(w => w.length >= 2))];
+async function guideSearch(q) {
+  const ov = $('#guideDlg'); if (!ov) return;
+  q = q.trim(); GBOOK.q = q;
+  const text = ov.querySelector('.guidetext');
+  if (q.length < 2) { if (ov.classList.contains('searching')) await guideGo(GBOOK.cur); return; }
+  ov.classList.add('searching');
+  if (!GBOOK.search) { text.innerHTML = '<p class="hint">Looking through the guide…</p>'; }
+  const secs = await guideLoadAll();
+  if (GBOOK.q !== q) return;
+  const words = guideWords(q); if (!words.length) return;
+  const hits = [];
+  for (const s of secs) {
+    const hay = (s.title + ' ' + s.body).toLowerCase();
+    if (!words.every(w => hay.includes(w))) continue;
+    const inTitle = words.filter(w => s.title.toLowerCase().includes(w)).length;
+    hits.push({ s, score: inTitle * 10 + words.reduce((n, w) => n + hay.split(w).length - 1, 0) });
+  }
+  hits.sort((a, b) => b.score - a.score || a.s.i - b.s.i);
+  text.textContent = '';
+  const h = el('h1', '', `Search: ${q}`);
+  text.append(h, el('p', 'hint', hits.length ? `${plural(Math.min(hits.length, 60), 'place', 'places')} in the guide${hits.length > 60 ? ' (the first 60)' : ''}. Enter goes to the first.` : 'Nothing in the guide matches all of those words. Try fewer or other words.'));
+  const list = el('ol', 'guidehits');
+  for (const { s } of hits.slice(0, 60)) {
+    const lower = s.body.toLowerCase(); let at = -1; for (const w of words) { const k = lower.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; }
+    const from = Math.max(0, at - 70), snip = (from ? '…' : '') + s.body.slice(from, from + 200) + (from + 200 < s.body.length ? '…' : '');
+    const b = el('button', 'guidehit'); b.type = 'button';
+    b.append(HB.el('span', 'guidehitwhere', el('span', 'guidepn', String(s.i + 1)), el('b', '', guideName(s.i)), s.id ? el('span', '', ' › ' + s.title) : ''), el('span', 'guidehitsnip', snip));
+    guideMark(b, q);
+    b.onclick = () => guideGo(s.i, s.id, { hl: true });
+    list.append(HB.el('li', '', b));
+  }
+  text.append(list); ov.querySelector('.guidemain').scrollTop = 0;
+  ov.querySelector('.guidecount').textContent = hits.length ? `${Math.min(hits.length, 60)} found` : 'Nothing found';
+}
+// highlight the words of a search in an element's text (text nodes only: nothing is parsed as HTML)
+function guideMark(root, q) {
+  const words = guideWords(q); if (!words.length) return;
+  const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  const has = new RegExp(re.source, 'i');
+  while (walk.nextNode()) if (has.test(walk.currentNode.nodeValue)) nodes.push(walk.currentNode);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    n.nodeValue.split(re).forEach((part, k) => frag.append(k % 2 ? el('mark', 'guidemark', part) : document.createTextNode(part)));
+    n.replaceWith(frag);
+  }
+}
+// F1 opens the guide anywhere (and the browser's own help never does)
+addEventListener('keydown', e => { if (e.key === 'F1' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!$('#guideDlg')) openGuide(); } });
 
 /* the first start: who you are (the existing card), whether you run games, where a GM's saves go, and a walkthrough */
 function firstRunSetup() {
@@ -14992,7 +15404,10 @@ function tourPaint(fresh) {
   const back = el('button', 'btn small ghost', 'Back'), next = el('button', 'btn small ' + (st.try && !t.ok ? '' : 'primary'), t.i === t.steps.length - 1 ? 'Finish' : st.try && !t.ok ? 'Skip this one' : 'Next'), skip = el('button', 'btn small ghost', 'End the tour');
   back.type = next.type = skip.type = 'button'; back.disabled = t.i === 0;
   back.onclick = () => tourGo(-1); next.onclick = () => tourGo(1); skip.onclick = endTour;
-  card.append(HB.el('div', 'prow end tourbtns', skip, el('span', 'grow'), back, next));
+  // the last step points on to the guide (GMs land on the quickstart)
+  let read = null;
+  if (t.i === t.steps.length - 1) { read = el('button', 'btn small ghost'); read.type = 'button'; read.innerHTML = icon('open-book'); read.append('Read the guide'); const k = t.kind; read.onclick = () => { endTour(); openGuide(k === 'gm' ? 'dm-quickstart' : 'index'); }; }
+  card.append(HB.el('div', 'prow end tourbtns', skip, el('span', 'grow'), read, back, next));
   t.ov.classList.toggle('trying', !!st.try);
   // the card's size first, then where it fits: it always stays inside the window, with a margin
   const cw = Math.min(380, innerWidth - M * 2); card.style.width = cw + 'px'; card.style.maxHeight = (innerHeight - M * 2) + 'px';

@@ -320,8 +320,8 @@ The user guide (`docs/guide/*.md`, the single source, readable on GitHub too) op
 from `index.md`; nothing in `crittervtt.html` lists pages.
 
 - [x] Shipping: `build.mjs` copies the pages to `www/guide/` and writes `guide/index.json` (order, titles, h2 headings); `sw.js` keeps them for offline use; the artifact ships `guide/` like `srd/`
-- [ ] Safe Markdown renderer: headings, lists, tables, code, links, bold, italic; escapes all HTML, relative or https links only
-- [ ] The booklet window ("the Guide" block): contents with sections and the GM quickstart on top, page on the right, Prev/Next with names and a page counter, ←/→ and PgUp/PgDn, links between pages, remembers the last page
-- [ ] Search across all pages, loaded on the first search, hits highlighted
-- [ ] Ways in: menu item, Help, F1, `openGuide(page, anchor)`; context links from Help, the walkthrough's end and the connection-lost toasts. The Roll guide becomes `openRollGuide`
-- [ ] Phones (375×812): a full-screen sheet with the contents in a drawer; design-system checks (icons, aria-labels, AA, reduced motion, ≥ 12px)
+- [x] Safe Markdown renderer: headings, lists, tables, code, links, bold, italic; escapes all HTML, relative or https links only
+- [x] The booklet window ("the Guide" block): contents with sections and the GM quickstart on top, page on the right, Prev/Next with names and a page counter, ←/→ and PgUp/PgDn, links between pages, remembers the last page
+- [x] Search across all pages, loaded on the first search, hits highlighted
+- [x] Ways in: menu item, Help, F1, `openGuide(page, anchor)`; context links from Help, the walkthrough's end and the connection-lost toasts. The Roll guide becomes `openRollGuide`
+- [x] Phones (375×812): a full-screen sheet with the contents in a drawer; design-system checks (icons, aria-labels, AA, reduced motion, ≥ 12px)
