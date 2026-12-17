@@ -37,6 +37,7 @@ GM means the lobby owner or a co-owner. Both can do the same things at the table
 - [Scenes and campaigns](11-scenes-and-campaigns.md) - scenes, scene settings, campaign titles, sessions and the GM tools window.
 - [Camp, party, shops and loot](14-camp-party-shops.md) - send the party to a camp scene, the shared purse, shops and loot.
 - [Music](13-music.md) - live music from Critter Sounds, volume, effects and Music Link.
+- [Interactive objects](22-objects.md) - levers, potions and traps that react to the table, with links, targets and areas.
 
 ### Keep it safe
 
@@ -86,6 +87,7 @@ GM means the lobby owner or a co-owner. Both can do the same things at the table
 | Send the party to rest at a camp | [Camp, party, shops and loot](14-camp-party-shops.md) |
 | Run a shop or split loot | [Camp, party, shops and loot](14-camp-party-shops.md) |
 | Deal cards or design a deck | [Cards](15-cards.md) |
+| Make a trap, lever or magic item that does something | [Interactive objects](22-objects.md) |
 | Change fonts, colours or motion | [Look and accessibility](16-look-and-accessibility.md) |
 | Install the desktop app | [Desktop app](17-desktop-app.md) |
 | Play on a phone or tablet | [Android and iPhone](18-android-and-iphone.md) |
