@@ -8,10 +8,12 @@ const SHELL = ['./', 'homebase.js', 'manifest.webmanifest', 'manifest-player.web
 const ELSEWHERE = /^https:\/\/(cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net\/npm\/three@[\d.]+)\//;
 // the camp's window light is loaded only when a set has one: fetch it now, so it is there offline too (else the camp uses a point light)
 const EARLY = ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lights/RectAreaLightUniformsLib.js'];
+// the user guide's pages (build.mjs lists them): kept at install, so the in-app guide and its search work offline
+const GUIDE = /*__GUIDE__*/[];
 const LIVE = /^\/(ws|stats|ddb|health|api)(\/|$)/;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(KEEP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(KEEP).then(c => c.addAll(SHELL).then(() => c.addAll(GUIDE).catch(() => {}))).then(() => self.skipWaiting()));
   caches.open('critter-elsewhere').then(c => Promise.all(EARLY.map(u => c.match(u).then(m => m || c.add(u))))).catch(() => {});
 });
 self.addEventListener('activate', e => {

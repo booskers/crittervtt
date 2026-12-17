@@ -61,9 +61,12 @@ await writeFile(join(out, 'index.html'), html);
 // Critter Music Link: hears and controls a table's music from outside, with the lobby code
 await writeFile(join(out, 'music.html'), wrap(await readFile(join(here, 'music-link.html'), 'utf8')));
 await cp(join(src, 'srd'), join(out, 'srd'), { recursive: true });
+// the user guide (docs/guide/*.md, also read on GitHub) for the in-app booklet: the pages as they are, plus guide/index.json
+// with the page order, titles and h2 sections. Files starting with _ (the audit) are internal and never ship.
+const guide = await shipGuide(join(here, '..', '..', 'docs', 'guide'), join(out, 'guide'));
 if (launch.length) await cp(join(here, 'assets', 'launch'), join(out, 'launch'), { recursive: true, filter: f => !f.endsWith('.json') });
 // the service worker that keeps Critter VTT on the device (see sw.js): its version makes each release start over
-await writeFile(join(out, 'sw.js'), (await readFile(join(here, 'sw.js'), 'utf8')).replace('__VERSION__', version + '-' + Date.now().toString(36)));
+await writeFile(join(out, 'sw.js'), (await readFile(join(here, 'sw.js'), 'utf8')).replace('__VERSION__', version + '-' + Date.now().toString(36)).replace('/*__GUIDE__*/[]', JSON.stringify(guide)));
 // the desktop app works offline: the dice and camp libraries the page loads from CDNs are kept in www/lib, and main.js
 // sends those addresses there (the page itself, and so the web version, still names the CDNs). A failed download only warns.
 // Each file is pinned by its sha384 (three and cannon also match cdnjs's published SRI): a portal page, a tampered or a
@@ -101,4 +104,31 @@ const manifest = (start, name) => JSON.stringify({
 }, null, 1);
 await writeFile(join(out, 'manifest.webmanifest'), manifest('/', 'Critter VTT'));
 await writeFile(join(out, 'manifest-player.webmanifest'), manifest('/?app=player', 'Critter VTT for players'));
-console.log(`www ready: page ${(html.length / 1024).toFixed(0)} KB, Homebase ${cfg.server ? 'at ' + cfg.server : 'not configured (the app will ask)'}`);
+// Order: index.md first, then pages without a number in the order index.md links them (the GM quickstart), then the
+// numbered chapters, then anything else by name. Section ids follow GitHub's heading anchors, the same as guideSlug() in the page.
+async function shipGuide(from, to) {
+  if (!existsSync(from)) { console.warn('! docs/guide not found: the in-app guide is left out'); return []; }
+  await mkdir(to, { recursive: true });
+  const files = (await readdir(from)).filter(f => f.endsWith('.md') && !f.startsWith('_'));
+  const index = files.includes('index.md') ? await readFile(join(from, 'index.md'), 'utf8') : '';
+  const linked = [...index.matchAll(/\]\(([^)#\s]+\.md)/g)].map(m => m[1]);
+  const rank = f => f === 'index.md' ? [0, 0, f] : /^\d/.test(f) ? [2, 0, f] : linked.includes(f) ? [1, linked.indexOf(f), f] : [3, 0, f];
+  files.sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]); });
+  const plain = s => s.replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|__|\*/g, '').trim();
+  const slug = s => plain(s).toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
+  const pages = [];
+  for (const f of files) {
+    const md = (await readFile(join(from, f), 'utf8')).replace(/\r\n?/g, '\n');
+    await writeFile(join(to, f), md);
+    const text = md.replace(/<!--[\s\S]*?-->/g, '');
+    const h1 = /^# +(.+)$/m.exec(text), seen = new Map(), sections = [];
+    for (const m of text.matchAll(/^(#{1,6}) +(.+?) *#* *$/gm)) {
+      let id = slug(m[2]); const n = seen.get(id) || 0; seen.set(id, n + 1); if (n) id += '-' + n;
+      if (m[1].length === 2) sections.push({ id, title: plain(m[2]) });
+    }
+    pages.push({ file: f, title: h1 ? plain(h1[1]) : f.replace(/\.md$/, ''), sections });
+  }
+  await writeFile(join(to, 'index.json'), JSON.stringify({ pages }, null, 1));
+  return ['guide/index.json', ...files.map(f => 'guide/' + f)];
+}
+console.log(`www ready: page ${(html.length / 1024).toFixed(0)} KB, guide ${guide.length ? guide.length - 1 + ' pages' : 'left out'}, Homebase ${cfg.server ? 'at ' + cfg.server : 'not configured (the app will ask)'}`);

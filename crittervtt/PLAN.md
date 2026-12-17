@@ -319,7 +319,7 @@ The user guide (`docs/guide/*.md`, the single source, readable on GitHub too) op
 `_audit.md` and `_audit_parts/` are internal and never ship. New pages appear by adding Markdown files and a link
 from `index.md`; nothing in `crittervtt.html` lists pages.
 
-- [ ] Shipping: `build.mjs` copies the pages to `www/guide/` and writes `guide/index.json` (order, titles, h2 headings); `sw.js` keeps them for offline use; the artifact ships `guide/` like `srd/`
+- [x] Shipping: `build.mjs` copies the pages to `www/guide/` and writes `guide/index.json` (order, titles, h2 headings); `sw.js` keeps them for offline use; the artifact ships `guide/` like `srd/`
 - [ ] Safe Markdown renderer: headings, lists, tables, code, links, bold, italic; escapes all HTML, relative or https links only
 - [ ] The booklet window ("the Guide" block): contents with sections and the GM quickstart on top, page on the right, Prev/Next with names and a page counter, ←/→ and PgUp/PgDn, links between pages, remembers the last page
 - [ ] Search across all pages, loaded on the first search, hits highlighted

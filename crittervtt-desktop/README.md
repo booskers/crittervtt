@@ -127,6 +127,7 @@ npm run dist
 
 - **Without packaging:** `npm start` runs the app.
 - **Without building www:** `CB_DEV_URL=http://localhost:8787/ npx electron .` runs the app against a test Homebase server that serves the page (`node server.mjs --www <folder>`), so page changes can be tried in the app without a build.
+- **The user guide:** `build.mjs` copies `docs/guide/*.md` (not `_audit*`) to `www/guide/` and writes `guide/index.json` (page order, titles, h2 sections); `sw.js` keeps them for offline use. The page reads `guide/` next to itself, like `srd/`: when republishing the claude.ai artifact, send `www/guide/index.json` and the `.md` files as extra files at `guide/…`, the same way as `srd/`. Without them the Guide says it isn't available and links to GitHub.
 - **The window:** each window is frameless, with Critter's own title bar (`titlebar.html`, in its own view above the page) that takes the colours of the page's theme. The ▾ next to the logo opens the Critter menu; the usual shortcuts (Ctrl+N, Ctrl+R, F11, Ctrl+0/+/-, Ctrl+Shift+I) still work.
 - **Icons:** `build/icon.ico` is the app and installer icon; `assets/` holds the window icon and the favicons that `build.mjs` copies into `www/` for the browser version.
 - **Testing the Cloudflare Homebase locally:** run `npx wrangler dev` in `homebase-cloudflare/` to start it at `http://localhost:8787`. Then build the app against it with `HOMEBASE_SERVER=http://localhost:8787 node build.mjs`.
