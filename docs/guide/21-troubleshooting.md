@@ -8,14 +8,14 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 
 | Problem | Cause | Fix |
 |---|---|---|
-| "Lobby codes are 6 letters and numbers, like K7QX2M." | The code has the wrong shape, usually a typo or a stray space. The box takes up to 8 characters. | Copy the code again from your GM. |
+| "Lobby codes are 6 letters and numbers, like K7QX2M." | The code has the wrong shape, usually a typo or a stray space. Codes are 4 to 8 letters and numbers, although the message says 6. | Copy the code again from your GM. |
 | "No lobby uses the code X. Check it with whoever sent it." | No open table has that code. | Check the characters, then ask for the code again. |
 | "The lobby X doesn't exist anymore. Create a new one or enter another code." | A lobby lasts one evening. When the owner leaves it is saved, closed and wiped. | Ask the GM for the new code. See [Joining a table](02-joining-a-table.md). |
 | "Could not reach the table. Check your connection and try again." | Your device cannot reach Homebase. | Check your network, then press `Join` again. If the GM hosts their own Homebase, check that the address is reachable from your network. See [Hosting Homebase](19-hosting-homebase.md). |
 | "That change did not save. Check your connection and try again." | A write to the table failed. | Check your connection and repeat the action. |
 | "The table is full. Clear the board to make room." | The table hit a storage limit: 1000 shapes, 20000 documents or 64 MB for the lobby. It also appears when one network address has made 40000 changes in a day. | The GM removes drawings, pictures or Library entries. On a shared home connection, wait for the next day or use a Homebase you host. |
 | Joining works, but you cannot roll, draw or move. | You are a spectator. You see "You are watching. Pick a player to roll and draw." or "Your player only watches at this table. Ask the lobby owner for the player role." | Press the player button in the top bar and claim a player, or ask the owner for the player role. |
-| "You can watch this table but not change it. Ask the owner for Contributor access." | The message uses an older name. At a Critter VTT table you need the player role, not a Contributor role. | Ask the owner to give you a player role in `GM tools`, tab `Players`. |
+| "You can watch this table but not change it. Ask the owner for Contributor access." | The message names "Contributor", which is not a role here. The roles are Co-owner, Player and Spectator, and you need Player. | Ask the owner to give you a player role in `GM tools`, tab `Players`. |
 | "That password doesn't match." | The player you picked has a password. | Type the password the GM gave you, or pick another player. |
 | "Someone is playing X right now. Take over?" | Another device already holds that player. | Press yes only if that device is yours or the other person agreed. |
 | "That player is gone. Pick another." | The GM removed that player. | Pick another player from the list. |
@@ -26,7 +26,7 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 | Problem | Cause | Fix |
 |---|---|---|
 | What you typed appears in chat instead of rolling. | Anything that does not parse as a roll is sent as a chat message, cut to 500 characters. A bad roll shows `"<expr>" isn't a roll. Open Roll guide for examples.` | Open `Roll guide` and copy a working example for your system. |
-| A long expression is rejected. | The roll box holds 300 characters, but a roll expression can be at most 120. | Shorten it, or save it under `My rolls`. |
+| A long expression is rejected. | A roll expression can be at most 120 characters, and the box does not warn you. | Shorten it, or save it under `My rolls`. |
 | A roll is refused for its size. | A term takes 1 to 100 dice and 2 to 1000 sides, a roll takes at most 20 terms, and flat numbers go up to 9999. | Split the roll in two. |
 | `dF` fails with `!` or keep. | Fate dice cannot be combined with exploding or keep. | Roll the Fate dice on their own. |
 | A command starting with `/w` fails. | The name did not match anyone. You see "Start with a player's name, like /w Kira Meet me at the gate." | Start with the player's name, as shown in the seat bar. |
@@ -53,7 +53,7 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 | A ping needs a long press. | A ping is a press and hold of about 0.6 seconds on empty board with the select or hand tool. Moving cancels it. | Hold still. |
 | `T` does nothing on a phone. | The targeting key is off on phones and tablets. | Use `Target` in the token menu. |
 | "The board is empty. Draw something first." or "The board is too large to export. Try clearing some drawings." | Export needs something to draw and has a size cap. | Add content, or clear drawings. |
-| Map import fails: "Only the GM can import maps." | Only the host can import. | The GM imports. |
+| Map import fails: "Only the GM can import maps." | Only the lobby owner and co-owners can import. | Ask the GM. |
 | Imported map has no darkness and only part of its walls. | The file's ambient light setting is ignored, and at most 400 pieces (doors first) come in. | Press `Scene is dark` and add the rest by hand in the scene builder. See [Fog, walls and lights](04-fog-walls-lights.md). |
 | "Reveal another scene first, then undo the import." | Undo removes the scene you are looking at. | Switch scenes, then undo. |
 | Undo stops. | Undo steps back up to 100 changes. A card that has left the board cannot be undone. | None needed. |
@@ -64,7 +64,7 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 |---|---|---|
 | "Only the lobby owner can open that sheet." or "Only the lobby owner can add NPCs, items and classes." | NPCs are private until shared, and players cannot add to the Library. | Ask the GM to share it. |
 | "Only the lobby owner keeps the Library." or "Only the lobby owner adds to the Library." | Library edits are GM only. | The GM saves it. See [Compendium and items](08-compendium-and-items.md). |
-| `Equipped` changes nothing on a sheet. | Equipment adjusts defenses on D&D 5e, Pathfinder 2e and Daggerheart only. On the other eight systems the item stays on the sheet. | Update the number by hand. |
+| `Equipped` changes nothing on a sheet. | Equipment adjusts defenses on D&D 5e, Pathfinder 2e and Daggerheart only. On the other eight systems the box does nothing and the app does not say so. | Update the number by hand. |
 | A PDF says "<file> has no form fields to read." | Only fillable PDFs work. Flat and scanned PDFs are not read. | Use the fillable version or type the values. |
 | "That PDF is password protected. Save an unlocked copy and try again." | The PDF is locked. | Save an unlocked copy. |
 | "Couldn't load the PDF reader. Check your connection and try again." | The PDF reader downloads on first use. | Connect once, then try again. |
@@ -88,7 +88,7 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 
 | Problem | Cause | Fix |
 |---|---|---|
-| "Only the lobby owner and co-owners keep saves of the table." | Players cannot save. | Ask the GM. |
+| "Only the lobby owner and co-owners keep saves of the table." | Players in a lobby cannot save. | Ask the GM. |
 | "Couldn't save the table." | The save target failed. | Check the saves folder, or save from `Save to a folder...` in the rewind dialog. |
 | "Couldn't write to the saves folder X. Check that it's still there." | The chosen folder moved, was unplugged or lost permission. | Choose a folder again with `Choose a saves folder`. |
 | No folder choice in your browser. | Folder saves work in the desktop app and in Chrome and Edge. Other browsers, phones and tablets keep saves in the browser's own storage. | Use the desktop app, and use `Export everything` for backups. |
@@ -157,7 +157,7 @@ Messages are quoted as the app shows them. If your problem is not here, look for
 |---|---|
 | Player name | 24 characters |
 | Campaign title | 60 characters |
-| Roll box | 300 characters, roll expression 120 characters |
+| Roll expression | 120 characters |
 | Chat message | 500 characters |
 | Dice per term | 1 to 100, with 2 to 1000 sides, 20 terms, flat numbers up to 9999 |
 | 3D dice drawn | 30 per roll |

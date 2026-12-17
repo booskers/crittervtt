@@ -35,9 +35,9 @@ So pressing `T` over a token targets it and also switches your tool to Text. To 
 
 | Key or gesture | Action | Scope |
 |---|---|---|
-| Esc | First clears the selection, the measurement and any open popover, and returns a fog, grid, wall or light tool to Select. If nothing was busy, it opens the `Critter VTT menu`. | board |
+| Esc | Clears the selection, the measurement and any open popover, and returns a fog, grid, wall or light tool to Select. The Help dialog also lists Esc as opening and closing the `Critter VTT menu`. | board |
 | Ctrl+Z | Undo your last board action (also undoes applied damage within the history) | board |
-| Ctrl+S | Save the table. GM and co-owners only. Toasts: "Saved to <place>." or "Only the lobby owner and co-owners keep saves of the table." | page |
+| Ctrl+S | Save the table. The lobby owner, co-owners and anyone at a solo table can; Help says "lobby owner" only. Toasts: "Saved to <place>." or "Only the lobby owner and co-owners keep saves of the table." | page |
 | Space (hold) + drag | Pan | board |
 | Right-drag | Pan | board |
 | Wheel | Scrolls the board | board |

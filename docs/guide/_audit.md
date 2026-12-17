@@ -461,7 +461,7 @@ Anchors are symbols with approximate lines at this checkout. Systems: generic, d
 14. `GUIDE` omits parser forms: `d%`, `kl`, `!` in pools, `dhd`, bare `pbta`, and `ds` is only under D&D 5e.
 15. Movement-speed read on the ruler only works for dnd5e/pf2e/generic (ft) and savage (in); all other systems never show a speed.
 16. Measure cone does not snap while line/circle do (inconsistent).
-17. Plain wheel scrolls the board; zoom needs Ctrl/Cmd (differs from most VTTs).
+17. Plain wheel scrolls the board; zoom needs Ctrl/Cmd. This matches the Help text and is a design choice, not an inconsistency.
 18. Look fonts need internet (Google Fonts/jsDelivr); backup export/restore need cdnjs (JSZip). Offline these degrade or fail ("Couldn't load the zip packer...").
 19. Table rules wording mismatch: panel hint says "Use Export everything in the table rules" while restore error says "Use Export everything at a table" (`readTableFile`/`readTableUpload`).
 20. Rules dialog backup copy says restore includes "players" but spectators cannot, and non-host sees the Backup tab without export buttons hidden (host check only inside `exportTable`; `tableExport` button not hidden for non-hosts in `renderRulesForm`).
@@ -1156,15 +1156,15 @@ Solo (no lobby): you are `'local'`, own everything; sheets live in `localStorage
 
 ## Found while auditing
 
-1. Gear maths covers only dnd5e, pf2e, daggerheart (`gearMatters`/`applyGear`/`normalizeItem` ~8172). On the other eight systems "Equipped" and the "Equip it and the sheet's defenses change with it." hint promise nothing.
+1. Gear maths covers only dnd5e, pf2e, daggerheart (`gearMatters`/`applyGear`/`normalizeItem` ~8172). On the other eight systems "Equipped" changes nothing, and the "Equip it and the sheet's defenses change with it." hint is not shown there (checked in the inconsistency report).
 2. `ITEMS.pbta.fields` has no `kind` field, so the Library card and `entIcon` item fallback have only name words to work with.
-3. `FEATS` is defined only for generic, pf2e, fate. dnd5e, daggerheart, pbta, blades, v5, shadowrun, savage show a features box (Feats & features, Moves, Special abilities, Powers, Qualities, Edges) that silently uses the generic fields. Same for `SPELLS` in coc, v5 (Rituals), shadowrun, savage (Powers). Writer should not describe system-specific card fields for these.
+3. `FEATS` is defined only for generic, pf2e, fate. dnd5e, daggerheart, pbta, blades, v5, shadowrun, savage show a features box (Feats & features, Moves, Special abilities, Powers, Qualities, Edges). That they use the generic fields, and the same for `SPELLS` in coc, v5, shadowrun and savage, could not be confirmed in the follow-up check, so treat it as unverified. Writers should not describe system-specific card fields for these.
 4. `SHEETS.pf2e` has no spell-slot or focus-point tracking although the spell header exists (`spellHeader`).
 5. pbta stat range is -3..4 on the sheet, creator offers -1..3, level-up caps +3; inconsistent.
 6. Dead code: `foundryItem` has `(ty === 'trinket' ... ? 0 : 0)` (always 0); `fromFoundryDh` has `void feats`.
 7. `openContentImport`: `toBooks ? list.filter(...) : list.filter(...)` returns the same on both branches (no-op ternary, ~10990).
 8. Importers: content importer, Foundry packs and Foundry NPC conversion only dnd5e/pf2e/daggerheart; D&D Beyond content path dnd5e only; the Library's "From Foundry or D&D Beyond" menu item is shown in every system yet imports only those three. The gear menu wording differs per system ("From Foundry or D&D Beyond" only on dnd5e, "From Foundry VTT" on pf2e/daggerheart), but D&D Beyond is not available for pf2e.
-9. `autoLevel` (party level-up) does nothing automatic for 7 systems (coc, pbta, blades, v5, shadowrun, savage, fate); the dialog still lists characters of these systems.
+9. `autoLevel` (party level-up) does nothing automatic for 7 systems (coc, pbta, blades, v5, shadowrun, savage, fate). The dialog says these have no levels, so this is explained in the app.
 10. NPC levelling in party level-up exists only for pf2e and generic; other systems disabled with the "doesn't level creatures" message.
 11. `eliteNpc` adds a flat "+2" text to damage strings rather than altering dice (string concatenation, may produce odd text such as "1d8+3+2").
 12. Two different messages for PDF on non-characters: `readJsonFile` "PDFs can be loaded into character sheets only." vs `pdfImport` "PDFs fill character sheets. NPCs, items and classes load from Critter VTT .json files."
@@ -1427,7 +1427,7 @@ Source: `crittervtt/crittervtt.html`, ranges 12697-15294 and 17249-18786. Line n
 ## Critter VTT menu and help
 
 ### Critter VTT menu
-- What: main menu, opened by clicking the logo, or Esc ("Esc opens and closes this menu").
+- What: main menu, opened by clicking the logo, or Esc ("Esc opens and closes this menu" in Help; the Esc handler order was not traced, so treat the exact behaviour as unverified).
 - Where: aria-label "Critter VTT menu"; badge "Alpha"; subtitle "Open source Virtual Table Top System · Version X". Items (visibility): Camp (flame; host or at camp), Party (coins; in lobby), Save (hint "To <place> (Ctrl+S)"; host), Open the saves folder / Choose a saves folder (host, where folders work), Rewind the table (host), Export everything (hint "The whole table as one .zip"; host), Restore from a file (opens table rules > Backup; host), Lobby (hint "Code, players, settings"; shared), Leave lobby (shared), Walkthrough, Your name and token, Look, Accessibility, Help, Check for updates (desktop or Android app), Roll guide, GM tools (host), Full screen / Leave full screen, Homebase (desktop only, `changeHomebase`), Credits. Footer "Made with love by booskers / Polychrome.", Android app version, GitHub link, "Back to the table" / "Close". The splash screen shows the version.
 - Who: all (items filtered by role).
 - Systems: all.
@@ -1744,7 +1744,7 @@ Source: `crittervtt/crittervtt.html`, ranges 12697-15294 and 17249-18786. Line n
 - Targeting key `T` does nothing on the phone layout (`MOB.on`) and is not listed in the toast or Help for phones (token menu is the only way).
 - `kbMove` limits a move to 1.6 squares of path length, so diagonal moves round a corner or a wall can fail with the "something is in the way" message.
 - `readMapFile` rejects import for non-GM with a toast, but the "Import map" button is only shown in the host's Scenes dock; co-owner status is covered by `amGM()` (consistent) but the toast says only "the GM".
-- Map import writes at most 400 rows; the rest are dropped silently apart from the dialog warning; no way to import in parts.
+- Map import writes at most 400 rows; the rest are dropped, and the dialog warns when rows exceed the cap; no way to import in parts.
 - `uvttParse` handles windows from a `windows` list or portals marked as window, and merges `objects_line_of_sight` into plain walls (no distinction) and ignores `environment` (ambient light, darkness) from the file; the scene is not set dark even when the file says so.
 - Ping docs: `pg.c` pulls others' view only when `p.by === S.owner`, so a co-owner's Shift-ping shows the toast "Everyone is looking here now." locally but does not move anyone's view.
 - `folDiff` clears following when a leader is gone only from the owner (or a co-owner when the owner is away); players who lose their leader keep a dead follow mark until then.

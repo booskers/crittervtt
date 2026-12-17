@@ -2,7 +2,7 @@
 
 Critter VTT has decks, hands, discard piles and cards on the board for playing cards, tarot and decks you design yourself.
 
-Every card is in exactly one place: a deck, a hand, a discard pile or the board. Only the GM's page moves cards, so a player's draw is a request the GM's page carries out. While it is pending a toast says "Still working on that..." or "Still drawing your last card...".
+Every card is in exactly one place: a deck, a hand, a discard pile or the board. Only the GM's page (the lobby owner or a co-owner) moves cards, so a player's draw is a request the GM's page carries out. While it is pending a toast says "Still working on that..." or "Still drawing your last card...".
 
 ## Start a deck (GM)
 
@@ -73,7 +73,7 @@ The cog in the tray (title "Cards for the table: new deck, clear, badges") opens
 
 ## Deck designer (GM)
 
-The `Deck designer` window builds your own decks. It works for the GM, a co-owner or a solo player. Anyone else gets the toast "Only the GM designs decks."
+The `Deck designer` window builds your own decks. It works for the GM, a co-owner or a solo player. Anyone else gets the toast "Only the GM designs decks." Here "GM" means owner or co-owner.
 
 Open it from the cog menu in the tray with `Deck designer...`. The tray only shows once a deck is on the table, so make a first deck with `Cards` and the standard kind if the table has none yet.
 

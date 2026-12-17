@@ -33,7 +33,7 @@ The Homebase keeps its own copy in a lobby, at most every 10 minutes while the t
 
 ## Save by hand
 
-Press Ctrl+S, or use `Save` in the `Critter VTT menu` (its hint shows where it saves). A toast says "Saved to <place>." and, in a lobby, adds " The Homebase keeps one too." Other messages are "Couldn't save the table." and, for players, "Only the lobby owner and co-owners keep saves of the table."
+Press Ctrl+S, or use `Save` in the `Critter VTT menu` (its hint shows where it saves). A toast says "Saved to <place>." and, in a lobby, adds " The Homebase keeps one too." Anyone at a solo table, and the lobby owner and co-owners in a lobby, can save. Other messages are "Couldn't save the table." and, for players, "Only the lobby owner and co-owners keep saves of the table." The Help text says "lobby owner" only; co-owners can save too.
 
 ## Rewind the table
 
@@ -77,14 +77,14 @@ Only the owner and co-owners can export. The zip packer is loaded from the inter
 ### Restore from a file
 
 1. Press `Restore from a file` and pick a backup.
-2. Read the confirmation. It lists what will be replaced: rules, background, drawings, sheets and players. Encounters, camps, fog, handouts and trackers are replaced too, although the message does not list them.
+2. Read the confirmation. It lists drawings, sheets, players and trackers, then says "This replaces what this table has now." That means everything: board shapes that are not in the backup are removed, and encounters, camps and fog (if the backup has fog) are replaced, though the message does not name them.
 3. Press `Restore`. A toast says "Table restored."
 
 If the file is not a backup, you see "That .zip isn't a Critter VTT table backup, or it's damaged." The game system comes from the backup.
 
 ### Start a new lobby from a backup
 
-On the `Find your table` card, press `Or start from a backup (.zip)` (it also takes an old `.json`). Errors: "That file isn't a Critter VTT table backup. Use Export everything in the table rules to make one." and "That file is too big to be a table backup." (over 60 MB).
+On the `Find your table` card, press `Or start from a backup (.zip)` (it also takes an old `.json`). Errors: "That file isn't a Critter VTT table backup. Use Export everything to make one. The message points to the table rules, and the same button is in the `Critter VTT menu`." and "That file is too big to be a table backup." (over 60 MB).
 
 ### Rules files
 

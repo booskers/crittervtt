@@ -101,7 +101,7 @@ Click the logo, or press Esc when nothing else is open, to open the `Critter VTT
 | Item | Who | What it does |
 |---|---|---|
 | `Camp`, `Party` | host or at camp; anyone in a lobby | See [Camp, party and shops](14-camp-party-shops.md). |
-| `Save` (Ctrl+S) | host | Saves the table. |
+| `Save` (Ctrl+S) | GM, or anyone at a solo table | Saves the table. |
 | `Open the saves folder` / `Choose a saves folder` | host | Where folders work. |
 | `Rewind the table` | host | Go back to an earlier save. |
 | `Export everything` | host | The whole table as one `.zip`. |
@@ -147,7 +147,7 @@ On phones, windows fill the page and cannot be dragged or resized. Narrow window
 `Help` in the menu lists the main keys and gestures. The ones you need first:
 
 - Esc: open or close the menu, or clear the selection.
-- Ctrl+S: save the table (host).
+- Ctrl+S: save the table (GM, or anyone at a solo table).
 - Ctrl+Z: undo.
 - Space+drag or right-button drag: pan the board.
 - Ctrl+wheel: zoom.

@@ -40,7 +40,7 @@ A card shows an icon, the name (up to 40 characters), a link button for characte
 - `Copy` (GM, not for characters)
 - `Delete`, which asks "Sure?"
 
-Right-click a card for `Open`, `Put on the board`, `Add to the turn order`, `Export as a file`, `Make a copy` (GM) and `Delete` (it asks "Click again to delete"). Cards can be dragged onto sheets, the board and the turn window.
+Right-click a card for `Open`, `Put on the board`, `Add to the turn order`, `Export as a file`, `Make a copy` (GM; the card button for the same action is `Copy`) and `Delete` (it asks "Click again to delete"). Cards can be dragged onto sheets, the board and the turn window.
 
 Lists over 60 entries get a search box (placeholder "Search <n>") and show 60 at a time with `Show <n> more`. If nothing matches you see "Nothing matches. Try fewer words." An empty list reads "Nothing here yet." (a player with no character: "Open your sheet from the bar below to create your character.").
 
@@ -73,7 +73,7 @@ To use it:
 3. Click a card name (title "Read it") to read the first 2400 characters.
 4. The GM presses `Copy to table` (NPCs: `Add to NPCs`) to add it to the table's Library. The toast reads "<name> is in the table's Library now." Players who try see "Only the lobby owner adds to the Library."
 
-Other actions on an SRD card: `To board`, `To turns`, a `Give to...` or `Add to...` select, and a right-click menu with `Read it`, `Add to your NPCs` or `Copy to the table`, `Put on the board` and `Copy the name`. Dragging a card onto a sheet gives it to that sheet; dragging an SRD NPC to the board or the turn window first makes a table NPC (GM only).
+Other actions on an SRD card: `To board`, `To turns`, a `Give to...` or `Add to...` select, and a right-click menu with `Read it`, `Add to your NPCs` or `Copy to the table`, `Put on the board` and `Copy the name`. The card buttons for the same actions are named `Add to NPCs`, `Copy to table` and `To board`. Dragging a card onto a sheet gives it to that sheet; dragging an SRD NPC to the board or the turn window first makes a table NPC (GM only).
 
 The credit line for the system shows under the list with the words "Full credits under Table rules > Credits."
 
@@ -127,7 +127,7 @@ The GM creates items in the Library (`A new <thing>`), copies them from the SRD 
 
 ### Gear changes the sheet
 
-Equipping an item changes the sheet's numbers only in three systems. The other eight keep the "Equipped" box but do not use it.
+Equipping an item changes the sheet's numbers only in D&D 5e, Pathfinder 2e and Daggerheart. The other eight keep the "Equipped" box, but it does nothing there and no hint says so.
 
 - D&D 5e: AC from armour plus Dex by armour type (light full, medium capped, heavy none), +2 for a shield, magic bonuses, Unarmored Defense for Barbarian (Con) and Monk (Wis), and a saving throw bonus. Warnings appear for "speed −10 ft: needs Str N" and "disadvantage on Stealth".
 - Pathfinder 2e: AC is 10 + Dex (capped) + proficiency + item bonus + potency. A shield's value is kept separately.

@@ -106,7 +106,7 @@ Limits and messages:
 - If the squares are very large or small, a toast warns that "the picture may not line up with the grid."
 - Lights are set to flame when warm in colour, and steady otherwise.
 - The file's ambient light and darkness setting is ignored, so a dark map does not set the scene dark. Line-of-sight objects come in as plain walls.
-- Only the GM (host) can import. If you are not, you get "Only the GM can import maps."
+- The lobby owner and co-owners can import. A player gets "Only the GM can import maps." Here "GM" means owner or co-owner.
 
 If something fails, you see messages such as "<file> isn't a map file Critter can read (Universal VTT: .dd2vtt, .uvtt, .df2vtt)." or "The picture in <file> can't be read." When the import works, a toast says "Imported <name> with N walls and N lights. Only you see it until you reveal it."
 

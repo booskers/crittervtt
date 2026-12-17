@@ -31,7 +31,7 @@ The roll box takes a roll expression or a chat message. Its placeholder reads "T
 - Anything that parses as a roll is rolled. Anything else is sent as a chat message, cut to 500 characters.
 - A leading `/r` or `/roll` is ignored, so `/r 2d6` works.
 - `/w <name> text` (or `/whisper`) sends a whisper. With no matching name you get "Start with a player's name, like /w Kira Meet me at the gate." See [Chat, notes and handouts](09-chat-notes-handouts.md).
-- The box holds up to 300 characters, but a roll expression itself can be at most 120.
+- A roll expression can be at most 120 characters. The box accepts more, but anything over 120 is not rolled.
 - A bad roll shows `"<expr>" isn't a roll. Open Roll guide for examples.`
 
 The button `Roll guide` opens a dialog with working examples for each system. Click an example to put it in the roll box (title "Put this in the roll box"). The header reads "This table plays <name>." followed by the system's hint.
@@ -204,7 +204,7 @@ Result labels name a plain roll by its total, for example 10+ on 2d6 as "Strong 
 ## Limits and notes
 
 - Rolling needs a seat that may roll. A spectator sees "You are watching. Pick a player to roll and draw."
-- A roll expression longer than 120 characters is refused even though the roll box accepts 300.
+- A roll expression longer than 120 characters is not rolled, even though the roll box lets you type more.
 - Right-click on a die removes one; so does Shift-click, though the tooltip names only right-click.
 
 ## See also

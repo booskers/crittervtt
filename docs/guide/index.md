@@ -4,6 +4,10 @@ Critter VTT is a free virtual tabletop with a battle map, physics dice, characte
 
 This guide covers the website, the Windows desktop app and the Android and iPhone player versions. Pages say who can do what: GM, co-owner, player or spectator.
 
+## Terms
+
+GM means the lobby owner or a co-owner. Both can do the same things at the table: import maps, save, move cards, change rules. The app itself is not consistent. Some messages say "the GM" and some say "the lobby owner", and they mean the same permission. Where a message names only the owner, a co-owner can usually do it too. Roles are Co-owner, Player and Spectator. "Contributor", which one message mentions, is not a role.
+
 ## Start here
 
 - Running the game? Read the [GM quickstart](dm-quickstart.md) for a first session in about 15 minutes.

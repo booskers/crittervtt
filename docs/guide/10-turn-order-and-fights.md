@@ -61,7 +61,7 @@ There is no delay, ready or hold action. To reorder, the GM edits a value, uses 
 - The active token glows. A group entry lights every token of the group, and a player entry lights that player's linked character token.
 - Your turn gives you the toast "It's your turn." with a click sound and a buzz on phones.
 - The checkbox `Follow whoever has the turn` (in the select tool's flyout and the turn order) moves your view to the active token and says "Following <name>". Each person chooses this for their own view.
-- If you turn on turn alerts in `Settings`, a tab in the background raises an alert when it is your turn.
+- If you turn on turn alerts in `Settings`, a tab in the background raises an alert when it is your turn. The alert always reads "It's your turn at the table." It never carries the campaign title.
 
 On phones the turn order is a full-page window from the menu.
 
@@ -134,7 +134,7 @@ Targeting picks the tokens your next roll aims at. Everyone sees coloured rings,
 - Press `T` over a token, or with one token selected (desktop only). See [Keyboard shortcuts](20-keyboard-shortcuts.md) for what else `T` does.
 - A pip on the window bar reads `<N> target(s)`. Clicking it stops targeting everything.
 
-Toasts: "Targeting X. Your next roll can be applied to it." and "Stopped targeting X." Targets clear when you leave. On phones the `T` key does not work, so use the token menu.
+Toasts: "Targeting X. Your next roll can be applied to it." and "Stopped targeting X." Targets clear when you leave. On phones the `T` key does not work and no other button is on the screen, so open the token menu and pick `Target`.
 
 ### Apply to your targets
 

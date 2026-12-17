@@ -4,7 +4,7 @@ This page covers joining a lobby with a code, picking a player, the roles at a t
 
 ## Join with a code
 
-Your GM gives you a lobby code. It has 6 letters and numbers, like `K7QX2M`, and never uses 0, O, 1 or I.
+Your GM gives you a lobby code. It has 4 to 8 letters and numbers. A new lobby gets 6, like `K7QX2M`, and never uses 0, O, 1 or I.
 
 1. On the `Find your table` card, type the code into `Join a table` (the box takes up to 8 characters).
 2. Press `Join`.
@@ -15,7 +15,7 @@ If the join fails, you get one of these messages:
 
 | Message | Meaning |
 |---|---|
-| "Lobby codes are 6 letters and numbers, like K7QX2M." | The code is not a valid shape. |
+| "Lobby codes are 6 letters and numbers, like K7QX2M." | The code is not a valid shape. The message says 6, but the box accepts 4 to 8 letters and numbers. |
 | "No lobby uses the code X. Check it with whoever sent it." | Wrong code. |
 | "Could not reach the table…" | No connection to the server. |
 | "The lobby X doesn't exist anymore. Create a new one or enter another code." | The GM closed it. |
@@ -59,7 +59,7 @@ Messages you may see as a spectator or player:
 
 - "Your player only watches at this table. Ask the lobby owner for the player role."
 - "You are watching. Pick a player to roll and draw."
-- "You can watch this table but not change it. Ask the owner for Contributor access." (the owner gives you a player role)
+- "You can watch this table but not change it. Ask the owner for Contributor access." (the message names a "Contributor" role that does not exist; the role you need is Player, which the lobby owner or a co-owner gives you)
 - "The table is full. Clear the board to make room."
 - "That change did not save. Check your connection and try again."
 
@@ -75,7 +75,7 @@ The seat bar shows a chip for everyone present, with a badge (`owner`, `co-owner
 
 You see other people's cursors with a name tag. A cursor goes idle after 60 seconds. Cursors are only sent while someone else is at the table, which keeps the free server light.
 
-Press and hold the left button on the empty board for about 0.6 seconds to ping a spot. Everyone sees a pulse in your colour for 1.8 seconds. On a phone, hold a finger on empty board. The owner can hold Shift while pressing to bring everyone's view to that spot. Moving the pointer before the time is up cancels the ping. Only the lobby owner's Shift-ping moves other views: a co-owner's Shift-ping shows a toast locally but does not move anyone.
+Press and hold the left button on the empty board for about 0.6 seconds to ping a spot. Everyone sees a pulse in your colour for 1.8 seconds. On a phone, hold a finger on empty board. The owner can hold Shift while pressing to bring everyone's view to that spot. Moving the pointer before the time is up cancels the ping. Only the lobby owner's Shift-ping moves other views: a co-owner's Shift-ping shows a toast locally but does not move anyone. The Help text says "Hold the mouse still" for this; the real rule is the 0.6 second press.
 
 ### Connection
 

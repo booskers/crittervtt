@@ -77,7 +77,7 @@ Both dialogs work the same on a phone. Pinch, drag and long-press are described 
 
 `Critter VTT menu > Help` lists the keys and gestures (see [Keyboard shortcuts](20-keyboard-shortcuts.md)). It has the buttons `Walkthrough for players` and `Walkthrough for GMs`, `Check for updates` (in the apps), a GitHub link and `Close`.
 
-One line in Help is misleading. It says "Hold the mouse still" to ping. The real gesture is to press and hold the left button for 0.6 seconds on the board with the select or hand tool, without moving.
+The Help text says "Hold the mouse still" to ping, which leaves out the hold time. The real gesture is to press and hold the left button for 0.6 seconds on the board with the select or hand tool, without moving.
 
 ### First start
 
