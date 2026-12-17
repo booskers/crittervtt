@@ -260,8 +260,8 @@ All 11 systems (sheet access through common fields where a system has them).
 - [ ] Starter objects (also the docs): lever, healing potion, riddle door
 
 ### 9c. Reach
-- [ ] Links, targets and regions: `to` targets + `ev.user`, Link to… (target, objects), signals with hop limit, GM-drawn areas with enter/leave and area effects
-- [ ] Check: lever → signal → trap area deals damage to every token inside, one undo restores all; a map potion heals whoever drinks it
+- [x] Links, targets and regions: `to` targets + `ev.user`, Link to… (target, objects), signals with hop limit, GM-drawn areas with enter/leave and area effects
+- [x] Check: lever → signal → trap area deals damage to every token inside, one undo restores all; a map potion heals whoever drinks it
 - [ ] Map actions: move tokens, shapes, fog, walls, lights, ping
 - [ ] Compendium, turn order, object-to-object messages, `sheet.raw`
 - [ ] Animated frame sheets for pieces
