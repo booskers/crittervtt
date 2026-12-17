@@ -229,15 +229,15 @@ All 11 systems (sheet access through common fields where a system has them).
 - A11Y prefs + `prefers-reduced-motion` passed into the view; workshop warns (doesn't block) on views without text or with tiny tap targets
 
 ### 9a. Runtime
-- [ ] Sandbox iframe + host message API with validation and rate limits; tampered instance doc can't reach the page, storage or network (checked)
-- [ ] Brain/view split; brain host = card-pile writer rule; read-only fallback
-- [ ] Instance docs, secret state, paced writes; autosave / Rewind / export round-trip
-- [ ] Image assets: chunked, hashed, cached; auto-shrink
-- [ ] Piece shape `kind: 'object'` (alpha hit-test, image swap) + close-up window / phone sheet
-- [ ] Tray / map / sheet places; put down, pick up (lock), hand over, attach
-- [ ] API: chat, dice, sheet common fields, map events
-- [ ] Declared actions, `label` / `describe`; GM log with undo; per-object budget + Stop all objects
-- [ ] Check: "lever posts to chat" and "potion heals the holder" (both hand-written) work GM + player at desktop and 375×812
+- [x] Sandbox iframe + host message API with validation and rate limits; tampered instance doc can't reach the page, storage or network (checked)
+- [x] Brain/view split; brain host = card-pile writer rule; read-only fallback
+- [x] Instance docs, secret state, paced writes; autosave / Rewind / export round-trip
+- [x] Image assets: chunked, hashed, cached; auto-shrink
+- [x] Piece shape `t: 'object'` (board shapes key on `t`, not `kind`) (alpha hit-test, image swap) + close-up window / phone sheet
+- [x] Tray / map / sheet places; put down, pick up (lock), hand over, attach
+- [x] API: chat, dice, sheet common fields, map events
+- [x] Declared actions, `label` / `describe`; GM log with undo; per-object budget + Stop all objects
+- [x] Check: "lever posts to chat" and "potion heals the holder" (both hand-written) work GM + player at desktop and 375×812
 
 ### 9b. Workshop
 - [ ] GM-only Object workshop: textarea editor (line numbers, tab indent, sandbox error lines), live preview of piece + close-up
