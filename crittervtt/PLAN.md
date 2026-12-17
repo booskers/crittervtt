@@ -223,6 +223,19 @@ All 11 systems (sheet access through common fields where a system has them).
 - Turn order: turn start/end, round; add combatant, condition duration
 - Objects: message another object; change own piece image
 
+**Links, targets and regions** (decided 2026-12-17)
+- **Targets:** `heal` / `damage` / `cond` take `to`: `'user'` (sheet of whoever triggered it, `ev.user`),
+  `'holder'`, `'area'`, `'link'` or a token/sheet id. Without `to`, the object's own `target` applies; the GM
+  sets it in More → Link to… (default: `'user'` for map pieces, `'holder'` in a tray or on a sheet)
+- **Signals:** the GM wires objects together (More → Link to… → another object; at most 8 links, kept in the
+  sender's instance doc). `{do:'signal', data}` delivers `{type:'signal', from:{id,label}, data}` to every
+  linked object. A signal counts against the receiver's budget; chains stop after 3 hops
+- **Regions:** an object can own one area per scene (rectangle, circle or polygon, drawn by the GM from
+  More → Area…). Hidden from players unless the code shows it. In: `areaEnter` / `areaLeave` with the token.
+  Out: `to:'area'` hits every token inside (at most 20), one GM log entry undoes all hits. A trap can be a
+  region with no picture
+- Only the GM sets links, targets and areas (GM-only ops through `askGM`); the code can only use them
+
 **Accessibility**
 - Required `label` and `describe(state)` (keyboard token list, screen readers, tooltips); the workshop won't save without them
 - Declared **actions** ("Pull", "Drink") shown as native Critter buttons on the piece menu and in the tray, so every object works without its close-up (keyboard, screen reader, phone thumbs)
@@ -247,6 +260,8 @@ All 11 systems (sheet access through common fields where a system has them).
 - [ ] Starter objects (also the docs): lever, healing potion, riddle door
 
 ### 9c. Reach
+- [ ] Links, targets and regions: `to` targets + `ev.user`, Link to… (target, objects), signals with hop limit, GM-drawn areas with enter/leave and area effects
+- [ ] Check: lever → signal → trap area deals damage to every token inside, one undo restores all; a map potion heals whoever drinks it
 - [ ] Map actions: move tokens, shapes, fog, walls, lights, ping
 - [ ] Compendium, turn order, object-to-object messages, `sheet.raw`
 - [ ] Animated frame sheets for pieces
