@@ -21,7 +21,7 @@ Looks:
 
 The scene keeps the last 300 reveal and hide rectangles. You see fog as a 55 percent shade where it covers players, so you still see the map.
 
-<!-- screenshot: GM tools Map tab with the Fog of war section -->
+![The Map tab of the GM tools with the Fog of war section](img/04-gm-fog.webp)
 
 ### Players see what their characters see
 
@@ -65,7 +65,7 @@ Drag with `Wall`, `Window` or `Door` to draw. Ends snap to the grid and to other
 
 You can also turn drawings into walls from the board menu: right-click a drawing and choose `Turn into walls`.
 
-<!-- screenshot: the Scene builder toolbar with wall tool active -->
+![The scene builder with the wall tool active, walls, a door and a window](img/04-scene-builder.webp)
 
 ### Doors
 

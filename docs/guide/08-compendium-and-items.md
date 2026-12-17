@@ -14,7 +14,7 @@ The Library is one window that holds every sheet at the table, your own imported
 - Sheets made for another game system are hidden with the note "<n> sheet(s) from other game systems is/are hidden."
 - On phones the window fills the page.
 
-<!-- screenshot: the Library window on the Items tab with cards and the New or import menu -->
+![The Library on the Items tab with the New or import menu open](img/08-library-items.webp)
 
 Each tab starts with a hint. Players see for Characters "Your character. Drag it to the board or the turn order." and for NPCs "NPCs the lobby owner has shared with you." The GM sees "Every player's character. Open one to see or change it, or drag it to the board or the turn order." and "Your NPCs and monsters. Share one to let players open and roll it." Items read "Drag an item onto a character or NPC sheet to give it to them." When the system has an SRD, each hint adds "More in the SRD tab above."
 

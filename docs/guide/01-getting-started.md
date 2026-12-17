@@ -15,7 +15,7 @@ If you leave the name empty, the card says "Type a name so the table knows who r
 
 When you upload a picture, the `Place your picture` dialog opens. Drag to move it, use the zoom slider, the `-` and `+` buttons, the mouse wheel or a pinch to resize it, and use the arrow keys for fine steps (Shift makes them bigger). `Fit` resets the crop, `Use this` keeps it. Pictures must be image files up to 20 MB. Seat pictures are saved as small 160 px images.
 
-<!-- screenshot: the Take a seat card with name, token grid and colour swatches -->
+![The Take a seat card: your name, a token and your colour](img/01-take-a-seat.webp)
 
 ### Interface colour
 
@@ -47,7 +47,7 @@ After the seat card, the `Find your table` card asks you to carry on with a camp
 
 If you are only a player, you do not need a campaign. The card says so: "Players: you don't need a campaign. Type the code your GM sent you below." You can reach this card again with `Switch` in the lobby popup.
 
-<!-- screenshot: the Find your table card with campaigns, new campaign tile and join box -->
+![The Find your table card with a campaign, the New campaign tile and the Join a table box](img/01-find-your-table.webp)
 
 ### Your campaigns
 
@@ -92,7 +92,7 @@ A few seconds after a solo start, `Carry on where you left off?` offers the newe
 - The window bar (the chat dock, called `Windows`) holds buttons for sheets, notes, the library, camp, party, music and the GM tools. On phones this bar is replaced by a burger menu.
 - The dice and chat panel holds the roller and the log. See [Dice and rolls](05-dice-and-rolls.md).
 
-<!-- screenshot: the whole table screen with rail, board, window bar and dice panel labelled -->
+![The table screen: 1 tool rail, 2 board, 3 window bar, 4 dice panel and chat](img/01-table-screen.webp)
 
 ### The Critter VTT menu
 

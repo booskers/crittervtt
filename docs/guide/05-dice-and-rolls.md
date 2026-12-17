@@ -8,7 +8,7 @@ Spectators cannot roll. Everyone else (owner, co-owners, players) rolls the same
 
 The panel `Dice and rolls` holds the quick dice, the roll box and the roll log.
 
-<!-- screenshot: the dice panel with quick dice, roll box and a few log entries -->
+![The dice panel with the quick dice, the roll box and the log](img/05-dice-panel.webp)
 
 1. Click a die to add one to your roll. A count pip shows on each die.
 2. Right-click a die, or Shift-click it, to take one away.

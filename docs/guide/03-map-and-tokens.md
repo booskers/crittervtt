@@ -16,7 +16,7 @@ Below the groups the rail has the token button, `Undo (Ctrl+Z)`, zoom, `Export t
 
 Keys for the tools are V, H, P, L, A, R, O, T, E, M, C and B. Esc clears the selection and any measurement, closes pop-ups, and returns the fog, wall, light and grid-alignment tools to `Select`. When nothing is busy, Esc opens the `Critter VTT menu`. See [Keyboard shortcuts](20-keyboard-shortcuts.md).
 
-<!-- screenshot: the tool rail with the Select flyout open -->
+![The tool rail with the Select flyout open](img/03-tool-rail.webp)
 
 ## What you may touch
 

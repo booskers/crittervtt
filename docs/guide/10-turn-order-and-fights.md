@@ -8,7 +8,7 @@ Where a role is not named, everyone can do it. "GM" means the lobby owner or a c
 
 The turn order lists who acts, in order, and counts rounds. The GM starts a fight with `Start a fight` on the window bar (the button reads `Turns` once a fight runs). Before that, a player who tries to roll initiative sees "Initiative opens when the lobby owner starts a fight."
 
-<!-- screenshot: the turn order window mid-fight with a condition icon on one row -->
+![The turn order mid-fight, with condition icons and a reminder](img/10-turn-order.webp)
 
 The window title reads `Turn order · round N`. In systems without initiative it reads `Spotlight · scene N`. Closing the window only hides it for you. `Turns` on the bar shows it again.
 
@@ -212,7 +212,7 @@ Open `Your own tables`. Each table has `Edit` and `Delete`. To make one, enter a
 
 The `Encounter builder` is a floating window for the GM. Open it from `GM tools > Tools > More > Encounter builder`. It rates a fight against your party and places the creatures on the board.
 
-<!-- screenshot: the encounter builder with the difficulty meter and a creature list -->
+![The encounter builder with the party, a creature list and the difficulty meter](img/10-encounter-builder.webp)
 
 1. Build the party. `From the sheets` fills it from your characters. Each member has `takes part`, a name (up to 30 characters) and `Lv` (1 to 20, or 1 to 10 in Daggerheart). `Add a character` adds up to 10. Tick at least one ("Tick at least one character in the party.").
 2. Search creatures with `Search creatures to add`. Results include the SRD and your own NPCs (marked "Your NPC"). Each row reads "n ×" with the name, plus `One fewer`, `One more` and remove. A row holds up to 20, with at most 20 rows and 30 creatures in all ("At most 30 creatures in one encounter.").

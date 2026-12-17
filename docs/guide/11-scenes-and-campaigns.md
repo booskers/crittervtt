@@ -27,7 +27,7 @@ The `Scenes` button on the rail opens a strip of scene cards. Its state is remem
 
 Undo covers new, rename, move, delete and duplicate.
 
-<!-- screenshot: the scenes strip with a live scene, a preview scene and the footer buttons -->
+![The scenes strip with the live scene, a previewed scene and the footer buttons](img/11-scenes.webp)
 
 ### Reveal a scene
 

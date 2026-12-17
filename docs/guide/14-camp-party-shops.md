@@ -26,7 +26,7 @@ A camp can link to a map scene. The default camp is the one linked to the live s
 
 Limits: 24 camps per table, 80 pieces per set, 16 free lights per set, camp names of 40 characters, 10 characters on stage.
 
-<!-- screenshot: the camp stage with characters and the camp bar -->
+![A camp stage at night with the party round the fire and the camp bar on top](img/14-camp.webp)
 
 ### The camp bar
 

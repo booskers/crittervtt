@@ -46,7 +46,7 @@ Rewind takes the whole table back to an earlier save. Before it does, it saves t
 
 The dialog also has `Save now` and `Folder: X` or `Save to a folder…`.
 
-<!-- screenshot: the Rewind the table dialog with source tabs and a list of saves -->
+![Rewind the table, with its source tabs and a list of saves](img/12-rewind.webp)
 
 ### Carry on where you left off
 

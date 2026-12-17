@@ -71,7 +71,7 @@ Each sheet opens in its own floating window. You can drag it by the header, resi
 - A window can be popped out into its own window with the pop-out button (title "Pop out into its own window") and returned with "Put it back into the table". This uses a Document Picture-in-Picture window, one at a time; further windows open as plain popups. If the browser cannot do it, a toast says "Windows can't pop out here. Move and resize it instead."
 - On phones the window fills the screen and cannot be dragged or resized, and pop-out is usually unavailable.
 
-<!-- screenshot: a dnd5e character sheet window with header buttons, conditions box and a roll button highlighted -->
+![A D&D 5e character sheet with its header buttons, conditions and a roll button](img/06-character-sheet.webp)
 
 ### Layout of the sheet body
 

@@ -38,7 +38,7 @@ The last free player without a password that you used is claimed again automatic
 
 Passwords are optional and stop casual mix-ups only. They are not real security. See [Hosting Homebase](19-hosting-homebase.md) for how the table is protected.
 
-<!-- screenshot: the Who are you playing? dialog with a locked and a free player -->
+![Who are you playing? Bram has a password, Pip and Liss are free](img/02-who-are-you-playing.webp)
 
 ### Per-person data
 

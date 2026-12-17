@@ -12,7 +12,7 @@ Open the `Critter VTT menu` (click the logo, or press Esc when nothing else is o
 
 The dialog `Look` says "Your own choices, on this computer. Everyone at the table keeps theirs." Everything saves as you change it.
 
-<!-- screenshot: the Look dialog with swatches, tint slider and font list -->
+![The Look dialog with colour swatches, the tint slider and the fonts](img/16-look.webp)
 
 | Option | Choices | Default |
 |---|---|---|

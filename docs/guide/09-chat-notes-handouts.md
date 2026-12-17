@@ -6,7 +6,7 @@ This page covers the table chat, private whispers, your notes (with Word import 
 
 Chat and rolls share one log. Type a message in the roll box and press Enter, and it lands in the log as a message. A typed roll such as `2d6+3` lands as a roll card. The log keeps up to 200 entries. Spectators read it but cannot write.
 
-<!-- screenshot: the log with a roll card, a reply and reactions -->
+![The log with roll cards, a reply and reactions](img/09-chat-log.webp)
 
 - Messages are clamped to 500 characters.
 - You can drag a roll or message from the log onto a note or session tile in your notes.
@@ -60,7 +60,7 @@ Events from the music app appear in the log with icons: a session, a music chang
 
 `Notes` on the window bar opens your notebook. It is a floating window on desktop and a full-screen page on phones. Spectators have no notes.
 
-<!-- screenshot: the Notes window showing session tiles -->
+![The Notes window with one tile per session](img/09-notes-sessions.webp)
 
 The GM sees two tabs, `My notes` and `Handouts`. Players see only their own notes.
 
@@ -133,7 +133,7 @@ Handouts are notes the GM prepares ahead and shows to everyone or to chosen play
 
 Only the GM and co-owners have the `Handouts` tab. Open it from `Notes`, or from the `Handouts` button in GM tools (the More row).
 
-<!-- screenshot: the Handouts tab with a card showing Show to... and Pin to the board -->
+![The Handouts tab: each handout has Show to…, Pin to the board, Change and Delete](img/09-handouts.webp)
 
 ### Write a handout
 

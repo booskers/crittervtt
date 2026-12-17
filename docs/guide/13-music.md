@@ -15,7 +15,7 @@ The `Music` button on the main bar shows the title that is playing, cut to 22 ch
 
 The music needs a lobby and Homebase. In a solo game the window says "Open a lobby to play music for the table." In a plain browser without Homebase it says "Music for the table comes from the Critter Sounds app, which connects through Homebase." Play in the desktop app or through a Homebase server to use it. See [Hosting Homebase](19-hosting-homebase.md).
 
-<!-- screenshot: the Music window with the blurred music code and the status line -->
+![The Music window with the music code blurred](img/13-music.webp)
 
 ## Connect Critter Sounds
 

@@ -23,7 +23,7 @@ The tray sits at the bottom of the screen with the label `Cards`. It shows once 
 - The deck stack and the discard stack. Click or right-click either one to open its menu. The number on the stack is how many cards it holds.
 - Your hand as a fan (aria-label "Your hand: N cards"). Cards you hold face down for the GM appear as backs.
 
-<!-- screenshot: the cards tray with a deck, a discard pile and a hand of five cards -->
+![The cards tray: the deck, the discard pile and a hand of five cards](img/15-cards-tray.webp)
 
 ### Play from your hand
 
