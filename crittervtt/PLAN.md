@@ -271,3 +271,44 @@ All 11 systems (sheet access through common fields where a system has them).
 - Player-authored objects with GM approval
 - Live interactive UI on the piece itself (without opening the close-up)
 - Audio / Critter Sounds cues, handouts, notes as API areas
+
+## 10. Consistency fixes
+
+From the inconsistency report (`docs/inconsistencies.md`, branch `claude/inconsistencies-6ee7f6`). The report's line
+numbers are from `6c3d626`; grep for the quoted text or symbol instead. All changes are in `crittervtt/crittervtt.html`
+unless named. No new features and no protocol changes. Every wording change also updates the matching guide page in
+`docs/guide/`. Check each item at desktop size and 375×812.
+
+Decision (default, change before building if wanted): the UI word for "lobby owner or co-owner" is **GM**. Every
+permission message says "Only the GM can…", and Help explains once that the GM is the lobby owner or a co-owner.
+"Lobby owner" stays only where it really means the owner alone (roles, deleting the lobby).
+
+### 10a. Wrong or misleading (do first)
+- [ ] Restore confirm names everything it replaces: drawings, sheets, players, trackers, encounters, camps, fog, board shapes (`restore` confirm near "This replaces what this table has now")
+- [ ] Permission messages: "Only the lobby owner can…" → "Only the GM can…" where the check is `amGM`/`isHost`; map import message matches `amGM` (`readMapFile`)
+- [ ] Ctrl+S Help line: "Save the table" without the owner-only claim (`canLocalSave`)
+- [ ] "Contributor access" toast → "Ask the lobby owner for Player access" (`ROLES`)
+- [ ] Turn alerts use `CAMP.title` instead of the never-set `S.campaign.title` (`turnAlert`)
+
+### 10b. Same action, same behaviour
+- [ ] One delete confirm everywhere: two-step "Click again to delete", same 3 s timeout (Library cards, presets, context menus, encounters). One shared helper.
+- [ ] One label per Library action, card and menu alike: "Make a copy", "Put on the board", "Add to your NPCs", "Copy to the table"
+- [ ] Library "From Foundry or D&D Beyond" gated to the same three systems as the sheet menu
+- [ ] Equip control hidden on systems where `gearMatters` is false (or a one-line hint there)
+- [ ] Phones: a "Target" control in the token bar (the `T` key is desktop only)
+- [ ] Cone measure snaps its moving end like line and circle
+
+### 10c. Small wording
+- [ ] Lobby code error: "4 to 8 letters and numbers" (`normCode`)
+- [ ] Roll box `maxlength` 120 to match the parser, with a "too long" message
+- [ ] Ping help: "Press and hold for a moment"
+- [ ] Backup error texts point to the real menu item ("Menu › Export everything")
+- [ ] PDF message: one wording ("PDFs fill character sheets. NPCs, items and classes load from Critter VTT .json files.")
+- [ ] Importers: say how many items were dropped when a sheet hits the 120-item cap (`cleanSheet`)
+
+### 10d. Design and cleanup
+- [ ] Seven CSS rules under 12px raised to 12px (check layouts at 375×812)
+- [ ] Remove the hidden Save button (move its icon into the menu), the hidden Table rules button and handler, `musAddFiles`, `musAddLink`, the `E2E` stub reads
+
+### 10e. Not yet reviewed
+- [ ] Inconsistency pass over the Electron shell, Homebase, Android app and `sw.js` (the report had no audit notes there)
