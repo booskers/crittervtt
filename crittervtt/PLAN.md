@@ -1,4 +1,4 @@
-# Critter VTT: table features 1–8 and the camp
+# Critter VTT: table features 1–9 and the camp
 
 Decided in a grilling session on 2026-12-05. Work one item at a time; tick it off when it is built **and** checked
 (targeted CDP checks on the local Homebase at desktop and 375×812, plus `npm test`; no full UI sweeps).
@@ -9,7 +9,7 @@ After each feature: deploy, republish the artifact, push (see the release routin
 Systems: features 1, 3, 4, 5, 7, 8 work for all 11 systems; 2 for systems with health (each in its own terms);
 6 for D&D 5e, PF2e and Daggerheart.
 
-Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (cards: 8a → 8b → 8c) → camp.
+Build order (dependencies first): 2 → 1 → 3 → 4 → 5 → 6 → 7 → 8 (cards: 8a → 8b → 8c) → camp → 9 (objects: 9a → 9b → 9c).
 
 ---
 
@@ -171,3 +171,88 @@ table, a person, or the GM) → zones: draw pile, discard, hands, cards on the b
 - [x] Camp scenes: Go to camp / Back to the map, several camps, link camp to map scene, crossfade
 - [x] Arrangement and sync: walk-on in seat order, player drag in the stage band, GM moves anything, per-person docs
 - [x] First-version actions: speech bubbles, poses, NPC visitors, Rest menu
+
+---
+
+## 9. Interactive objects
+Decided in a grilling session on 2026-12-17. The GM gives players objects that can be anything, look like anything,
+and react to the table: inputs from chat, dice, map, sheets, compendium and turn order, with outputs to the same places.
+All 11 systems (sheet access through common fields where a system has them).
+
+**Model**
+- The GM writes **real JS**; only the GM authors objects (players use, carry, hand over and put them down)
+- **Sandbox:** each object runs in an iframe with `srcdoc`, `sandbox="allow-scripts"` and **never** `allow-same-origin`,
+  CSP `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:` (no network).
+  Everything goes through `postMessage` to a host API that validates every call (source window, shape, rate).
+  Electron: no node in subframes. Lobby code = write access, so a planted script must be harmless: at most it draws
+  inside its own box or spams requests the host rate-limits
+- **Brain / view split:** `onEvent(event, state) → {state, actions}` runs only on the authoritative client
+  (same writer rule as card piles: GM → lobby owner → read-only "waiting for the GM"); `render(state)` runs in each
+  viewer's iframe and sends user input to the brain over `emit` with a request id
+- **State:** public state in the instance doc; secret state in the GM's private scope (players never receive it);
+  writes through `writePaced`, ≤ ~2/s per object
+- **Budgets:** per-object time and event budget on the brain host; a "Stop all objects" switch for the GM
+- **GM log:** every action an object took ("Kim: Pull → Iron lever: posted to chat, opened door"), each with undo;
+  no capability prompts for players
+
+**Look**
+- **Piece** (on the map): native board shape `kind: 'object'` via `putShape`, drawn from object-supplied images
+  (any outline, alpha hit-testing, rotate/scale/shadow like tokens); the object can swap its image with state
+- **Close-up**: the iframe as a floating frameless transparent window (bottom sheet on phones); host owns title,
+  Esc/close, focus return; at most a few open at once
+
+**Storage**
+- Template (code + image refs + default state): GM private scope `u<gmUid>/objects/<templateId>`; solo → `persistEnt` store
+- Instance: `lobbies/<CODE>/objects/<id>` = `{code, state, holder, place, templateId, v}`; in autosaves, Rewind, exports.
+  Holds its own code copy (players can't read the GM scope; template edits never silently break objects in play)
+- Secret state: `u<gmUid>/objsecret/<CODE>/<id>` and in the GM's local saves
+- Images: separate chunked, content-hashed assets (`…/assets/<hash>/<n>`, same chunking as map backgrounds),
+  ≤ ~1.4 MB per image, auto-shrunk on import (WebP with alpha, size/quality stepping; oversize SVG rasterized;
+  GIF/APNG → frame sheet), shrink shown to the GM; soft warning above ~8 MB per object; clients cache by hash in IndexedDB
+
+**Place and moves**
+- An instance is in someone's **tray** (shared with the cards tray), **on the map** (piece), or **attached to a sheet** (gear)
+- GM moves anything; the holder puts down, hands over, or attaches to their own sheet; pickup from the map allowed unless the GM locks it
+
+**API (v1 surface, split over 9a/9c)**
+- Chat: in = messages and roll cards; out = post, roll card, whisper
+- Dice: out = roll with the table's dice
+- Map: in = token enters/leaves/near the piece, dropped/picked up, scene change; out = move tokens, place/remove shapes, fog, walls, lights, ping
+- Sheet: common fields `name, hp, hpMax, tempHp, conditions, items, level` (T2 per-system mapping; `null` where a system has none) + `sheet.raw(path)`; holder's sheet, any sheet for GM-side code
+- Compendium: look up; post to chat; add to sheet
+- Turn order: turn start/end, round; add combatant, condition duration
+- Objects: message another object; change own piece image
+
+**Accessibility**
+- Required `label` and `describe(state)` (keyboard token list, screen readers, tooltips); the workshop won't save without them
+- Declared **actions** ("Pull", "Drink") shown as native Critter buttons on the piece menu and in the tray, so every object works without its close-up (keyboard, screen reader, phone thumbs)
+- A11Y prefs + `prefers-reduced-motion` passed into the view; workshop warns (doesn't block) on views without text or with tiny tap targets
+
+### 9a. Runtime
+- [ ] Sandbox iframe + host message API with validation and rate limits; tampered instance doc can't reach the page, storage or network (checked)
+- [ ] Brain/view split; brain host = card-pile writer rule; read-only fallback
+- [ ] Instance docs, secret state, paced writes; autosave / Rewind / export round-trip
+- [ ] Image assets: chunked, hashed, cached; auto-shrink
+- [ ] Piece shape `kind: 'object'` (alpha hit-test, image swap) + close-up window / phone sheet
+- [ ] Tray / map / sheet places; put down, pick up (lock), hand over, attach
+- [ ] API: chat, dice, sheet common fields, map events
+- [ ] Declared actions, `label` / `describe`; GM log with undo; per-object budget + Stop all objects
+- [ ] Check: "lever posts to chat" and "potion heals the holder" (both hand-written) work GM + player at desktop and 375×812
+
+### 9b. Workshop
+- [ ] GM-only Object workshop: textarea editor (line numbers, tab indent, sandbox error lines), live preview of piece + close-up
+- [ ] Fake-event test bar (click, chat text, token enters, turn start) that never touches the real table
+- [ ] Library in GM scope across campaigns; Give to player / Place on map; template edits ask "update the ones already out?"
+- [ ] `.critter-object` import/export (code + images + default state)
+- [ ] Starter objects (also the docs): lever, healing potion, riddle door
+
+### 9c. Reach
+- [ ] Map actions: move tokens, shapes, fog, walls, lights, ping
+- [ ] Compendium, turn order, object-to-object messages, `sheet.raw`
+- [ ] Animated frame sheets for pieces
+- [ ] More starters: crystal ball (whispers), countdown, compass pointing at a token
+
+### 9. Later (not in this plan)
+- Player-authored objects with GM approval
+- Live interactive UI on the piece itself (without opening the close-up)
+- Audio / Critter Sounds cues, handouts, notes as API areas

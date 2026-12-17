@@ -1,0 +1,11 @@
+# T11a – Interactive objects: runtime
+
+**Goal:** sandboxed, GM-authored JS objects that players hold, put on the map or attach to sheets, reacting to chat, dice, sheets and map events — PLAN.md §9 (Model, Look, Storage, Place, Accessibility) and §9a.
+**Files:** crittervtt/crittervtt.html (anchors: `function putShape`, `function persistEnt`, `function stateWrite`, `writePaced`, `BG_CHUNK` (map-background chunking, reuse for image assets), the card tray and pile writer rule (`cards/` pile docs, `emit` requests with ids), `function renderEntryCore`, T2 HP/damage mapping, `function advanceTurn`, scene undo, Rewind, `phones: the dice panel`). Electron check only: crittervtt-desktop/app/main.js (`nodeIntegrationInSubFrames` must stay off; read, don't change unless it's on).
+**Contract:** instance = lobby doc `lobbies/<CODE>/objects/<id>`; secret state = `u<gmUid>/objsecret/<CODE>/<id>`; images = chunked hashed assets; piece = shape `kind: 'object'` via `putShape`; player input over the existing `emit` room with a request id. No Homebase protocol change.
+**Done when:** every §9a box checked on :8787 at desktop AND 375×812 with a GM and a player client (GM on localhost, player on 127.0.0.1): two hand-written test objects (lever → chat, potion → heals holder via common `hp`) work from tray, map and sheet; GM offline → owner fallback / read-only; autosave + Rewind restore instances; a deliberately hostile instance doc (tries `parent.document`, `localStorage`, `fetch`, `top.location`, a `postMessage` flood, an infinite loop) cannot reach the page, storage or network and is stopped by the budget. Then an independent **security review** of the sandbox boundary (`git diff main...t11a-objects`).
+**Branch:** t11a-objects from main.
+**Model:** strongest available (sandbox security + multiplayer core) — switch the session to opencode-go/glm-5.4.
+**Not in scope:** the workshop/editor UI (t11b — create test objects by hand in devtools or a dev-only helper), map actions, compendium, turn-order actions, object-to-object, `sheet.raw`, frame sheets (t11c); backend files; releases.
+
+Read AGENTS.md and crittervtt/PLAN.md §9 first. No `npm test` exists — checks are the targeted browser checks above (no protocol-test needed: no backend change). Report ≤10 lines: `T11a done|blocked · commits · checks · notes · questions`.
