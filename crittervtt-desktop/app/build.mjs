@@ -129,6 +129,9 @@ async function shipGuide(from, to) {
     pages.push({ file: f, title: h1 ? plain(h1[1]) : f.replace(/\.md$/, ''), sections });
   }
   await writeFile(join(to, 'index.json'), JSON.stringify({ pages }, null, 1));
-  return ['guide/index.json', ...files.map(f => 'guide/' + f)];
+  // the pictures the pages show (docs/guide/img), kept offline with them
+  const imgs = existsSync(join(from, 'img')) ? (await readdir(join(from, 'img'))).filter(f => /\.(webp|png|jpe?g)$/i.test(f)) : [];
+  if (imgs.length) await cp(join(from, 'img'), join(to, 'img'), { recursive: true, filter: f => !/\.(md|txt)$/i.test(f) });
+  return ['guide/index.json', ...files.map(f => 'guide/' + f), ...imgs.map(f => 'guide/img/' + f)];
 }
 console.log(`www ready: page ${(html.length / 1024).toFixed(0)} KB, guide ${guide.length ? guide.length - 1 + ' pages' : 'left out'}, Homebase ${cfg.server ? 'at ' + cfg.server : 'not configured (the app will ask)'}`);
