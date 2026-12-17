@@ -2182,6 +2182,8 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
 .objframe{width:100%;height:120px;border:0;border-radius:8px;background:var(--panel2,rgba(127,127,127,.08));display:block}
 .objsub{font-size:13px;margin:6px 0 0;color:var(--muted)}
 .olog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.objarealayer{position:fixed;inset:0;z-index:60;cursor:crosshair;touch-action:none;outline:none}
+.objareatip{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:8px 12px;border-radius:10px;background:var(--panel,#1c1f24);color:var(--ink,#eee);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
 .olrow{display:flex;gap:6px;align-items:center;justify-content:space-between}.olrow .oltxt{min-width:0}
 @media (max-width:760px){.objwin,.objwin.objgm{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-width:none;max-height:70vh;border-radius:14px 14px 0 0;padding-bottom:calc(12px + var(--sab,env(safe-area-inset-bottom,0px)))}.objhead{cursor:default}}
 body.mob .otray{bottom:calc(var(--sheet-h,160px) + 64px)}
@@ -5704,6 +5706,7 @@ function draw() {
   if (act && act.kind === 'draw') drawShape(act.shape, 1);
   measures.forEach(x => drawMeasure(x.m, x.col, lit));
   drawEncGhost();
+  drawObjAreas();
   for (const id of S.selIds) {
     const sel = S.shapes.get(id); if (!sel || !validShape(sel)) continue;
     const b = bbox(moving && moving.has(id) ? translated(sel, mvd[0], mvd[1]) : sel), pad = 5 / V.z;
@@ -22370,8 +22373,9 @@ const OBJ_CODE_MAX = 60000, OBJ_STATE_MAX = 32000, OBJ_CALL_MS = 250, OBJ_HOST_M
 // table-wide limits, so a flood of instance docs can't swamp the writer's tab: objects kept, live brains, events a minute
 const OBJ_MAX = 150, OBJ_BRAINS = 24, OBJ_EV_ALL = 300, OBJ_EV_AMB = 40; // OBJ_EV_AMB: chat/dice/map events per object, the rest of OBJ_EV_MIN stays for actions
 const OEVALL = [];
-const OBJ_EARS = ['chat', 'roll', 'enter', 'leave', 'near', 'scene'];
-const OBJ_DOS = ['chat', 'whisper', 'roll', 'heal', 'damage', 'cond'];
+const OBJ_EARS = ['chat', 'roll', 'enter', 'leave', 'near', 'scene', 'area'];
+const OBJ_DOS = ['chat', 'whisper', 'roll', 'heal', 'damage', 'cond', 'signal'];
+const OBJ_TO = ['user', 'holder', 'area', 'link'], OBJ_LINKS = 8, OBJ_HOPS = 3, OBJ_AREA_HITS = 20, OBJ_SIG_MAX = 2000;
 let OBJS = new Map();                 // id -> instance doc { code, state, holder, place, label, desc, acts, ears, img, imgs, lock, stop, v, ts }
 const OPEND = new Map();              // id -> a write waiting or on its way
 let OBJSTOP = false, objsReady = false;
@@ -22392,6 +22396,18 @@ function cleanPlace(p) {
   if (p.k === 'sheet' && typeof p.ent === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(p.ent)) return { k: 'sheet', ent: p.ent };
   return { k: 'tray' };
 }
+const objTargetOk = t => typeof t === 'string' && (OBJ_TO.includes(t) || /^[A-Za-z0-9_-]{1,60}$/.test(t));
+// GM-drawn areas, one per scene: rect [x0,y0,x1,y1], circle [x,y,r], poly [x,y, x,y, ...] (3 to 24 corners)
+function cleanAreas(a) {
+  const out = {};
+  if (!a || typeof a !== 'object') return out;
+  for (const [sc, v] of Object.entries(a).slice(0, 12)) {
+    if (!(sc === 'main' || objId(sc)) || !v || typeof v !== 'object' || !Array.isArray(v.p)) continue;
+    const p = v.p; if (p.length > 48 || !p.every(n => fin(n) && Math.abs(n) <= 1e6)) continue;
+    if ((v.k === 'rect' && p.length === 4) || (v.k === 'circle' && p.length === 3 && p[2] > 0) || (v.k === 'poly' && p.length >= 6 && p.length % 2 === 0)) out[sc] = { k: v.k, p: p.map(n => Math.round(n)) };
+  }
+  return out;
+}
 // an instance doc as it came from the lobby: anyone with the code can write it, so every field is checked
 function cleanObj(d) {
   if (!d || typeof d !== 'object' || typeof d.code !== 'string' || d.code.length > OBJ_CODE_MAX) return null;
@@ -22405,6 +22421,8 @@ function cleanObj(d) {
     acts: (Array.isArray(d.acts) ? d.acts : []).filter(a => typeof a === 'string' && a.trim()).slice(0, 8).map(a => clampStr(a, 24)),
     ears: (Array.isArray(d.ears) ? d.ears : []).filter(e => OBJ_EARS.includes(e)),
     img: typeof d.img === 'string' ? d.img.slice(0, 24) : '', imgs, lock: d.lock === true, stop: d.stop === true,
+    target: objTargetOk(d.target) ? d.target : '', links: (Array.isArray(d.links) ? d.links : []).filter(objId).slice(0, OBJ_LINKS),
+    areas: cleanAreas(d.areas), areaShow: d.areaShow === true,
     v: fin(d.v) ? d.v : 0, ts: fin(d.ts) ? d.ts : 0,
   };
 }
@@ -22497,7 +22515,7 @@ function __objReady() {
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : v == null ? '' : String(v).slice(0, n);
   const val = (f, s) => typeof f === 'function' ? f(s) : f;
   const meta = s => { const d = __objDef; const a = val(d.actions, s); return { label: str(val(d.label, s), 40), desc: str(val(d.describe, s), 300),
-    acts: Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 8).map(x => x.slice(0, 24)) : [], image: str(val(d.image, s), 24), ears: Array.isArray(d.listen) ? d.listen.filter(x => typeof x === 'string').slice(0, 8) : [] }; };
+    acts: Array.isArray(a) ? a.filter(x => typeof x === 'string').slice(0, 8).map(x => x.slice(0, 24)) : [], image: str(val(d.image, s), 24), ears: Array.isArray(d.listen) ? d.listen.filter(x => typeof x === 'string').slice(0, 8) : [], showArea: val(d.showArea, s) === true }; };
   __objOn('message', e => {
     const { id, op, a } = e.data || {};
     try {
@@ -22779,6 +22797,7 @@ function objBoardMenu(id, cx, cy) {
     { label: 'Look closer', icon: 'eye-target', fn: () => objOpen(s.oid) },
     !isSpectator() && { label: o.lock && !amGM() ? 'Locked by the GM' : 'Pick it up', icon: 'grab', disabled: o.lock && !amGM(), fn: () => objAsk({ op: 'pick', id: s.oid }) },
     amGM() && { label: o.lock ? 'Let players pick it up' : 'Lock it (players can\'t pick it up)', icon: 'padlock', fn: () => objAsk({ op: 'lock', id: s.oid, on: !o.lock }) },
+    amGM() && { label: 'More for the GM…', icon: 'cog', fn: () => setTimeout(() => objMoreMenu(s.oid, cx, cy), 0) },
   ], o.label);
 }
 
@@ -22817,6 +22836,47 @@ function objSheetInfo(e) {
     level: fin(+d.level) && d.level !== '' ? +d.level : null,
   };
 }
+// whoever set it off: the token that walked in, else the character of the person who used it
+function objUserEnt(ev, by) {
+  const s = ev && ev.token && S.shapes.get(ev.token.id);
+  if (s) return (s.t === 'token' && s.ent && ENTS.get(s.ent)) || null;
+  if (!by) return null;
+  return [...ENTS.values()].find(e => e.kind === 'char' && e.owner === by && (!e.sys || e.sys === S.rules.sys) && e.linked !== false) || null;
+}
+function objInArea(a, x, y) {
+  const p = a.p;
+  if (a.k === 'rect') return x >= Math.min(p[0], p[2]) && x <= Math.max(p[0], p[2]) && y >= Math.min(p[1], p[3]) && y <= Math.max(p[1], p[3]);
+  if (a.k === 'circle') return Math.hypot(x - p[0], y - p[1]) <= p[2];
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// tokens standing in an object's areas, each area on its own scene
+function objAreaToks(o) {
+  const out = [];
+  for (const [tid, t] of S.shapes) { if (t.t !== 'token') continue; const a = (o.areas || {})[t.sc || 'main']; if (a && objInArea(a, t.x, t.y)) out.push(tid); }
+  return out;
+}
+function objAreaEnts(o) {
+  const out = [], seen = new Set();
+  for (const tid of objAreaToks(o)) {
+    const s = S.shapes.get(tid), e = s.ent && ENTS.get(s.ent);
+    if (e && !seen.has(e.id) && out.length < OBJ_AREA_HITS) { seen.add(e.id); out.push(e); }
+  }
+  return out;
+}
+// what an action works on: `to` from the code, else the target the GM linked, else whoever used it (map pieces) or the holder
+function objTargets(o, to, cx, hold) {
+  if (!objTargetOk(to) || to === 'link') to = o.target && o.target !== 'link' ? o.target : o.place.k === 'map' ? 'user' : 'holder';
+  if (to === 'holder') return hold ? [hold] : [];
+  if (to === 'user') return cx.user ? [cx.user] : [];
+  if (to === 'area') return objAreaEnts(o);
+  const s = S.shapes.get(to), e = s ? s.t === 'token' && s.ent && ENTS.get(s.ent) : ENTS.get(to);
+  return e && (e.kind === 'char' || e.kind === 'npc') ? [e] : [];
+}
 function objWho(who) { return clampStr(whoName(who, who === meId() ? ((S.me || {}).name || 'Someone') : 'Someone'), 30); }
 const OQ = new Map();
 function objRun(id, ev, by) {
@@ -22837,8 +22897,8 @@ async function objRun1(id, ev, by) {
     OEVALL.push(now);
   }
   b.t.push(now);
-  const secret = await objSecretGet(id), hold = objHolderEnt(o);
-  const full = { ...ev, by: by ? { who: by, name: objWho(by) } : null, holder: objSheetInfo(hold) };
+  const secret = await objSecretGet(id), hold = objHolderEnt(o), user = objUserEnt(ev, by);
+  const full = { ...ev, by: by ? { who: by, name: objWho(by) } : null, holder: objSheetInfo(hold), user: user || by ? { who: by || null, name: by ? objWho(by) : clampStr((ev.token || {}).name || '', 30), sheet: objSheetInfo(user) } : null };
   let r;
   try { r = await objCall(objBrain(id, o.code), 'ev', { ev: full, state: o.state, secret }); }
   catch (e) {
@@ -22858,7 +22918,7 @@ async function objRun1(id, ev, by) {
   const writes = [objWrite(id, next)];
   const secChanged = JSON.stringify(r.secret ?? null) !== JSON.stringify(secret ?? null);
   if (secChanged) objSecretPut(id, objJson(r.secret), o.code);
-  const done = objDo(next, Array.isArray(r.actions) ? r.actions.slice(0, 10) : [], hold);
+  const done = objDo(next, Array.isArray(r.actions) ? r.actions.slice(0, 10) : [], hold, { id, user, by, hop: fin(ev.hop) ? ev.hop : 0 });
   const changed = JSON.stringify(before.state) !== JSON.stringify(next.state);
   if (done.said.length || changed || secChanged || ev.type === 'action') objLogAdd({
     oid: id, label: next.label, who: by, what: ev.type === 'action' ? ev.name : ev.type, said: done.said.length ? done.said : [changed ? 'changed its state' : 'did nothing'],
@@ -22869,11 +22929,11 @@ async function objRun1(id, ev, by) {
 // label, description, buttons, listens, picture: what the code says about itself, checked like a doc from the lobby
 function objMetaInto(o, r) {
   const c = cleanObj({ ...o, label: r.label, desc: r.desc, acts: r.acts, ears: r.ears, img: r.image, imgs: o.imgs });
-  return { ...o, label: c.label, desc: c.desc, acts: c.acts, ears: c.ears, img: o.imgs[c.img] ? c.img : o.img };
+  return { ...o, label: c.label, desc: c.desc, acts: c.acts, ears: c.ears, img: o.imgs[c.img] ? c.img : o.img, areaShow: r.showArea === true };
 }
 const OBJ_ROLLS = new Map();            // labels of rolls objects made lately, so they don't hear themselves
 // what the code asked for, done here; → { said: [...], undo: [...] }
-function objDo(o, acts, hold) {
+function objDo(o, acts, hold, cx = {}) {
   const said = [], undo = [], name = o.label;
   for (const a of acts) {
     if (!a || typeof a !== 'object' || !OBJ_DOS.includes(a.do)) continue;
@@ -22894,8 +22954,16 @@ function objDo(o, acts, hold) {
       OBJ_ROLLS.set(lbl, Date.now());
       const e = doRoll(clampStr(a.expr, 60), lbl, { table: true, open: true });
       if (e) said.push(`rolled ${clampStr(a.expr, 30)}`);
-    } else if ((a.do === 'heal' || a.do === 'damage' || a.do === 'cond') && hold) {
-      const e = hold, beforeD = JSON.parse(JSON.stringify(e.data || {}));
+    } else if (a.do === 'signal') {
+      // wired by the GM: the linked objects hear it, each from its own budget; chains stop after a few hops
+      if (!cx.id) continue;
+      if ((cx.hop || 0) >= OBJ_HOPS) { said.push('signal stopped: too many hops'); continue; }
+      const to = typeof a.to === 'string' && a.to !== 'link' ? o.links.filter(l => l === a.to) : o.links;
+      const data = jsonSize(a.data) <= OBJ_SIG_MAX ? objJson(a.data) : null, sent = [];
+      for (const l of to) { const t = OBJS.get(l); if (!t || l === cx.id) continue; sent.push(t.label); objRun(l, { type: 'signal', from: { id: cx.id, label: clampStr(name, 40) }, data, hop: (cx.hop || 0) + 1 }, cx.by || null); }
+      if (sent.length) said.push(`signalled ${clampStr(sent.join(', '), 80)}`);
+    } else if (a.do === 'heal' || a.do === 'damage' || a.do === 'cond') for (const e of objTargets(o, a.to, cx, hold)) {
+      const beforeD = JSON.parse(JSON.stringify(e.data || {}));
       if (a.do === 'cond') {
         const k = typeof a.name === 'string' ? a.name.slice(0, 40) : '';
         if (!condDef(e.sys, k)) continue;
@@ -22937,7 +23005,7 @@ gmHandles('obj', async (d, from) => {
     let m; try { m = await objCall(x, 'meta', {}); } catch (e) { objKill(x); return { ok: false, msg: `The code didn't start: ${clampStr(String(e && e.message || e), 120)}` }; }
     objKill(x);
     if (jsonSize(m.state) > OBJ_STATE_MAX) return { ok: false, msg: 'Its state is too large.' };
-    const base = { code: d.code, state: objJson(m.state), holder: typeof d.to === 'string' && d.to ? d.to.slice(0, 60) : who, place: { k: 'tray' }, templateId: typeof d.templateId === 'string' ? d.templateId.slice(0, 40) : '', imgs, img: '', label: 'An object', desc: '', acts: [], ears: [], lock: false, stop: false, v: 1, ts: 0 };
+    const base = { code: d.code, state: objJson(m.state), holder: typeof d.to === 'string' && d.to ? d.to.slice(0, 60) : who, place: { k: 'tray' }, templateId: typeof d.templateId === 'string' ? d.templateId.slice(0, 40) : '', imgs, img: '', label: 'An object', desc: '', acts: [], ears: [], target: '', links: [], areas: {}, areaShow: false, lock: false, stop: false, v: 1, ts: 0 };
     const o = objMetaInto(base, m); if (!o.img) o.img = Object.keys(imgs)[0] || '';
     const w = objWrite(id, o);
     objRun(id, { type: 'init' }, who);
@@ -22992,6 +23060,20 @@ gmHandles('obj', async (d, from) => {
   if (!host) return { ok: false, msg: 'Only the GM can do that.' };
   if (d.op === 'lock') { objWrite(d.id, { ...o, lock: !!d.on }); return { ok: true, msg: '' }; }
   if (d.op === 'stop') { OBUD.delete(d.id); objWrite(d.id, { ...o, stop: !!d.on }); return { ok: true, msg: '' }; }
+  if (d.op === 'link') {
+    const links = [...new Set(Array.isArray(d.links) ? d.links : [])].filter(l => objId(l) && l !== d.id && OBJS.has(l)).slice(0, OBJ_LINKS);
+    const target = d.target === '' || objTargetOk(d.target) ? d.target : o.target;
+    objWrite(d.id, { ...o, target, links });
+    return { ok: true, msg: `${o.label} is linked.` };
+  }
+  if (d.op === 'area') {
+    const sc = typeof d.sc === 'string' && (d.sc === 'main' || S.scenes.some(x => x.id === d.sc)) ? d.sc : null; if (!sc) return { ok: false, msg: '' };
+    const areas = { ...o.areas };
+    if (d.area) { const c = cleanAreas({ [sc]: d.area })[sc]; if (!c) return { ok: false, msg: 'That area is too small or too odd a shape.' }; areas[sc] = c; } else delete areas[sc];
+    OMAPZ.delete('a:' + d.id);   // a new area starts quiet: no enter events for who already stands in it
+    objWrite(d.id, { ...o, areas });
+    return { ok: true, msg: d.area ? `${o.label} has an area on this scene.` : `${o.label}'s area here is gone.` };
+  }
   if (d.op === 'del') {
     if (o.place.k === 'map' && S.shapes.has(o.place.sid)) removeShape(o.place.sid);
     objWrite(d.id, null); objSecretPut(d.id, null);
@@ -23020,6 +23102,16 @@ function objMapSoon() { clearTimeout(omapT); omapT = setTimeout(objMapTick, 150)
 function objMapTick() {
   if (!objsReady || !objWriterHere()) { OMAPZ.clear(); return; }
   const toks = [...S.shapes].filter(([, s]) => s.t === 'token');
+  const tokOf = tid => { const t = S.shapes.get(tid) || {}; return { id: tid, name: clampStr(t.name || '', 30) }; };
+  // GM-drawn areas: who walks in and out
+  for (const [id, o] of OBJS) {
+    const key = 'a:' + id;
+    if (!o.ears.includes('area') || !Object.keys(o.areas).length) { OMAPZ.delete(key); continue; }
+    const now = new Set(objAreaToks(o)), was = OMAPZ.get(key); OMAPZ.set(key, now);
+    if (!was) continue;
+    for (const tid of now) if (!was.has(tid)) objFeed1(id, 'areaEnter', { token: tokOf(tid) });
+    for (const tid of was) if (!now.has(tid)) objFeed1(id, 'areaLeave', { token: tokOf(tid) });
+  }
   for (const [sid, s] of S.shapes) {
     if (s.t !== 'object') continue;
     const o = OBJS.get(s.oid); if (!o) continue;
@@ -23039,10 +23131,10 @@ function objMapTick() {
     }
     for (const [tid, w] of was) if (w === 'in' && now.get(tid) !== 'in') objFeed1(s.oid, 'leave', { token: tok(tid) });
   }
-  for (const k of [...OMAPZ.keys()]) if (!S.shapes.has(k)) OMAPZ.delete(k);
+  for (const k of [...OMAPZ.keys()]) if (!S.shapes.has(k) && !(k.startsWith('a:') && OBJS.has(k.slice(2)))) OMAPZ.delete(k);
   objHealSoon();
 }
-function objFeed1(id, type, ev) { const o = OBJS.get(id); if (o && !o.stop && !OBJSTOP && o.ears.includes(type)) objRun(id, { type, ...ev }, null); }
+function objFeed1(id, type, ev) { const o = OBJS.get(id); if (o && !o.stop && !OBJSTOP && o.ears.includes(type.startsWith('area') ? 'area' : type)) objRun(id, { type, ...ev }, null); }
 // pieces and instances keep together: a piece without its object goes; an object whose piece is gone goes back to its holder
 function objHealSoon() {
   if (ohealT || !objWriterHere()) return;
@@ -23122,9 +23214,107 @@ function objMoreMenu(id, x, y) {
     'sep',
     ...mySheets.map(e => ({ label: `Attach to ${clampStr(e.data.name || e.name, 30)}`, icon: 'backpack', fn: () => objAsk({ op: 'attach', id, ent: e.id }) })),
     amGM() && 'sep',
+    amGM() && { label: 'Link to…', icon: 'radio-tower', fn: () => objLinkDlg(id) },
+    amGM() && { label: objAreaHere(o) ? 'Area on this scene…' : 'Draw an area…', icon: 'tripwire', fn: () => setTimeout(() => objAreaMenu(id, x, y), 0) },
     amGM() && { label: o.stop ? 'Let it run again' : 'Stop this object', icon: o.stop ? 'play-button' : 'pause-button', fn: () => objAsk({ op: 'stop', id, on: !o.stop }) },
     amGM() && { label: 'Delete it', icon: 'trash-can', danger: true, confirm: true, fn: () => objAsk({ op: 'del', id }) },
   ].filter(Boolean), o.label);
+}
+/* --- links and areas: the GM wires objects to each other and to places on the map --- */
+const objAreaHere = o => !!(o && (o.areas || {})[S.scene || 'main']);
+function objLinkDlg(id) {
+  const o = OBJS.get(id); if (!o) return;
+  const scTok = [...S.shapes].filter(([, s]) => s.t === 'token' && (s.sc || 'main') === (S.scene || 'main') && s.ent).slice(0, 60);
+  const opts = [['', 'The usual (' + (o.place.k === 'map' ? 'whoever uses it' : 'whoever holds it') + ')'], ['user', 'Whoever uses it'], ['holder', 'Whoever holds it'], ['area', 'Every token in its area'],
+    ...scTok.map(([tid, s]) => [tid, `The token ${clampStr(s.name || 'without a name', 30)}`])];
+  if (o.target && !opts.some(x => x[0] === o.target)) opts.push([o.target, 'A token on another scene']);
+  const tgt = cardSel('Who it works on', opts, o.target === 'link' ? '' : o.target);
+  const list = el('div', 'clearlist'), boxes = [];
+  for (const [oid, x] of OBJS) {
+    if (oid === id) continue;
+    const lab = el('label', 'clearrow'), cb = el('input'); cb.type = 'checkbox'; cb.value = oid; cb.checked = o.links.includes(oid); boxes.push(cb);
+    lab.append(cb, el('span', 'clearname', clampStr(x.label, 40))); list.append(lab);
+  }
+  if (!boxes.length) list.append(el('p', 'hint', 'No other objects at this table yet.'));
+  const note = el('p', 'hint', `Heal, damage and conditions go to who it works on unless its code says otherwise. Its signals go to the objects ticked below (up to ${OBJ_LINKS}).`);
+  cardDlg(`Link ${clampStr(o.label, 30)}`, 'radio-tower', [note, HB.el('label', 'f', 'Works on', tgt), el('h3', 'objsub', 'Sends its signals to'), list], 'Save', () => {
+    const links = boxes.filter(b => b.checked).map(b => b.value);
+    if (links.length > OBJ_LINKS) { toast(`Up to ${OBJ_LINKS} links.`); return false; }
+    objAsk({ op: 'link', id, target: tgt.value, links });
+  });
+}
+function objAreaMenu(id, x, y) {
+  const o = OBJS.get(id); if (!o) return;
+  openCtx(x, y, [
+    { label: 'Draw a rectangle', icon: 'plain-square', fn: () => objAreaDraw(id, 'rect') },
+    { label: 'Draw a circle', icon: 'plain-circle', fn: () => objAreaDraw(id, 'circle') },
+    { label: 'Draw a polygon', icon: 'lasso', fn: () => objAreaDraw(id, 'poly') },
+    objAreaHere(o) && 'sep',
+    objAreaHere(o) && { label: 'Remove its area here', icon: 'trash-can', fn: () => objAsk({ op: 'area', id, sc: S.scene || 'main', area: null }) },
+  ].filter(Boolean), `${o.label}: area on this scene`);
+}
+// drawing: a layer over the board takes the pointer until the shape is done (Escape cancels)
+let OADRAFT = null;
+function objAreaDraw(id, k) {
+  objAreaDrawEnd();
+  const ly = el('div', 'objarealayer'); ly.tabIndex = -1; ly.setAttribute('role', 'application');
+  ly.setAttribute('aria-label', k === 'poly' ? 'Click the corners of the area. Click the first corner again, double-click or press Enter to finish. Escape cancels.' : 'Drag across the map to draw the area. Escape cancels.');
+  const tip = el('div', 'objareatip', k === 'poly' ? 'Click the corners; finish with Enter, a double-click or the first corner. Esc cancels.' : 'Drag across the map. Esc cancels.');
+  ly.append(tip);
+  OADRAFT = { id, k, pts: [], ly, cur: null };
+  const w = e => toWorld(e.clientX, e.clientY);
+  const done = () => {
+    const d = OADRAFT; if (!d) return;
+    let area = null;
+    if (d.k === 'rect' && d.pts.length === 2) { const [a, b] = d.pts; if (Math.abs(a.x - b.x) > 4 && Math.abs(a.y - b.y) > 4) area = { k: 'rect', p: [a.x, a.y, b.x, b.y] }; }
+    if (d.k === 'circle' && d.pts.length === 2) { const [a, b] = d.pts, r = Math.hypot(b.x - a.x, b.y - a.y); if (r > 4) area = { k: 'circle', p: [a.x, a.y, r] }; }
+    if (d.k === 'poly' && d.pts.length >= 3) area = { k: 'poly', p: d.pts.slice(0, 24).flatMap(q => [q.x, q.y]) };
+    objAreaDrawEnd();
+    if (area) objAsk({ op: 'area', id, sc: S.scene || 'main', area }); else toast('That area was too small: nothing changed.');
+  };
+  ly.onpointerdown = e => {
+    if (e.button !== 0) return; e.preventDefault(); const p = w(e);
+    if (k === 'poly') {
+      const f = OADRAFT.pts[0];
+      if (f && OADRAFT.pts.length >= 3 && Math.hypot(p.x - f.x, p.y - f.y) < 10 / V.z) return done();
+      OADRAFT.pts.push(p); if (OADRAFT.pts.length >= 24) return done();
+    } else { OADRAFT.pts = [p, p]; ly.setPointerCapture(e.pointerId); }
+    requestDraw();
+  };
+  ly.onpointermove = e => { if (!OADRAFT) return; const p = w(e); if (k === 'poly') OADRAFT.cur = p; else if (OADRAFT.pts.length === 2) OADRAFT.pts[1] = p; requestDraw(); };
+  ly.onpointerup = () => { if (k !== 'poly' && OADRAFT && OADRAFT.pts.length === 2) done(); };
+  ly.ondblclick = () => { if (k === 'poly') done(); };
+  ly.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); objAreaDrawEnd(); } else if (e.key === 'Enter' && k === 'poly') { e.preventDefault(); done(); } };
+  ly.onwheel = e => { ly.style.pointerEvents = 'none'; const t = document.elementFromPoint(e.clientX, e.clientY); ly.style.pointerEvents = ''; if (t && t !== ly) t.dispatchEvent(new WheelEvent('wheel', e)); };
+  document.body.append(ly); ly.focus();
+}
+function objAreaDrawEnd() { if (OADRAFT) { OADRAFT.ly.remove(); OADRAFT = null; requestDraw(); } }
+function objAreaPath(a) {
+  const p = a.p; ctx.beginPath();
+  if (a.k === 'rect') ctx.rect(Math.min(p[0], p[2]), Math.min(p[1], p[3]), Math.abs(p[2] - p[0]), Math.abs(p[3] - p[1]));
+  else if (a.k === 'circle') ctx.arc(p[0], p[1], p[2], 0, Math.PI * 2);
+  else { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.closePath(); }
+}
+// the GM sees every area on this scene, dashed; players only the ones whose code shows them
+function drawObjAreas() {
+  const sc = S.scene || 'main', gm = amGM();
+  for (const [, o] of OBJS) {
+    const a = (o.areas || {})[sc]; if (!a || (!gm && !o.areaShow) || (OADRAFT && OADRAFT.id && OBJS.get(OADRAFT.id) === o)) continue;
+    ctx.save(); objAreaPath(a);
+    ctx.fillStyle = o.areaShow ? 'rgba(226,87,76,.16)' : 'rgba(90,162,255,.10)'; ctx.fill();
+    ctx.setLineDash(o.areaShow ? [] : [6 / V.z, 4 / V.z]); ctx.lineWidth = 1.8 / V.z; ctx.strokeStyle = o.areaShow ? '#e2574c' : '#5aa2ff'; ctx.stroke();
+    if (gm) {
+      const p = a.p, lx = a.k === 'circle' ? p[0] : Math.min(...p.filter((_, i) => i % 2 === 0)), ly = a.k === 'circle' ? p[1] - p[2] : Math.min(...p.filter((_, i) => i % 2 === 1));
+      ctx.setLineDash([]); ctx.font = `600 ${Math.round(12 / V.z)}px ${FONT.b}`; ctx.textBaseline = 'bottom'; ctx.textAlign = a.k === 'circle' ? 'center' : 'left';
+      ctx.fillStyle = T.ink; ctx.fillText(clampStr(o.label, 30), lx, ly - 3 / V.z);
+    }
+    ctx.restore();
+  }
+  const d = OADRAFT; if (!d || !d.pts.length) return;
+  ctx.save(); ctx.setLineDash([6 / V.z, 4 / V.z]); ctx.lineWidth = 2 / V.z; ctx.strokeStyle = '#5aa2ff'; ctx.fillStyle = 'rgba(90,162,255,.16)';
+  if (d.k === 'poly') { const pts = d.cur ? [...d.pts, d.cur] : d.pts; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y); if (pts.length > 2) { ctx.closePath(); ctx.fill(); } ctx.stroke(); }
+  else { const [a, b] = d.pts; objAreaPath(d.k === 'rect' ? { k: 'rect', p: [a.x, a.y, b.x, b.y] } : { k: 'circle', p: [a.x, a.y, Math.max(1, Math.hypot(b.x - a.x, b.y - a.y))] }); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
 }
 // above the card tray when that one shows
 let objTrayRO = null;
