@@ -2183,7 +2183,7 @@ body.mob .ctray .chand{flex-basis:100%;order:3}
 .objsub{font-size:13px;margin:6px 0 0;color:var(--muted)}
 .olog{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .objarealayer{position:fixed;inset:0;z-index:60;cursor:crosshair;touch-action:none;outline:none}
-.objareatip{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:8px 12px;border-radius:10px;background:var(--panel,#1c1f24);color:var(--ink,#eee);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
+.objareatip{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100vw - 24px);padding:8px 12px;border-radius:10px;background:var(--panel,#1c1f24);color:var(--ink,#eee);font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;cursor:default}
 .olrow{display:flex;gap:6px;align-items:center;justify-content:space-between}.olrow .oltxt{min-width:0}
 @media (max-width:760px){.objwin,.objwin.objgm{left:0!important;right:0;top:auto!important;bottom:0;width:auto;max-width:none;max-height:70vh;border-radius:14px 14px 0 0;padding-bottom:calc(12px + var(--sab,env(safe-area-inset-bottom,0px)))}.objhead{cursor:default}}
 body.mob .otray{bottom:calc(var(--sheet-h,160px) + 64px)}
@@ -22398,8 +22398,9 @@ function cleanPlace(p) {
 }
 const objTargetOk = t => typeof t === 'string' && (OBJ_TO.includes(t) || /^[A-Za-z0-9_-]{1,60}$/.test(t));
 // GM-drawn areas, one per scene: rect [x0,y0,x1,y1], circle [x,y,r], poly [x,y, x,y, ...] (3 to 24 corners)
+const objArea = (o, sc) => o && o.areas && Object.prototype.hasOwnProperty.call(o.areas, sc) ? o.areas[sc] : null;
 function cleanAreas(a) {
-  const out = {};
+  const out = Object.create(null);
   if (!a || typeof a !== 'object') return out;
   for (const [sc, v] of Object.entries(a).slice(0, 12)) {
     if (!(sc === 'main' || objId(sc)) || !v || typeof v !== 'object' || !Array.isArray(v.p)) continue;
@@ -22857,7 +22858,7 @@ function objInArea(a, x, y) {
 // tokens standing in an object's areas, each area on its own scene
 function objAreaToks(o) {
   const out = [];
-  for (const [tid, t] of S.shapes) { if (t.t !== 'token') continue; const a = (o.areas || {})[t.sc || 'main']; if (a && objInArea(a, t.x, t.y)) out.push(tid); }
+  for (const [tid, t] of S.shapes) { if (t.t !== 'token') continue; const a = objArea(o, t.sc || 'main'); if (a && objInArea(a, t.x, t.y)) out.push(tid); }
   return out;
 }
 function objAreaEnts(o) {
@@ -22870,6 +22871,7 @@ function objAreaEnts(o) {
 }
 // what an action works on: `to` from the code, else the target the GM linked, else whoever used it (map pieces) or the holder
 function objTargets(o, to, cx, hold) {
+  if (to !== undefined && to !== null && to !== '' && !objTargetOk(to)) return [];
   if (!objTargetOk(to) || to === 'link') to = o.target && o.target !== 'link' ? o.target : o.place.k === 'map' ? 'user' : 'holder';
   if (to === 'holder') return hold ? [hold] : [];
   if (to === 'user') return cx.user ? [cx.user] : [];
@@ -22922,9 +22924,10 @@ async function objRun1(id, ev, by) {
   const changed = JSON.stringify(before.state) !== JSON.stringify(next.state);
   if (done.said.length || changed || secChanged || ev.type === 'action') objLogAdd({
     oid: id, label: next.label, who: by, what: ev.type === 'action' ? ev.name : ev.type, said: done.said.length ? done.said : [changed ? 'changed its state' : 'did nothing'],
-    undo: () => { const now2 = OBJS.get(id); if (now2) objWrite(id, { ...now2, state: before.state, label: before.label, desc: before.desc, acts: before.acts, img: before.img, v: (now2.v || 0) + 1 }); if (secChanged) objSecretPut(id, secret); done.undo.forEach(f => { try { f(); } catch (e) { console.warn(e); } }); },
+    undo: () => { const now2 = OBJS.get(id); if (now2) objWrite(id, { ...now2, state: before.state, label: before.label, desc: before.desc, acts: before.acts, img: before.img, v: (now2.v || 0) + 1 }); if (secChanged) objSecretPut(id, secret); done.undo.slice().reverse().forEach(f => { try { f(); } catch (e) { console.warn(e); } }); },
   });
-  return { ok: true, msg: done.said.length ? `${next.label}: ${clampStr(done.said.join(', '), 120)}` : '', w: writes.filter(Boolean) };
+  // the details can name hidden NPCs, so only this tab sees them; players read the object's chat lines
+  return { ok: true, msg: done.said.length && (!by || by === meId()) ? `${next.label}: ${clampStr(done.said.join(', '), 120)}` : '', w: writes.filter(Boolean) };
 }
 // label, description, buttons, listens, picture: what the code says about itself, checked like a doc from the lobby
 function objMetaInto(o, r) {
@@ -22934,7 +22937,7 @@ function objMetaInto(o, r) {
 const OBJ_ROLLS = new Map();            // labels of rolls objects made lately, so they don't hear themselves
 // what the code asked for, done here; → { said: [...], undo: [...] }
 function objDo(o, acts, hold, cx = {}) {
-  const said = [], undo = [], name = o.label;
+  const said = [], undo = [], name = o.label, pinged = new Set(); let hits = 0;
   for (const a of acts) {
     if (!a || typeof a !== 'object' || !OBJ_DOS.includes(a.do)) continue;
     if (a.do === 'chat' && typeof a.text === 'string' && a.text.trim()) {
@@ -22960,9 +22963,10 @@ function objDo(o, acts, hold, cx = {}) {
       if ((cx.hop || 0) >= OBJ_HOPS) { said.push('signal stopped: too many hops'); continue; }
       const to = typeof a.to === 'string' && a.to !== 'link' ? o.links.filter(l => l === a.to) : o.links;
       const data = jsonSize(a.data) <= OBJ_SIG_MAX ? objJson(a.data) : null, sent = [];
-      for (const l of to) { const t = OBJS.get(l); if (!t || l === cx.id) continue; sent.push(t.label); objRun(l, { type: 'signal', from: { id: cx.id, label: clampStr(name, 40) }, data, hop: (cx.hop || 0) + 1 }, cx.by || null); }
+      for (const l of to) { const t = OBJS.get(l); if (!t || l === cx.id || pinged.has(l)) continue; pinged.add(l); sent.push(t.label); objRun(l, { type: 'signal', from: { id: cx.id, label: clampStr(name, 40) }, data, hop: (cx.hop || 0) + 1 }, cx.by || null); }
       if (sent.length) said.push(`signalled ${clampStr(sent.join(', '), 80)}`);
     } else if (a.do === 'heal' || a.do === 'damage' || a.do === 'cond') for (const e of objTargets(o, a.to, cx, hold)) {
+      if (++hits > OBJ_AREA_HITS) { said.push('stopped: too many sheets in one go'); break; }
       const beforeD = JSON.parse(JSON.stringify(e.data || {}));
       if (a.do === 'cond') {
         const k = typeof a.name === 'string' ? a.name.slice(0, 40) : '';
@@ -23221,7 +23225,7 @@ function objMoreMenu(id, x, y) {
   ].filter(Boolean), o.label);
 }
 /* --- links and areas: the GM wires objects to each other and to places on the map --- */
-const objAreaHere = o => !!(o && (o.areas || {})[S.scene || 'main']);
+const objAreaHere = o => !!objArea(o, S.scene || 'main');
 function objLinkDlg(id) {
   const o = OBJS.get(id); if (!o) return;
   const scTok = [...S.shapes].filter(([, s]) => s.t === 'token' && (s.sc || 'main') === (S.scene || 'main') && s.ent).slice(0, 60);
@@ -23260,7 +23264,9 @@ function objAreaDraw(id, k) {
   const ly = el('div', 'objarealayer'); ly.tabIndex = -1; ly.setAttribute('role', 'application');
   ly.setAttribute('aria-label', k === 'poly' ? 'Click the corners of the area. Click the first corner again, double-click or press Enter to finish. Escape cancels.' : 'Drag across the map to draw the area. Escape cancels.');
   const tip = el('div', 'objareatip', k === 'poly' ? 'Click the corners; finish with Enter, a double-click or the first corner. Esc cancels.' : 'Drag across the map. Esc cancels.');
-  ly.append(tip);
+  const stop = el('button', 'btn', 'Cancel'); stop.type = 'button'; stop.innerHTML = X_SVG + '<span>Cancel</span>';
+  tip.onpointerdown = e => e.stopPropagation(); tip.ondblclick = e => e.stopPropagation(); stop.onclick = e => { e.stopPropagation(); objAreaDrawEnd(); };
+  tip.append(stop); ly.append(tip);
   OADRAFT = { id, k, pts: [], ly, cur: null };
   const w = e => toWorld(e.clientX, e.clientY);
   const done = () => {
@@ -23284,7 +23290,7 @@ function objAreaDraw(id, k) {
   ly.onpointermove = e => { if (!OADRAFT) return; const p = w(e); if (k === 'poly') OADRAFT.cur = p; else if (OADRAFT.pts.length === 2) OADRAFT.pts[1] = p; requestDraw(); };
   ly.onpointerup = () => { if (k !== 'poly' && OADRAFT && OADRAFT.pts.length === 2) done(); };
   ly.ondblclick = () => { if (k === 'poly') done(); };
-  ly.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); objAreaDrawEnd(); } else if (e.key === 'Enter' && k === 'poly') { e.preventDefault(); done(); } };
+  ly.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); objAreaDrawEnd(); } else if (e.key === 'Enter' && k === 'poly') { e.preventDefault(); done(); } };
   ly.onwheel = e => { ly.style.pointerEvents = 'none'; const t = document.elementFromPoint(e.clientX, e.clientY); ly.style.pointerEvents = ''; if (t && t !== ly) t.dispatchEvent(new WheelEvent('wheel', e)); };
   document.body.append(ly); ly.focus();
 }
@@ -23299,7 +23305,7 @@ function objAreaPath(a) {
 function drawObjAreas() {
   const sc = S.scene || 'main', gm = amGM();
   for (const [, o] of OBJS) {
-    const a = (o.areas || {})[sc]; if (!a || (!gm && !o.areaShow) || (OADRAFT && OADRAFT.id && OBJS.get(OADRAFT.id) === o)) continue;
+    const a = objArea(o, sc); if (!a || (!gm && !o.areaShow) || (OADRAFT && OADRAFT.id && OBJS.get(OADRAFT.id) === o)) continue;
     ctx.save(); objAreaPath(a);
     ctx.fillStyle = o.areaShow ? 'rgba(226,87,76,.16)' : 'rgba(90,162,255,.10)'; ctx.fill();
     ctx.setLineDash(o.areaShow ? [] : [6 / V.z, 4 / V.z]); ctx.lineWidth = 1.8 / V.z; ctx.strokeStyle = o.areaShow ? '#e2574c' : '#5aa2ff'; ctx.stroke();
