@@ -3,6 +3,13 @@
 Critter VTT (the page, `crittervtt/crittervtt.html`, and the desktop app in `crittervtt-desktop/app`).
 Critter Sounds keeps its own changelog in the critter-sounds repository.
 
+## 1.7.0 (2026-12-18)
+- **The guide is in the app:** a booklet with every feature explained, a GM quickstart and screenshots. Open it from the menu, from Help or with F1. It has contents, search and Prev/Next, and works offline.
+- On phones, the guide opens full screen with its contents in a drawer.
+- Help, the end of the walkthrough and the connection-lost messages link straight to the guide page you need.
+- **Interactive objects (preview):** a lever, a potion, a trap. Players use them from the objects tray, on the map or on a sheet; objects can heal, damage, roll and post to chat, and the GM can undo what they did or stop them all.
+- Objects can be linked: a lever sends a signal to another object, and a GM-drawn area can hurt or heal every token inside. Making new objects needs developer mode until the Object workshop arrives.
+
 ## 1.6.0 (2026-12-11)
 - Camp and Party buttons sit on the main bar. Players see Camp while the party is there and can switch between camp and map.
 - Camps are tiles with "Send the party here" and "Edit". The camp bar has Rest, People and Edit, and Rest also works from GM tools without a camp.
